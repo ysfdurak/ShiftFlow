@@ -11,10 +11,11 @@ a = Analysis(
     datas=[("docs/KULLANIM_KILAVUZU.md", "docs"), ("docs/ekran", "docs/ekran"),
            ("ornekler/ornek_vardiya_akisi.json", "ornekler"), ("ornekler/veri/toplama_raporu_gun1.xlsx", "ornekler/veri"),
            ("ornekler/veri/personel_listesi.xlsx", "ornekler/veri")],
-    hiddenimports=["python_calamine", "openpyxl.cell._writer", "win32com", "win32com.client", "pythoncom", "pywintypes",
+    hiddenimports=["python_calamine", "openpyxl.cell._writer", "lxml.etree", "win32com", "win32com.client", "pythoncom", "pywintypes",
                    "pywinauto", "pywinauto.controls.uiawrapper", "comtypes", "comtypes.client"],
     # pandas'ın isteğe bağlı bağımlılıkları pakete girmesin (boyut).
-    excludes=["tkinter", "matplotlib", "IPython", "pytest", "scipy", "PIL", "lxml", "bs4", "sqlalchemy",
+    excludes=["tkinter", "matplotlib", "IPython", "pytest", "scipy", "PIL", "bs4",  # lxml artık dahil: openpyxl hızlı yazım için kullanır (GH-004)
+              "sqlalchemy",
               "pyarrow", "numexpr", "bottleneck", "tables", "jinja2", "xlsxwriter", "PySide6.QtWebEngineCore",
               "PySide6.QtQml", "PySide6.QtQuick", "PySide6.Qt3DCore", "PySide6.QtMultimedia"],
     cipher=block_cipher,
