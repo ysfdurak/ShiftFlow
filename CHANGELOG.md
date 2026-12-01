@@ -1,5 +1,10 @@
 # Değişiklik günlüğü
 
+## Yayınlanmamış
+
+- **Performans (denetim GH-004):** Excel çıktısı lxml ile yazılır (openpyxl otomatik kullanır): 50 bin satır 20,5 sn → 5,2 sn. lxml exe paketine de girer (önceden `shiftflow.spec` dışlıyordu). Ölçüm aracı `tools/performans.py`, bütçe testleri `tests/test_performans.py`, sonuçlar [docs/PERFORMANS.md](docs/PERFORMANS.md).
+- **Windows kabul listesi (GH-003):** `docs/TEST_DURUMU.md`'ye dosya kilidi, uzun/Türkçe yol, yüksek DPI, meşgul Excel ve büyük dosya maddeleri eklendi.
+
 ## Güvenlik taraması bulguları — 2026-11-25
 
 - **Zamanlanmış görev oluşturma kabuk kullanmıyor.** `schtasks` artık argüman listesiyle çalıştırılıyor (`shell=True` kaldırıldı). Önceden dosya ya da vardiya adındaki `"` ve `&` gibi karakterler komut olarak yorumlanabilirdi; şimdi tek bir argümanın parçası kalıyor. Gösterilen (kopyalanabilir) komut metni aynı. Test: tehlikeli karakterli vardiya adı tek argüman kalıyor.

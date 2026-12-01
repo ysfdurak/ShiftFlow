@@ -99,3 +99,10 @@ Testi yapılan özel durumlar: eksik sütun, tekrar eden anahtar, çoktan-çoğa
 22. **WMS teşhisi (3.9):** WMS'te rapor filtre penceresini açıp Otomasyon → WMS ekranını incele. Sonuç ve özet (Özeti kopyala) paylaşılırsa ekran otomasyonu planlanır.
 23. **Zamanlanmış görev (3.9):** Bir paket için 'Şimdi bir kez dene', sonra 'Görevleri oluştur'; vardiya bitiminden sonra çıktı ve Outlook taslağı oluşuyor mu? Günlük dosyasını kontrol edin.
 24. Kendi gerçek raporunuzu deneyin (veri bilgisayarınızdan çıkmaz) ve sorunları not edin.
+25. **Dosya kilidi (GH-003):** Çıktı dosyasını Excel'de açık bırakıp F9 → "dosya açık, kapatıp yeniden dene" gibi anlaşılır bir ileti geliyor mu, kaynak dosyalar bozulmadan kalıyor mu?
+26. **Uzun ve Türkçe yol (GH-003):** Çıktı klasörü olarak `C:\Kullanıcılar\…\Masaüstü\Günlük Raporlar\Şube İşleri\2026\Aralık\…` gibi 200+ karakterlik, Türkçe harfli bir yol seçin (260 karakter sınırına yakın). Kaydetme, arşiv ve "dosyayı aç" çalışıyor mu?
+27. **Yüksek DPI (GH-003):** Windows Görüntü → Ölçek %150 ve %200'de uygulamayı açın; şerit, tablolar, iletişim kutuları bulanık/taşmış mı? İkinci (farklı ölçekli) ekrana sürükleyin.
+28. **Excel kapalıyken ve meşgulken (GH-003):** Excel'de bir hücreyi düzenleme modunda bırakıp (F2) **Açık Excel'den al** deneyin; uygulama donmadan "Excel meşgul" uyarısı veriyor mu?
+29. **Büyük dosya süresi (GH-004):** En büyük gerçek günlük dosyayla F9; hesap ve Excel'e yazma süresini not edin (beklenti: [PERFORMANS.md](PERFORMANS.md) tablosuyla aynı büyüklük düzeyi). Veri kaybı olmamalı: kaynak dosyalar değişmez.
+
+Her madde için sonuç (geçti / sorun + ekran görüntüsü) bu belgenin "Yapılanlar" bölümüne tarihle yazılır; sorunlar `DEGERLENDIRME.md` K1 satırına bağlanır.
