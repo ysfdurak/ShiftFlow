@@ -1,0 +1,18 @@
+# Durum belgesi güncel mi (denetim GH-038). Kaynak: ysfdurak.com/sablonlar/durum
+name: Durum belgesi
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 6 1 * *'   # her ayın 1'i: son doğrulama 180 günü geçti mi
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  durum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tools/durum-kontrol.mjs
