@@ -26,7 +26,7 @@
   </div>
 </header>
 
-<div id="loader" class="loader" role="status" aria-live="polite">
+<div id="loader" class="loader" role="status" aria-live="polite" hidden>
   <div class="loader-box">
     <div class="spinner" aria-hidden="true"></div>
     <h2>Hesaplama motoru yükleniyor</h2>
@@ -35,7 +35,7 @@
   </div>
 </div>
 
-<main id="app" class="app" hidden>
+<main id="app" class="app">
   <section id="welcome" class="welcome">
     <div class="welcome-text">
       <h2>Her vardiya aynı Excel işini yapmak yerine bir kez tanımlayın, sonra tek tıkla tekrarlayın.</h2>
@@ -45,6 +45,7 @@
         <button class="btn" data-act="sample">Örnek veriyle boş başla</button>
         <label class="btn">Kendi dosyanı yükle<input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm" hidden></label>
       </div>
+      <p id="lazy-note" class="muted small" hidden>İlk işlemde hesaplama motoru (Python, yaklaşık 20 MB) indirilir; Wi-Fi'de açmanız önerilir. Sonraki açılışlar önbellekten gelir.</p>
       <p class="muted small">Örnek veri sentetiktir (gerçek kişi veya şirket verisi değildir). Kendi dosyanızı yüklerseniz dosya bilgisayarınızdan çıkmaz.</p>
     </div>
   </section>

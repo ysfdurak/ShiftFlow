@@ -74,6 +74,7 @@ const backend = new URLSearchParams(location.search).get("dev") === "1" ? new De
 const ui = { meta: null, focus: null, upto: null, st: null, busy: 0 };
 
 async function cmd(name, args, { quiet = false } = {}) {
+  try { await startEngine(); } catch (e) { return { ok: false, error: e.message }; }
   ui.busy++;
   const t = setTimeout(() => ($("#busy").hidden = false), 250);
   await nextFrame();
@@ -535,6 +536,7 @@ async function uploadFile(input) {
   if (!file) return;
   if (file.size > 30 * 1024 * 1024) return showErrorTop("Demo en fazla 30 MB dosya kabul eder.");
   const bytes = new Uint8Array(await file.arrayBuffer());
+  try { await startEngine(); } catch { return; }
   const path = await backend.putFile(file.name, bytes);
   let sheet = null;
   if (/\.xls[xm]$/i.test(file.name)) {
@@ -630,8 +632,18 @@ $("#file").addEventListener("change", (e) => uploadFile(e.target));
 $("#file2").addEventListener("change", (e) => uploadFile(e.target));
 
 // ================================================================ başlat
-(async () => {
-  try {
+// Motor (Pyodide + pandas, ~20 MB) sayfa açılır açılmaz değil, gerektiğinde yüklenir:
+// masaüstünde sayfa boşa çıkınca arka planda; telefonda ve veri tasarrufu açıkken ilk işlemde.
+// Böylece karşılama ekranı hemen görünür, telefonda kullanıcı habersiz 20 MB indirmez.
+let enginePromise = null;
+function startEngine() {
+  if (enginePromise) return enginePromise;
+  const onPlan = !$("#app").hidden && !hasWork();
+  $("#loader").classList.remove("failed");
+  $("#loader h2").textContent = "Hesaplama motoru yükleniyor";
+  $("#loader").hidden = false;
+  if (onPlan) $("#app").hidden = true;
+  enginePromise = (async () => {
     await backend.init((t) => ($("#loader-step").textContent = t));
     const m = await backend.call("meta");
     if (!m.ok) throw new Error(m.error);
@@ -641,10 +653,24 @@ $("#file2").addEventListener("change", (e) => uploadFile(e.target));
     $("#loader").hidden = true;
     $("#app").hidden = false;
     window.__sfReady = true;
-  } catch (e) {
+  })().catch((e) => {
+    enginePromise = null;
     $("#loader").classList.add("failed");
     $("#loader h2").textContent = "Demo başlatılamadı";
     $("#loader-step").textContent = e.message;
     console.error(e);
-  }
-})();
+    throw e;
+  });
+  return enginePromise;
+}
+window.__sfStart = startEngine;
+
+const otomatik = matchMedia("(pointer: fine) and (min-width: 900px)").matches && !navigator.connection?.saveData;
+if (otomatik) {
+  const bosta = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+  const basla = () => bosta(() => startEngine().catch(() => {}));
+  if (document.readyState === "complete") basla(); else addEventListener("load", basla, { once: true });
+} else {
+  $("#ver").textContent = "motor ilk işlemde yüklenir";
+  $("#lazy-note").hidden = false;
+}
