@@ -5,7 +5,7 @@ pandas==3.1.1
 openpyxl==3.1.5
 # openpyxl, lxml kuruluysa Excel'i onunla yazar: 50 bin satırlık çıktı 20 sn → 5 sn (denetim GH-004)
 lxml==6.2.1
-python-calamine==0.9.1
+python-calamine==0.10.0
 # Açık Excel kitaplarına erişim (yalnız Windows)
 pywin32==312; sys_platform == "win32"
 # WMS ekran teşhisi / otomasyonu (yalnız Windows; yalnız okur)
