@@ -5,7 +5,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 3.11.2 |
+| **Sürüm** | 3.12.0 |
 | **Son doğrulama** | 2026-12-07 · İngilizce arayüz: tarayıcı demosu (`?lang=en`) ve masaüstü (Görünüm → English interface); 421 test geçti, iki arayüz de İngilizcede tarandı. Windows'ta İngilizce elle deneme bekliyor |
 | **Test** | `pytest` + web derleme + Pyodide uçtan uca test + Excel yazma performans bütçesi + arayüz dili denetimi |
 | **Demo** | https://shiftflow.ysfdurak.com/ |
