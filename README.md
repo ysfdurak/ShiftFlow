@@ -58,6 +58,7 @@ Tüm veriler sentetiktir.
 | `tests/` | Otomatik testler (yalnız sentetik veri) |
 | `ornekler/` | Sentetik veri ve örnek iş akışı üreticileri |
 | `docs/KULLANIM_KILAVUZU.md` | Kullanıcı kılavuzu |
+| `docs/PROJE.md` | Proje dokümanı: kararlar, alternatifler, testler, mülakat ve alıştırmalar (buradan başlayın) |
 | `docs/MIMARI.md` | Kodun nasıl çalıştığı, nasıl genişletileceği |
 | `docs/TEST_DURUMU.md` | Neyin nerede test edildiği, bilinen sınırlar |
 | `docs/DEGERLENDIRME.md` | Kullanılabilirlik ve işlevsellik değerlendirmesi, öncelikli eksik listesi |

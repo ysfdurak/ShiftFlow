@@ -303,11 +303,11 @@ Darboğaz hesap değil, Excel'e yazma: lxml eklenince 50 bin satır 20,5 sn'den 
 | Sütun eşleme ekranı açıldı | WMS sütun adını değiştirdi | Eşleme önerisi | Onayla; tanıma öğrenilir |
 | Çıktı yazılamadı | Çıktı dosyası Excel'de açık | Hata iletisi | Dosyayı kapatıp F9 |
 | Demo açılmıyor | Eski tarayıcı (WebAssembly yok) ya da kurum ağı CDN'i engelliyor | Konsol (F12) | Güncel Chrome/Edge; kurum dışı ağ |
-| İngilizcede bir metin Türkçe | Sözlükte yok | `tools/dil_tarama.py --dil en` çıktısı | `dil_en.tsv`'ye satır ekle |
+| İngilizcede bir metin Türkçe | Sözlükte yok | `QT_QPA_PLATFORM=offscreen python tools/dil_tarama.py` çıktısı | `dil_en.tsv`'ye satır ekle |
 
 ### 7c. "Ya şöyle olsaydı"
 
-- **1000 eş zamanlı kullanıcı?** Masaüstü uygulama: her kullanıcı kendi bilgisayarında, ortak sunucu yok, yük sorunu yok. Demo statik + tarayıcıda hesap: Cloudflare dağıtır, sunucuya yük binmez. Darboğaz kullanıcının kendi tarayıcı belleği (Pyodide ~150–300 MB).
+- **1000 eş zamanlı kullanıcı?** Masaüstü uygulama: her kullanıcı kendi bilgisayarında, ortak sunucu yok, yük sorunu yok. Demo statik + tarayıcıda hesap: Cloudflare dağıtır, sunucuya yük binmez. Darboğaz kullanıcının kendi tarayıcı belleği (Pyodide + pandas; ölçüm [doğrulanacak]).
 - **Veri 10 kat (5 milyon satır)?** Hesap doğrusal büyür (~75 sn tahmini), bellek ~2 GB'ı aşar; Excel'in 1.048.576 satır sınırı çıktıyı zaten engeller. Çözüm: çıktıda özet sayfalar, ham veriyi CSV'ye yaz.
 - **Çok kullanıcı (ortak kütüphane/arşiv)?** SQLite yerine şirket sunucusunda PostgreSQL; kullanıcı ve yetki gerekir. Şartnamede sonraki aşama.
 - **WMS'ten otomatik veri?** `wms_probe.py` ekran teşhisi hazır; pywinauto ile rapor penceresini doldurma sonraki aşama. API/DB erişimi gelirse doğrudan okunur.
@@ -335,14 +335,14 @@ Darboğaz hesap değil, Excel'e yazma: lxml eklenince 50 bin satır 20,5 sn'den 
 **Zor sorular:**
 
 - *"Kodu yapay zekâ yazdıysa sen ne yaptın?"* — Sorunu, saha kurallarını (kaydedilmemiş kitap, vardiya mantığı, mail onayı) ben koydum; alternatifler arasından seçtim; Windows'ta deneyip ekranın kalabalık olduğunu, İngilizcede kalan metinleri buldum. Mimariyi bu belgede ve MIMARI.md'de anlatabiliyorum.
-- *"Neden C# değil?"* — Veri dönüştürme kütüphanesi (pandas) ve aynı motorun tarayıcıda çalışabilmesi (Pyodide) için Python. Bedeli: exe boyutu (~150 MB) ve Windows'a özgü COM kodunun ayrı tutulması.
+- *"Neden C# değil?"* — Veri dönüştürme kütüphanesi (pandas) ve aynı motorun tarayıcıda çalışabilmesi (Pyodide) için Python. Bedeli: exe paketinin büyüklüğü (Python + pandas + Qt birlikte gelir) ve Windows'a özgü COM kodunun ayrı tutulması.
 - *"Bugün baştan yapsan neyi değiştirirdin?"* — Arayüz metinlerini baştan tek bir sözlükten çeker, İngilizceyi sonradan sarmazdım; gerçek WMS örneğiyle daha erken saha testi yapardım.
 - *"Monkeypatch kırılgan değil mi?"* — Evet; Qt sürümü değişince sarılan yöntem adı değişebilir. Bu yüzden tarama testi her CI'da çalışıyor ve sarma tek dosyada.
 
 ## 10. Kendini test et
 
 1. `engine` neden Qt içe aktarmaz? <details><summary>Cevap</summary>Arayüzsüz çalışma (komut satırı, zamanlanmış görev), test edilebilirlik ve tarayıcı demosu.</details>
-2. Boş anahtarlı iki satır birleştirmede neden eşleşmez? <details><summary>Cevap</summary>`normalize_key` boş anahtara satıra özel benzersiz değer verir; pandas aksi hâlde NaN'ları eşleştirip satır çoğaltırdı.</details>
+2. Boş anahtarlı iki satır birleştirmede neden eşleşmez? <details><summary>Cevap</summary>`normalize_key` boşu boş bırakır; birleştirme işlemi (`operations.py`) ona satıra özel benzersiz değer verir. Pandas aksi hâlde NaN'ları eşleştirip satır çoğaltırdı.</details>
 3. Hatalı bir veri kümesi varken Rapor oluştur ne yapar? <details><summary>Cevap</summary>Dosya hiç yazılmaz, geçmişe "error" düşer.</details>
 4. Saat 16:30'da varsayılan dönem neden Gündüz? <details><summary>Cevap</summary>Akşam vardiyası başlayalı 120 dakikadan az; vardiya sonu raporu biten vardiya içindir.</details>
 5. İngilizce taraması neden harf değil kaynak metin ölçütüyle yapılır? <details><summary>Cevap</summary>Türkçe harf içermeyen Türkçe sözcükler ("Temizle") harf taramasından kaçar.</details>
@@ -365,7 +365,7 @@ MIMARI.md §15'te 46 soru daha var.
 | Boz | Beklenen belirti | Düzelt |
 |---|---|---|
 | `_h` içinde `sort_keys=True`'yu kaldır | Bazı önbellek testleri ıskalama sayar | Geri koy |
-| `normalize_key`'de boş anahtar korumasını kaldır | Birleştirme testi satır çoğalması yakalar | Geri koy |
+| `operations.py`'de birleştirmedeki boş anahtar korumasını ("benzersiz değer verilir" satırı) kaldır | Birleştirme testi satır çoğalması yakalar | Geri koy |
 | `dil_en.tsv`'den "Temizle" satırını sil | `test_ui_dil_tarama` düşer, bulguyu yazar | Satırı geri ekle |
 | `reports.AMBIGUITY_MARGIN = 0` yap | "İki aday" testi düşer: tahmin yürütülür | 0.05'e döndür |
 | `expression`'a `eval` ile kısayol ekle | Güvenlik testi `__import__` kabul edildiği için düşer | Kaldır |
