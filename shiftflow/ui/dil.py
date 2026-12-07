@@ -109,7 +109,14 @@ def _core(t: str, depth: int) -> str:
             return sep.join(_core(p.strip(), depth + 1) if p.strip() else p for p in t.split(sep))
     parts = re.split(r"(?<=\.)(?<![Öö]rn\.)(?<!Ort\.)(?<!vb\.)\s+(?=[A-ZÇĞİÖŞÜ0-9])", t)
     if len(parts) > 1:
-        return " ".join(_core(p, depth + 1) for p in parts)
+        def sentence(p):
+            out = _core(p, depth + 1)
+            if out == p and not p.endswith("."):  # sondaki nokta üst adımda ayrılmış olabilir
+                with_dot = _core(p + ".", depth + 1)
+                if with_dot != p + ".":
+                    return with_dot[:-1] if with_dot.endswith(".") else with_dot
+            return out
+        return " ".join(sentence(p) for p in parts)
     i = t.find(": ")
     if i > 0:
         return _core(t[:i], depth + 1) + ": " + _core(t[i + 2:], depth + 1)

@@ -1724,3 +1724,8 @@ güncelleme {n}-{n}-{n}	updated {n}-{n}-{n}
 @ ile başlar	 starts with
 @ ile biter	 ends with
 @ listedekilerden biri	 is one of the list
+Ara sonuç görüntüleniyor: {n}. adım ({n} adımdan).	Showing an intermediate result: step {n} (of {n}).
+Ara sonuç görüntüleniyor: başlangıç ({n} adımdan).	Showing an intermediate result: start (of {n} steps).
+Yeni işlemler bu adımın hemen sonrasına eklenir.	New actions are added right after this step.
+Son sonuca dönmek için listede son adımı seçin.	To return to the final result, choose the last step in the list.
+girdi	input
