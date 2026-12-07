@@ -98,3 +98,20 @@ def test_main_window_opens_in_english():
         print("|".join(menus))
     """)
     assert "&File" in out and "&Help" in out and "Yardım" not in out
+
+
+def test_english_function_names_work_and_show():
+    import pandas as pd
+    from shiftflow.engine import expression as e
+    df = pd.DataFrame({"A": [1.26, -2.5], "B": ["x", None]})
+    tr = e.evaluate("EĞER([A] > 0; YUVARLA([A]; 1); EĞERHATA(1/0; 9))", df)
+    en = e.evaluate("IF([A] > 0; ROUND([A]; 1); IFERROR(1/0; 9))", df)
+    tr, en = (r[0] if isinstance(r, tuple) else r for r in (tr, en))
+    assert pd.Series(tr).tolist() == pd.Series(en).tolist()
+    assert e.english_names('EĞER(koşul; doğruysa; yanlışsa)') == "IF(condition; if_true; if_false)"
+    assert e.english_names('EĞERSAY("BU"; "Personel No"; [Personel No])') == 'COUNTIF("THIS"; "Personel No"; [Personel No])'
+    assert e.english_names("[EĞER] & \"EĞER\"") == "[EĞER] & \"EĞER\""  # sütun adı ve metin değişmez
+    assert e.signature_text("YUVARLA", 1, "en") == "ROUND(number; <b>digits</b>)"
+    assert e.signature_text("ROUND", 0) == "YUVARLA(<b>sayı</b>; basamak)"
+    for name, en in e.EN_NAMES.items():  # her Türkçe fonksiyonun İngilizce adı aynı fonksiyonu çağırır
+        assert e.FUNCTIONS[en] is e.FUNCTIONS[name]

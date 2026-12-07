@@ -409,8 +409,11 @@ class CalcDialog(OpDialog):
         fn = QVBoxLayout()
         fn.addWidget(QLabel("Fonksiyonlar (çift tıklayın):"))
         self.funcs = QListWidget()
-        from ..engine.expression import FUNCTION_HELP
+        from ..engine.expression import FUNCTION_HELP, english_names
+        from . import dil
         for name, usage, desc in FUNCTION_HELP:
+            if dil.LANG == "en":  # liste öğeleri sarılmaz; adlar, örnek ve açıklama burada çevrilir
+                name, usage, desc = english_names(name), english_names(usage), dil.T(desc)
             it = QListWidgetItem(f"{name}  —  {desc}")
             it.setToolTip(f"{usage}\n{desc}")
             it.setData(Qt.UserRole, usage)

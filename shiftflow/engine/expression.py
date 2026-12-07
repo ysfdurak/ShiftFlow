@@ -194,11 +194,35 @@ def signature_at(expr: str, cursor: int) -> tuple[str, int] | None:
     return None
 
 
-def signature_text(name: str, arg: int) -> str:
+ARG_EN = {
+    '"Y"/"M"/"D"': '"Y"/"M"/"D"', '"anahtar sütun"': '"key column"', '"değer sütunu"': '"value column"',
+    '"getirilecek sütun"': '"column to return"', '"ortalama sütunu"': '"average column"', '"sütun"': '"column"',
+    '"sütun1"': '"column1"', '"sütun2"': '"column2"', '"tablo"': '"table"', '"tablo" (BU)': '"table" (THIS)',
+    '"toplam sütunu"': '"sum column"', '"ölçüt sütunu"': '"criteria column"', '0: büyükten / 1: küçükten':
+    '0: largest first / 1: smallest first', '[grup sütunu]': '[group column]', '[sütun]': '[column]',
+    'aranan': 'lookup_value', 'ay': 'month', 'ay sayısı': 'months', 'ayraç': 'separator', 'basamak': 'digits',
+    'başlangıç': 'start', 'bitiş': 'end', 'biçim ("0,0%", "gg.aa.yyyy")': 'format ("0,0%", "gg.aa.yyyy")',
+    'boşları atla (DOĞRU)': 'skip_empty (TRUE)', 'bulunamazsa': 'if_not_found', 'bölen': 'divisor',
+    'dakika': 'minute', 'değer': 'value', 'değer1': 'value1', 'değer2': 'value2', 'doğruysa': 'if_true',
+    'eski': 'old', 'gün': 'day', 'hata/boş ise': 'if_error/empty', 'iş günü sayısı': 'workdays',
+    'karakter sayısı': 'num_chars', 'kaç kez': 'times', 'kaç satır sonra (1)': 'rows_after (1)',
+    'kaç satır önce (1)': 'rows_before (1)', 'koşul': 'condition', 'koşul1': 'condition1', 'koşul2': 'condition2',
+    'metin': 'text', 'metin1': 'text1', 'metin2': 'text2', 'saat': 'hour', 'saniye': 'second', 'sayı': 'number',
+    'sütun (sıra no veya ad)': 'column (index or name)', 'sıra': 'order', 'tarih': 'date',
+    'tür (2: pazartesi=1)': 'type (2: Monday=1)', 'yanlışsa': 'if_false', 'yeni': 'new', 'yeni metin': 'new_text',
+    'yıl': 'year', 'ölçüt': 'criterion', 'ölçüt1': 'criterion1', 'ölçüt2': 'criterion2',
+}
+
+
+def signature_text(name: str, arg: int, lang: str = "tr") -> str:
+    """Yazılan fonksiyonun imzası; şu anki bağımsız değişken kalın. lang='en': İngilizce ad ve değişken adları."""
     canon = _ALIASES.get(name, name)
     sig = SIGNATURES.get(canon)
     if sig is None:
         return ""
+    if lang == "en":
+        sig = [ARG_EN.get(a, a) for a in sig]
+        canon = name if name in _ALIASES else EN_NAMES.get(canon, canon)
     parts = []
     for i, a in enumerate(sig):
         cur = i == arg or (a == "…" and arg >= i)
@@ -1178,10 +1202,38 @@ _ALIASES = {
     "COUNT": "BAĞ_DEĞ_SAY", "COUNTA": "BAĞ_DEĞ_DOLU_SAY", "TIME": "ZAMAN", "EDATE": "SERİTARİH",
     "EOMONTH": "SERİAY", "WORKDAY": "İŞGÜNÜ", "NETWORKDAYS": "TAMİŞGÜNÜ", "DATEDIF": "ETARİHLİ",
     "DATEVALUE": "TARİHSAYISI", "RANK": "SIRA", "RANK.EQ": "SIRA", "RANK.EŞİT": "SIRA",
-    "PREVIOUS": "ÖNCEKİ", "CUMULATIVE": "KÜMÜLATİF",
+    "PREVIOUS": "ÖNCEKİ", "CUMULATIVE": "KÜMÜLATİF", "NEXT": "SONRAKİ",
+    # ShiftFlow'a özgü tablo fonksiyonları (Excel'de karşılığı yok; İngilizce arayüz için ad verildi)
+    "TABLESUM": "TABLOTOPLA", "TABLECOUNT": "TABLOSAY", "TABLEAVERAGE": "TABLOORT", "TABLEMAX": "TABLOMAK",
+    "TABLEMIN": "TABLOMİN",
 }
 for _k, _v in _ALIASES.items():
     FUNCTIONS[_k] = FUNCTIONS[_v]
+
+# Türkçe ad -> İngilizce arayüzde gösterilen ad (ilk ASCII eş ad). Formül iki dilde de yazılabilir;
+# kayıtta kullanıcının yazdığı ad saklanır, ikisi de aynı fonksiyonu çağırır.
+EN_NAMES: dict[str, str] = {}
+for _k, _v in _ALIASES.items():
+    if _k.isascii() and "." not in _k:
+        EN_NAMES.setdefault(_v, _k)
+EN_NAMES.update({"MOD": "MOD", "EĞERHATA": "IFERROR"})
+_NAME_TOKEN = re.compile(r"(?<![\w\[])([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9_]*)(?![\w\]])")
+
+
+def english_names(text: str) -> str:
+    """Yardım ve örneklerdeki Türkçe fonksiyon adlarını İngilizce eşleriyle yazar ("BU" -> "THIS").
+    Köşeli parantez içindeki sütun adlarına ve tırnak içindeki değerlere dokunulmaz."""
+    def swap(m):
+        word = m.group(1)
+        return EN_NAMES.get(word, {"DOĞRU": "TRUE", "YANLIŞ": "FALSE"}.get(word, word))
+    words = {k: v for k, v in ARG_EN.items() if re.fullmatch(r"[a-zçğışöü0-9]+", k)}
+    words.update({"yerine": "instead", "k1": "c1", "d1": "v1", "k2": "c2", "d2": "v2"})
+    arg_word = re.compile(r"(?<![\w])(" + "|".join(sorted(map(re.escape, words), key=len, reverse=True)) + r")(?![\w])")
+
+    def plain(p):
+        return arg_word.sub(lambda m: words[m.group(1)], _NAME_TOKEN.sub(swap, p))
+    parts = re.split(r'(\[[^\]]*\]|"[^"]*")', text)
+    return "".join(('"THIS"' if p == '"BU"' else p) if p[:1] in '["' else plain(p) for p in parts)
 CONSTANTS = {"DOĞRU": True, "TRUE": True, "YANLIŞ": False, "FALSE": False}
 
 # Arayüzde gösterilen yardım (ad, kullanım, açıklama)

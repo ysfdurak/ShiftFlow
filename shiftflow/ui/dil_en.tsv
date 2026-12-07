@@ -65,7 +65,7 @@ Koşulları sağlamayan satırlar elenir. Kaynak veri değişmez; filtre bir ad�
 Sırala	Sort
 Birden çok sütun seçerseniz önce ilk sütuna, eşitlikte sonrakine göre sıralanır.	If you choose several columns, rows are sorted by the first one, then by the next on ties.
 Hesaplanan sütun	Calculated column
-Excel formülü gibi yazın. Sütun adları köşeli parantez içinde: [Miktar] * [Birim Fiyat]. Metin birleştirmek için &, karşılaştırma için = <> < > <= >=. EĞER, VE, YUVARLA, SOLDAN, SAAT gibi fonksiyonlar kullanılabilir. Sıfıra bölmede sonuç boş kalır.	Write it like an Excel formula. Column names go in square brackets: [Miktar] * [Birim Fiyat]. Use & to join text and = <> < > <= >= to compare. Functions such as EĞER (IF), VE (AND), YUVARLA (ROUND), SOLDAN (LEFT) and SAAT (HOUR) can be used (Turkish Excel names). Division by zero leaves the result empty.
+Excel formülü gibi yazın. Sütun adları köşeli parantez içinde: [Miktar] * [Birim Fiyat]. Metin birleştirmek için &, karşılaştırma için = <> < > <= >=. EĞER, VE, YUVARLA, SOLDAN, SAAT gibi fonksiyonlar kullanılabilir. Sıfıra bölmede sonuç boş kalır.	Write it like an Excel formula. Column names go in square brackets: [Miktar] * [Birim Fiyat]. Use & to join text and = <> < > <= >= to compare. Functions such as IF, AND, ROUND, LEFT and HOUR can be used; their Turkish Excel names (EĞER, VE, YUVARLA…) work too. Division by zero leaves the result empty.
 Koşullu sütun (EĞER)	Conditional column (IF)
 Koşul sağlanırsa 'Doğruysa' değeri, sağlanmazsa 'Yanlışsa' değeri yazılır. Değer düz metin (Yüksek), sayı (0) veya formül ([Toplanan] * 2) olabilir.	If the condition is met the 'If true' value is written, otherwise the 'If false' value. A value can be plain text (Yüksek), a number (0) or a formula ([Toplanan] * 2).
 Sütunları seç ve sırala	Select and order columns
@@ -967,8 +967,8 @@ Tekrarları kaldır	Remove duplicates
 Seçilen sütunlarda aynı olan satırlardan ilkini tutar.	Keeps the first of the rows that are equal in the selected columns.
 Seçilen sütunlarda aynı olan satırlardan ilkini tutar. Hiçbiri seçilmezse tüm sütunlara bakılır.	Keeps the first of the rows that are equal in the selected columns. If none is selected, all columns are compared.
 Karşılaştırılacak sütunlar	Columns to compare
-Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar.	Excel-like formula: [Column] references, Turkish Excel function names separated by ; (YUVARLA = ROUND, EĞER = IF).
-Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * {n}; {n})	Excel-like formula: [Column] references, Turkish Excel function names separated by ; (YUVARLA = ROUND, EĞER = IF). E.g. YUVARLA([Toplanan Adet] / [Süre (dk)] * {n}; {n})
+Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar.	Excel-like formula: [Column] references, functions separated by ;. English (ROUND, IF) and Turkish (YUVARLA, EĞER) Excel names both work.
+Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * {n}; {n})	Excel-like formula: [Column] references, functions separated by ;. English and Turkish Excel names both work. E.g. ROUND([Toplanan Adet] / [Süre (dk)] * {n}; {n})
 Eşleştir ve kontrol et	Match and check
 Başka bir tablodan sütun getirir.	Brings columns from another table.
 Başka bir tablodan sütun getirir. Satır sayısı değişmez; bulunamayanlar uyarı olarak gösterilir.	Brings columns from another table. The row count does not change; rows without a match are shown as a warning.
@@ -1021,7 +1021,7 @@ Adımı sil	Delete step
 DOĞRU	TRUE
 YANLIŞ	FALSE
 Yeni sütunun adı	New column name
-Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN…	Click a column name to add it to the formula. Functions (Turkish Excel names): YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN…
+Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN…	Click a column name to add it to the formula. Functions: ROUND, IF, AND, OR, IFERROR, LEFT, CONCAT, YEAR, MONTH, DAY… (Turkish Excel names work too)
 Şu an: {n} verisi	Now: data of {n}
 {n} günün verisi yüklendi; aynı adımlar yeni veriyle yeniden çalıştı.	Data for {n} loaded; the same steps ran again on the new data.
 {q} alanını doldurun.	Fill in {q}.
