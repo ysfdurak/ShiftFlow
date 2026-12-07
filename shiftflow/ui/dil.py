@@ -25,7 +25,7 @@ _D: dict[str, str] = {}
 _PHRASES: list[tuple[str, str]] = []
 _INSTALLED = False
 
-_NUM = r"[-+−]?\d(?:[\d.,]*\d)?"
+_NUM = r"(?<!\d)[-+−]?\d(?:[\d.,]*\d)?"
 _Q = r"'[^'\n]{1,80}'"
 _TOKEN = re.compile(rf"({_Q}(?:, {_Q})*)|{_NUM}(?:, {_NUM})*")
 
@@ -88,8 +88,16 @@ def _core(t: str, depth: int) -> str:
     found = _template(t)
     if found is not None:
         return found
-    if t[:2] in ("✖ ", "⚠ ", "✓ ", "• ", "— ") and len(t) > 2:  # durum işaretleri anahtarın parçası değil
+    if t[:2] in ("✖ ", "⚠ ", "✓ ", "• ", "— ", "· ", "▸ ") and len(t) > 2:  # durum işaretleri anahtarın parçası değil
         return t[:2] + _core(t[2:], depth + 1)
+    for tail in ("…", "...", " *", "  ⚠", " ⚠", "   →", " →"):  # menüde üç nokta, başlıkta kaydedilmedi işareti; Qt düğmede üç noktayı siler
+        if t.endswith(tail) and len(t) > len(tail):
+            inner = _core(t[: -len(tail)], depth + 1)
+            if inner != t[: -len(tail)]:
+                return inner + tail
+    m = re.match(r"(\d+\. )(.+)", t, re.S)  # numaralı adım: "3. Filtre: …"
+    if m:
+        return m.group(1) + _core(m.group(2), depth + 1)
     if "\n" in t:
         return "\n".join(_core(p, depth + 1) if p.strip() else p for p in t.split("\n"))
     if t.endswith((".", ":")) and len(t) > 1:
@@ -211,6 +219,20 @@ def install() -> None:
         _wrap_method(cls, "setPlaceholderText")
     for name in ("setText", "setToolTip", "setStatusTip", "setIconText"):
         _wrap_method(QtGui.QAction, name)
+    # Seçim kutusu: değer ayrıca saklanıyorsa (addItem(metin, değer)) görünen metin bir etikettir, çevrilir.
+    # Değersiz öğeler (sütun ve veri kümesi adları) kullanıcı verisidir, dokunulmaz.
+    original_add = W.QComboBox.addItem
+
+    def combo_add(self, *args, **kwargs):
+        args = list(args)
+        if len(args) >= 2 and isinstance(args[0], str):
+            args[0] = T(args[0])
+        elif len(args) >= 3 and isinstance(args[1], str):  # (ikon, metin, değer)
+            args[1] = T(args[1])
+        return original_add(self, *args, **kwargs)
+
+    combo_add._sf_dil = True
+    W.QComboBox.addItem = combo_add
     _wrap_method(W.QMenu, "addMenu")
     _wrap_method(W.QMenu, "addSection")
     _wrap_method(W.QMenu, "setTitle")

@@ -120,8 +120,8 @@ Aynı adlı sütun varsa üzerine yaz	Overwrite a column with the same name
 Yalnız dolu satırlar	Filled rows only
 Formüldeki sütunların hepsi boş olan satırlarda sonuç boş kalır (Excel'de formülü verinin bittiği yere kadar çekmek gibi).	On rows where all columns used in the formula are empty, the result stays empty (like dragging an Excel formula only to the end of the data).
 Excel formülü yapıştır…	Paste Excel formula…
-Excel'deki =EĞER(DÜŞEYARA(B2;…)) gibi bir formülü ShiftFlow formülüne çevirir	Turns an Excel formula such as =EĞER(DÜŞEYARA(B2;…)) into a ShiftFlow formula
-Fonksiyon bağımsız değişkenleri ';' ile ayrılır: EĞER([A] > 0; "Var"; "Yok")	Function arguments are separated by ';': EĞER([A] > 0; "Var"; "Yok")
+Excel'deki =EĞER(DÜŞEYARA(B2;…)) gibi bir formülü ShiftFlow formülüne çevirir	Turns an Excel formula such as =IF(VLOOKUP(B2,…)) into a ShiftFlow formula
+Fonksiyon bağımsız değişkenleri ';' ile ayrılır: EĞER([A] > 0; "Var"; "Yok")	Function arguments are separated by ';': IF([A] > 0; "Var"; "Yok")
 örn. Performans Durumu	e.g. Performance Status
 Koşul	Condition
 Doğruysa:	If true:
@@ -629,7 +629,7 @@ Aç	Open
 Akışı aç	Open flow
 Bu iş akışını ana pencerede açar; Rapor oluştur ile sorunu çözebilirsiniz	Opens this workflow in the main window; you can solve the problem with Create report
 İşlem	Action
-Ne yapmak istiyorsunuz?  (örn. düşeyara, boş, tekrar, yuvarla, vardiya, pivot)	What do you want to do?  (e.g. düşeyara, boş, tekrar, yuvarla, vardiya, pivot — Turkish terms)
+Ne yapmak istiyorsunuz?  (örn. düşeyara, boş, tekrar, yuvarla, vardiya, pivot)	What do you want to do?  (e.g. vlookup, empty, duplicate, round, shift, pivot)
 ↑↓ seç · Enter uygula · Esc kapat	↑↓ choose · Enter apply · Esc close
 Açık kitaplar taranır; kaydedilmemiş olanlar da listelenir. {n} rapor tanımı var. Bir sayfa seçip veri olarak alabilir veya bir kez rapor olarak tanımlayabilirsiniz.	Open workbooks are scanned; unsaved ones are listed too. There are {n} report definitions. Choose a sheet to take it as data or define it once as a report.
 {q} için kullanılacak açık rapor:	Open report to use for {q}:
@@ -698,7 +698,7 @@ ShiftFlow Raporları	ShiftFlow Reports
 Sütun eşleme	Column mapping
 ✓ Yüklendi ({n} satır)	✓ Loaded ({n} rows)
 Veri dosyaları (*.xlsx *.xlsm *.xls *.csv *.txt *.tsv);;Excel (*.xlsx *.xlsm *.xls);;CSV (*.csv *.txt *.tsv)	Data files (*.xlsx *.xlsm *.xls *.csv *.txt *.tsv);;Excel (*.xlsx *.xlsm *.xls);;CSV (*.csv *.txt *.tsv)
-Sayı	Count
+Sayı	Number
 Veri dosyası seç	Choose a data file
 İlk satır sütun başlıklarıdır	The first row holds the column headings
 Veri kaynağının adı:	Data source name:
@@ -1646,3 +1646,81 @@ Tablo	Table
 {n} {n}:{n} – {n} {n}:{n} arası	{n} {n}:{n} – {n} {n}:{n}
 Kaydedilmemiş iş akışı *	Unsaved workflow *
 Bu ay	This month
+Ayarlar	Settings
+Aynı değerin boşluk veya büyük/küçük harf farkıyla yazılmış hâllerini ('Ege', 'Ege ', 'ege') en sık kullanılan yazılışa çevirir	Turns spellings of the same value that differ by spaces or case ('Ege', 'Ege ', 'ege') into the most common spelling
+Başka bir tablodan (referans tablo, personel listesi…) anahtar sütuna göre değer getirir	Brings values from another table (reference table, staff list…) by a key column
+Baştaki/sondaki boşlukları siler, çoklu boşlukları teke indirir, büyük-küçük harfi Türkçe kurallarla düzenler	Removes leading/trailing spaces, reduces multiple spaces to one, fixes case with Turkish rules
+Bir sütundaki metni parçalara ayırır (Excel'deki 'Metni sütunlara dönüştür')	Splits the text in a column into parts (Excel's 'Text to Columns')
+Birden çok sütun seçerseniz önce ilk sütuna, eşitlikte sonrakine göre sıralanır	If you choose several columns, rows are sorted by the first, then by the next on ties
+Boş hücrelere üstteki dolu değeri yazar	Writes the filled value above into empty cells
+Excel formülü gibi yazın	Write it like an Excel formula
+Koşul sağlanırsa 'Doğruysa' değeri, sağlanmazsa 'Yanlışsa' değeri yazılır	If the condition is met the 'If true' value is written, otherwise the 'If false' value
+Koşulları sağlamayan satırlar elenir	Rows that do not meet the conditions are dropped
+Kurallar yukarıdan aşağıya denenir; bir satıra İLK uyan kuralın değeri yazılır	Rules are tried top to bottom; a row gets the value of the FIRST matching rule
+Metin olarak gelen sayıları ('1.234,56') sayıya, tarihleri ('31.12.2026') tarihe çevirir	Turns numbers that came as text ('1.234,56') into numbers and dates ('31.12.2026') into dates
+Panodaki tabloyu yeni kaynak yap	Make the clipboard table a new source
+Pivot tablo	Pivot table
+Rapor dağıtılmadan önce veriyi kontrol eder; veriyi değiştirmez	Checks the data before the report goes out; does not change the data
+Seçili döneme düşen satırlar kalır	Rows in the selected period are kept
+Seçili sütunlarda aynı değerlere sahip satırlardan yalnızca biri tutulur	Of rows with the same values in the selected columns, only one is kept
+Seçili sütunlardaki boş hücrelere sabit bir değer yazar (örn	Writes a fixed value into empty cells of the selected columns (e.g
+Toplam, adet, ortalama…	Sum, count, average…
+Uygulama	Application
+WMS penceresi ekran otomasyonuna uygun mu?	Is the WMS window suitable for screen automation?
+Yalnızca değiştirmek istediğiniz satırlarda yeni adı düzenleyin	Edit the new name only on the rows you want to change
+Yan yana duran sütunları (Gece | Gündüz | Akşam veya günler) iki sütuna indirir: adı ve değeri	Turns side-by-side columns (Gece | Gündüz | Akşam or days) into two columns: name and value
+Yeni tablo	New table
+İşaretli sütunlar listedeki sırayla tutulur, diğerleri kaldırılır	Checked columns are kept in list order; the others are removed
+İşaretli sütunların hepsi boş olan satırları kaldırır	Removes rows where all checked columns are empty
+Temizle	Clean
+Tip	Type
+Tekrarlar	Duplicates
+Tabloda bul	Find in table
+Otomasyon sekmesi	Automation tab
+Excel veya CSV raporu ekle	Add an Excel or CSV report
+Excel'den kopyalanan tabloyu yeni kaynak olarak ekle	Add a table copied from Excel as a new source
+Bul:	Find:
+Harf:	Case:
+Aranan:	Find what:
+Alanlar:	Fields:
+Hesaplamalar:	Calculations:
+Bu tabloda:	In this table:
+Arama tablosunda:	In the lookup table:
+Arama tablosunda tekrar varsa:	If the lookup table has duplicates:
+Bulunamazsa:	If not found:
++ Anahtar ekle	+ Add key
++ Kural	+ Rule
+Kontrol ekle	Add check
+Parametre ekle	Add parameter
+Yeni tip:	New type:
+Tarihler:	Dates:
+Kaynak olarak ekle	Add as a source
+Veri olarak al	Take as data
+Listeyi yenile	Refresh the list
+Raporu kaydet	Save the report
+Resim olarak kaydet…	Save as image…
+Rapor paketi	Report package
+Bilgi:	Info:
+Kime:	To:
+Konu:	Subject:
+Mail:	Mail:
+Vardiya bitiminden sonra:	After the shift ends:
+vardiya-sorumlulari@sirket.com; mudur@sirket.com	shift-leads@company.com; manager@company.com
+Uyar	Warn
+Metin	Text
+Tarih	Date
+{n} adım	{n} steps
+1 adım	1 step
+{n} tanıma sütunu	{n} recognition columns
+güncelleme {n}-{n}-{n}	updated {n}-{n}-{n}
+(2 dakika) ya da	(2 minutes) or
+@ eşittir	 equals
+@ büyük veya eşittir	 is greater than or equal to
+@ küçük veya eşittir	 is less than or equal to
+@ büyüktür	 is greater than
+@ küçüktür	 is less than
+@ içermez	 does not contain
+@ içerir	 contains
+@ ile başlar	 starts with
+@ ile biter	 ends with
+@ listedekilerden biri	 is one of the list

@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 from ..engine import operations as ops
 from ..engine.errors import JoinConfirmationRequired, ShiftFlowError
 from ..engine.values import normalize_key
+from . import dil
 from .common import (
     ColumnChecklist,
     ConditionEditor,
@@ -413,7 +414,7 @@ class CalcDialog(OpDialog):
         from . import dil
         for name, usage, desc in FUNCTION_HELP:
             if dil.LANG == "en":  # liste öğeleri sarılmaz; adlar, örnek ve açıklama burada çevrilir
-                name, usage, desc = english_names(name), english_names(usage), dil.T(desc)
+                name, usage, desc = english_names(name), english_names(usage), english_names(dil.T(desc))
             it = QListWidgetItem(f"{name}  —  {desc}")
             it.setToolTip(f"{usage}\n{desc}")
             it.setData(Qt.UserRole, usage)
@@ -1722,7 +1723,8 @@ class RulesDialog(OpDialog):
         for i, r in enumerate(self.rules, start=1):
             conds = " VE ".join(ops.describe_condition(c) for c in r.get("conditions", [])) if r.get("mode") != "or" \
                 else " VEYA ".join(ops.describe_condition(c) for c in r.get("conditions", []))
-            self.list.addItem(f"{i}) {conds or '…'}  →  {r.get('value', '')}")
+            # sütun ve değer kullanıcı verisi; yalnız işleçler (eşittir, büyüktür…) çevrilir
+            self.list.addItem(f"{i}) {dil.T(conds) if conds else '…'}  →  {r.get('value', '')}")
         self.list.blockSignals(False)
 
     def _store(self):

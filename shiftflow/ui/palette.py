@@ -63,6 +63,11 @@ def filter_commands(cmds: list[Command], query: str) -> list[Command]:
 class CommandPalette(QDialog):
     def __init__(self, commands: list[Command], parent=None, context: str = ""):
         super().__init__(parent, Qt.Dialog | Qt.FramelessWindowHint)
+        from . import dil
+        if dil.LANG == "en":  # liste öğeleri sarılmaz: başlık, grup ve açıklama burada çevrilir; Türkçe ad aramada kalır
+            from dataclasses import replace
+            commands = [replace(c, title=dil.T(c.title), description=dil.T(c.description), group=dil.T(c.group),
+                                keywords=f"{c.keywords} {c.title}", _hay="") for c in commands]
         self.commands = commands
         self.chosen: Command | None = None
         self.setObjectName("palette")
