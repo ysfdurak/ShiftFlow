@@ -55,9 +55,17 @@ def main(argv=None) -> int:
                         format="%(asctime)s %(levelname)s %(message)s")
 
     app = QApplication(argv if argv is not None else sys.argv)
-    install_turkish(app)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName("ShiftFlow")
+    # Arayüz dili: SHIFTFLOW_LANG ortam değişkeni ya da Görünüm → Language ayarı. Kod ve veri Türkçe kalır;
+    # ekrana giden metinler dil.install() ile çevrilir (pencereler oluşturulmadan önce kurulmalı).
+    from PySide6.QtCore import QSettings
+    from .ui import dil
+    dil.set_language(dil.chosen_language(QSettings("ShiftFlow", "DataStudio")))
+    if dil.LANG == "en":
+        dil.install()
+    else:
+        install_turkish(app)
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     f = QFont("Segoe UI", 9) if sys.platform == "win32" else app.font()
@@ -67,7 +75,7 @@ def main(argv=None) -> int:
         frames = traceback.extract_tb(tb)
         where = " <- ".join(f"{os.path.basename(fr.filename)}:{fr.lineno}" for fr in frames[-4:])
         logging.error("%s at %s", etype.__name__, where)
-        QMessageBox.critical(None, APP_NAME,
+        QMessageBox.critical(None, APP_NAME,  # dil.install() bu metni de çevirir
                              "Beklenmeyen bir hata oluştu. İşlem tamamlanmadı; kaynak dosyalarınız değişmedi.\n\n"
                              f"Hata: {etype.__name__}\nAyrıntı günlüğü: {_log_path()}")
 

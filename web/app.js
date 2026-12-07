@@ -10,6 +10,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
+// Dil: i18n.js ekrandaki metni çevirir. Değeri metninden okunan öğeler (sütun ve veri kümesi seçenekleri,
+// sütun kutuları) ve kullanıcı verisi translate="no" ile işaretlidir; çevrilirse seçilen değer bozulur.
+
 // ================================================================ arka uçlar
 class PyodideBackend {
   async init(progress) {
@@ -133,7 +136,7 @@ function renderDatasets() {
     const li = document.createElement("li");
     li.className = d.name === ui.focus ? "active" : "";
     li.tabIndex = 0;
-    li.innerHTML = `<span class="ds-name" title="${esc(d.name)}">${esc(d.name)}</span>
+    li.innerHTML = `<span class="ds-name" translate="no" title="${esc(d.name)}">${esc(d.name)}</span>
       <span class="ds-kind">${esc(KIND[d.origin] || d.origin)}${d.steps ? " · " + d.steps : ""}</span>
       ${d.origin !== "source" ? `<button class="link-btn" data-del="${esc(d.name)}" title="Veri kümesini sil" aria-label="Sil">✕</button>` : ""}`;
     li.onclick = (e) => {
@@ -162,7 +165,7 @@ function stepIcon(s) {
 
 function rowsText(s) {
   if (s.rows_after == null) return "";
-  const n = (x) => x.toLocaleString("tr-TR");
+  const n = (x) => x.toLocaleString(window.SF_LOCALE || "tr-TR");
   if (s.rows_before != null && s.rows_before !== s.rows_after) return `${n(s.rows_before)} → ${n(s.rows_after)} satır`;
   return `${n(s.rows_after)} satır · ${s.cols_after} sütun`;
 }
@@ -236,8 +239,8 @@ function renderPreview() {
     return;
   }
   $("#preview-count").textContent = p.total > p.rows.length
-    ? `${p.total.toLocaleString("tr-TR")} satırın ilk ${p.rows.length} satırı`
-    : `${p.total.toLocaleString("tr-TR")} satır`;
+    ? `${p.total.toLocaleString(window.SF_LOCALE || "tr-TR")} satırın ilk ${p.rows.length} satırı`
+    : `${p.total.toLocaleString(window.SF_LOCALE || "tr-TR")} satır`;
   const head = `<thead><tr><th class="rownum">#</th>${p.columns.map((c) =>
     `<th>${esc(c.name)}<span class="type">${TYPE_LABEL[c.type] || ""}</span></th>`).join("")}</tr></thead>`;
   const body = p.rows.map((r, i) => {
@@ -396,7 +399,7 @@ function opts(map, sel) {
 }
 function colOpts(cols, sel, blank) {
   return (blank !== undefined ? `<option value="">${esc(blank)}</option>` : "") +
-    cols.map((c) => `<option${c.name === sel ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+    cols.map((c) => `<option translate="no"${c.name === sel ? " selected" : ""}>${esc(c.name)}</option>`).join("");
 }
 
 async function renderForm() {
@@ -425,7 +428,7 @@ async function renderForm() {
       html.push(`<div class="field">${lab}<input type="text" id="${id}" data-k="${f.k}" value="${esc(v ?? "")}" placeholder="${esc(f.placeholder || "")}"></div>`);
     } else if (f.type === "formula") {
       html.push(`<div class="field">${lab}<textarea id="${id}" data-k="${f.k}" spellcheck="false">${esc(v ?? "")}</textarea>
-        <div class="chips">${cols.map((c) => `<button type="button" class="chip" data-ins="${esc(c.name)}">${esc(c.name)}</button>`).join("")}</div>
+        <div class="chips" translate="no">${cols.map((c) => `<button type="button" class="chip" data-ins="${esc(c.name)}">${esc(c.name)}</button>`).join("")}</div>
         <div class="hint">Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN…</div></div>`);
     } else if (f.type === "select") {
       const map = typeof f.options === "function" ? f.options() : f.options;
@@ -440,10 +443,10 @@ async function renderForm() {
         .filter((c) => !f.only || c.type === f.only);
       const sel = new Set(values[f.k] || []);
       html.push(`<div class="field"><span class="flabel">${esc(f.label)}${f.optional ? ' <span class="muted">(isteğe bağlı)</span>' : ""}</span>
-        <div class="checks">${list.map((c) => `<label><input type="checkbox" data-multi="${f.k}" value="${esc(c.name)}"${sel.has(c.name) ? " checked" : ""}>${esc(c.name)}</label>`).join("") || '<span class="muted small">Uygun sütun yok.</span>'}</div></div>`);
+        <div class="checks">${list.map((c) => `<label translate="no"><input type="checkbox" data-multi="${f.k}" value="${esc(c.name)}"${sel.has(c.name) ? " checked" : ""}>${esc(c.name)}</label>`).join("") || '<span class="muted small">Uygun sütun yok.</span>'}</div></div>`);
     } else if (f.type === "dataset") {
       const others = ui.st.datasets.map((d) => d.name).filter((n) => n !== ui.focus);
-      html.push(`<div class="field">${lab}<select id="${id}" data-k="${f.k}" data-rerender="1">${others.map((n) => `<option${n === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+      html.push(`<div class="field">${lab}<select id="${id}" data-k="${f.k}" data-rerender="1">${others.map((n) => `<option translate="no"${n === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
         ${others.length ? "" : '<div class="hint">Eşleştirme için önce ikinci bir tablo ekleyin.</div>'}</div>`);
     } else if (f.type === "cond") {
       const c = values[f.k] || (values[f.k] = { column: cols[0]?.name, op: "eq", value: "" });

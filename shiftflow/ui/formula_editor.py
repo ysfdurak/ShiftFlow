@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat, QT
 from PySide6.QtWidgets import QCompleter, QPlainTextEdit, QTextEdit
 
 from ..engine import expression
+from . import dil
 
 _NAME = r"[A-Za-zÇĞİÖŞÜçğıöşü_][A-Za-z0-9ÇĞİÖŞÜçğıöşü_.]*"
 
@@ -124,8 +125,11 @@ class FormulaEdit(QPlainTextEdit):
         self.highlighter = FormulaHighlighter(self.document())
         self._error = None
         self._columns: list[str] = []
-        # Türkçe adlar (İngilizce eş adlar listede tekrar görünmesin)
+        # Türkçe adlar (İngilizce eş adlar listede tekrar görünmesin); İngilizce arayüzde İngilizce adlar
+        from . import dil
         self.functions = sorted(k for k in expression.FUNCTIONS if k not in expression._ALIASES)
+        if dil.LANG == "en":
+            self.functions = sorted(expression.EN_NAMES.get(k, k) for k in self.functions)
         self.model = QStringListModel(self)
         self.completer = QCompleter(self.model, self)
         self.completer.setWidget(self)
@@ -250,7 +254,7 @@ class FormulaEdit(QPlainTextEdit):
         if col:
             self.columnClicked.emit(col)
         sig = expression.signature_at(self.toPlainText(), self.textCursor().position())
-        self.signatureChanged.emit(expression.signature_text(*sig) if sig else "")
+        self.signatureChanged.emit(expression.signature_text(*sig, lang=dil.LANG) if sig else "")
 
     # ------------------------------------------------------------ tamamlama
     def _context(self):

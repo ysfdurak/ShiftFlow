@@ -35,6 +35,7 @@ from ..engine import io as sio
 from ..engine import operations as ops
 from ..engine.errors import JoinConfirmationRequired, ShiftFlowError
 from ..engine.values import is_empty, type_label
+from . import dil
 from . import help as help_ui
 from . import worker
 from . import dialogs as dlg
@@ -496,6 +497,11 @@ class MainWindow(QMainWindow):
         self.a_show_automation.setChecked(self.ribbon.isTabVisible(self._automation_tab))
         self.a_show_automation.toggled.connect(self._toggle_automation_tab)
         vm.addAction(self.a_show_automation)
+        vm.addSeparator()
+        # Dil seçimi iki dilde yazılır; sözlükte yok, bu yüzden hangi dilde açılırsa açılsın aynı görünür.
+        other = "tr" if dil.LANG == "en" else "en"
+        vm.addAction(A("Türkçe arayüz / Turkish interface" if other == "tr" else "English interface / İngilizce arayüz",
+                       lambda: self._switch_language(other)))
         h = m.addMenu("&Yardım")
         h.addAction(A("Ekran rehberi (adım adım)", self.start_tour))
         h.addAction(A("Örnekle dene", self.open_sample, None, "Hazır örnek vardiya verisi ve iş akışıyla dene"))
@@ -506,6 +512,15 @@ class MainWindow(QMainWindow):
         self.data_actions = list(self.step_actions.values()) + [self.a_join, self.a_append, self.a_group,
                                                                  self.a_pivot, self.a_export, self.a_open_in_excel, self.a_xl_formula, self.a_unify,
                                                                  self.a_xl_columns] + list(self.extra_step_actions.values())
+
+    def _switch_language(self, lang: str):
+        """Arayüz dilini kaydeder; pencereler açılışta kurulduğu için yeniden başlatınca geçerli olur."""
+        self.settings.setValue("dil", lang)
+        msg = ("Arayüz dili Türkçe olarak kaydedildi. ShiftFlow'u kapatıp yeniden açın.\n"
+               "Interface language saved as Turkish. Close and reopen ShiftFlow.") if lang == "tr" else (
+               "Interface language saved as English. Close and reopen ShiftFlow.\n"
+               "Arayüz dili İngilizce olarak kaydedildi. ShiftFlow'u kapatıp yeniden açın.")
+        QMessageBox.information(self, APP_NAME, msg)
 
     # ================================================================ yenileme
     def refresh_all(self, focus: str | None = None):
@@ -537,13 +552,14 @@ class MainWindow(QMainWindow):
                         tag = "Klasör: " + os.path.basename(spec.path)
                 # Uzun rapor adı ("Rapor: WMS Toplama Performans Raporu") ipucunda; listede kısa tür kalır.
                 short = "Rapor" if tag.startswith("Rapor: ") else tag
-                text = f"{name}\n   {short} · {fmt_n(n)} satır"
+                info_line = f"{short} · {fmt_n(n)} satır"
                 if ds.steps:
-                    text += f" · {len(ds.steps)} adım"
+                    info_line += f" · {len(ds.steps)} adım"
+                text = f"{name}\n   " + dil.T(info_line)  # ad kullanıcı verisi; yalnız alt satır çevrilir
                 detail = tag
                 err = False
             except ShiftFlowError:
-                text = f"{name}\n   ✖ hata var"
+                text = f"{name}\n   " + dil.T("✖ hata var")
                 detail = ""
                 err = True
             it = QListWidgetItem(text)
@@ -573,7 +589,7 @@ class MainWindow(QMainWindow):
         for i, st in enumerate(statuses):
             step = steps[i - 1] if 0 < i <= len(steps) else None
             prefix = "▸ " if i == 0 else f"{i}. "
-            text = prefix + short_step_label(st.label)
+            text = prefix + short_step_label(dil.T(st.label))
             if step is not None and not step.enabled:
                 text += "\n   kapalı — veri değişmeden geçer"
             elif st.error:
@@ -587,6 +603,8 @@ class MainWindow(QMainWindow):
                     text += "  ⚠"
             if step is not None and step.note:
                 text += "\n   📝 " + step.note.splitlines()[0][:120]
+            if dil.LANG == "en":  # adım notu (📝) kullanıcının yazısı, çevrilmez
+                text = "\n".join(line if "📝" in line else dil.T(line) for line in text.split("\n"))
             it = QListWidgetItem(text)
             it.setToolTip("\n".join([st.label] + ([f"Not: {step.note}"] if step is not None and step.note else [])
                                     + st.messages + ["⚠ " + w for w in st.warnings]

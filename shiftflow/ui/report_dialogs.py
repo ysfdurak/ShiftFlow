@@ -401,7 +401,8 @@ class ReportLibraryDialog(QDialog):
     def refresh(self, select=None):
         self.list.clear()
         for d in self.library.list():
-            it = QListWidgetItem(f"{d.name}\n   {len(d.key_columns)} tanıma sütunu · güncelleme {d.updated[:10]}")
+            from . import dil
+            it = QListWidgetItem(f"{d.name}\n   " + dil.T(f"{len(d.key_columns)} tanıma sütunu · güncelleme {d.updated[:10]}"))
             it.setData(Qt.UserRole, d.id)
             self.list.addItem(it)
             if d.id == select:

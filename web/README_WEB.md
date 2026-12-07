@@ -17,6 +17,7 @@ Bu klasör, ShiftFlow'un veri işleme motorunu **tarayıcıda** çalıştıran d
 | `e2e_test.py` | Chrome + Playwright ile uçtan uca test (geliştirme sunucusuyla) |
 | `_headers` | Cloudflare güvenlik başlıkları (CSP dahil) |
 | `static_server.py` | Yayın klasörünü `_headers` ile yerelde sunar (deneme ve e2e) |
+| `i18n.js`, `i18n-en.js` | İngilizce arayüz (`?lang=en`): ekrandaki metni sözlükle çevirir; kullanıcı verisi `translate="no"` alanlarda çevrilmez |
 | `vendor/` | Pyodide alt kümesi ve openpyxl tekerlekleri (SHA-256 listeli) |
 
 ## Yayın klasörünü üretme

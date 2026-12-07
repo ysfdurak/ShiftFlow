@@ -1,0 +1,1731 @@
+# ShiftFlow masaüstü İngilizce sözlüğü (shiftflow/ui/dil.py okur). Biçim: Türkçe<TAB>İngilizce; satır sonu \n.
+# {n} sayı ya da sayı listesi, {q} tırnaklı ad. '@' ile başlayanlar adım özetlerinde parça olarak değiştirilir.
+# Tarayıcı demosunun sözlüğü (web/i18n-en.js) de eklidir: motor iletileri iki arayüzde aynıdır.
+{n} pencere bulundu. WMS penceresini seçin.	{n} windows found. Choose the WMS window.
+WMS ekranını incele	Inspect the WMS screen
+1) WMS'i açın ve raporu çalıştıracağınız ekrana gelin (rapor filtre penceresi açıkken en iyisi).	1) Open the WMS and go to the screen where you run the report (best with the report filter window open).
+2) Aşağıdan WMS penceresini seçip	2) Choose the WMS window below and press
+İncele	Inspect
+'ye basın.	.
+ShiftFlow pencerenin menü, düğme ve alanlarının adlarını okur; hiçbir şeye tıklamaz, yazmaz. Alanların içeriği ve tablo verisi okunmaz. Rapor yalnız bu bilgisayara kaydedilir.	ShiftFlow reads the names of the window's menus, buttons and fields; it clicks and types nothing. Field contents and table data are not read. The report is saved only on this computer.
+Özeti kopyala	Copy summary
+Zamanlanmış görev	Scheduled task
+Seçilen rapor paketi her vardiya bitiminden sonra pencere açılmadan çalışır. Mail gönderilmez: taslak olarak hazırlanır (Outlook Taslaklar klasörü veya .eml dosyası). Karar gerektiren durumda o rapor atlanır ve bir uyarı taslağı hazırlanır.\n\nBilmeniz gerekenler: bilgisayar açık ve Windows oturumunuz açık olmalı (ekran kilitli olabilir). Raporlar o saatte dosya/klasör kaynağından veya Excel'de açık kitaplardan alınır. WMS'te raporu kendiliğinden açma adımı ekran otomasyonuyla ayrıca eklenecek.	The chosen report package runs after every shift end without opening a window. No mail is sent: it is prepared as a draft (Outlook Drafts folder or an .eml file). If a decision is needed, that report is skipped and a warning draft is prepared.\n\nGood to know: the computer and your Windows session must be on (the screen may be locked). At that time the reports are taken from the file/folder source or from workbooks open in Excel. Opening the report in the WMS automatically will be added later with screen automation.
+Seç…	Choose…
+Rapor paketi / iş akışı:	Report package / workflow:
+Outlook Taslaklar klasörüne kaydet	Save to the Outlook Drafts folder
+.eml dosyası olarak (çıktının yanına)	As an .eml file (next to the output)
+Mail hazırlama	Mail preparation
+Şimdi bir kez dene	Try once now
+Komutları kopyala	Copy commands
+Görevleri oluştur	Create tasks
+Rapor paketi veya iş akışı	Report package or workflow
+Özet panoya kopyalandı (yalnız sayılar ve sonuç; ağaç değil).	Summary copied to the clipboard (numbers and result only, not the tree).
+Görev Zamanlayıcı komutları (vardiya başına bir görev):	Task Scheduler commands (one task per shift):
+✖ Dosya bulunamadı.	✖ File not found.
+Kopyalandı. Komut İstemi'ne yapıştırıp çalıştırın.	Copied. Paste it into the Command Prompt and run it.
+✓ Hepsi oluşturuldu.	✓ All created.
+⚠ Bazıları atlandı/hatalı.	⚠ Some were skipped or failed.
+✖ Çalıştırılamadı.	✖ Could not run.
+Sayı: {n}	Count: {n}
+Seçili hücre: {n}	Selected cells: {n}
+{q} koşulu için bir değer girin (boş hücreleri seçmek için 'boştur' koşulunu kullanın).	Enter a value for the {q} condition (to select empty cells, use the 'is empty' condition).
+İşlem yapılamadı	Could not complete the action
+Beklenmeyen bir hata oluştu. İşlem uygulanmadı; verileriniz değişmedi.	An unexpected error occurred. The action was not applied; your data did not change.
+Hiçbiri	None
+Koşulu kaldır	Remove condition
+Tüm koşullar sağlansın (VE)	All conditions must be met (AND)
+Koşullardan biri yeterli (VEYA)	Any one condition is enough (OR)
++ Koşul ekle	+ Add condition
+Seçim çok büyük. Büyük veriler için 'Excel'e aktar' kullanın.	The selection is too large. For large data use 'Export to Excel'.
+Sütun ara…	Search columns…
+▲ Yukarı	▲ Up
+▼ Aşağı	▼ Down
+Başlık:	Title:
+Tür:	Type:
+Veri kümesi:	Dataset:
+Değer sütunu:	Value column:
+İlk N:	Top N:
+Vazgeç	Cancel
+Gösterge paneli	Dashboard
+Kutucuklar iş akışıyla kaydedilir ve her açılışta güncel sonuçtan hesaplanır. Geçmiş eğilim için Arşiv'den bir dönem aralığı ekleyip _tarih sütununa göre gün/hafta gruplayın.	Tiles are saved with the workflow and recalculated from the current result on every open. For a past trend, add a period range from the Archive and group by day/week on the _tarih column.
+Düzenle	Edit
+Kaldır	Remove
+Henüz kutucuk yok. 'Kutucuk ekle' ile başlayın.	No tiles yet. Start with 'Add tile'.
+Sonuç: {n} satır × {n} sütun (önce {n} satır)	Result: {n} rows × {n} columns (before: {n} rows)
+Sonuca {q} sütunu ekle (eşleşmeyenleri filtrelemek için)	Add a {q} column to the result (to filter the unmatched)
+Çalışılan veri kümesi	Working dataset:
+Formüldeki {q} tablosu yok.	The {q} table in the formula does not exist.
+Şu an seçili dönem	Currently selected period:
+Seçim hesaplanamadı	Selection could not be calculated
+{q} bu tablodan türediği için formülde kullanılamaz (döngü olur).	{q} is derived from this table, so it cannot be used in the formula (it would loop).
+Formüldeki {q} tablosu yok. Veri kümeleri:	The {q} table in the formula does not exist. Datasets:
+{n}. kuralda {q} koşulu için değer girin.	Enter a value for the {q} condition in rule {n}.
+Koşulları sağlamayan satırlar elenir. Kaynak veri değişmez; filtre bir adım olarak kaydedilir.	Rows that do not meet the conditions are removed. The source data does not change; the filter is saved as a step.
+Sırala	Sort
+Birden çok sütun seçerseniz önce ilk sütuna, eşitlikte sonrakine göre sıralanır.	If you choose several columns, rows are sorted by the first one, then by the next on ties.
+Hesaplanan sütun	Calculated column
+Excel formülü gibi yazın. Sütun adları köşeli parantez içinde: [Miktar] * [Birim Fiyat]. Metin birleştirmek için &, karşılaştırma için = <> < > <= >=. EĞER, VE, YUVARLA, SOLDAN, SAAT gibi fonksiyonlar kullanılabilir. Sıfıra bölmede sonuç boş kalır.	Write it like an Excel formula. Column names go in square brackets: [Miktar] * [Birim Fiyat]. Use & to join text and = <> < > <= >= to compare. Functions such as IF, AND, ROUND, LEFT and HOUR can be used; their Turkish Excel names (EĞER, VE, YUVARLA…) work too. Division by zero leaves the result empty.
+Koşullu sütun (EĞER)	Conditional column (IF)
+Koşul sağlanırsa 'Doğruysa' değeri, sağlanmazsa 'Yanlışsa' değeri yazılır. Değer düz metin (Yüksek), sayı (0) veya formül ([Toplanan] * 2) olabilir.	If the condition is met the 'If true' value is written, otherwise the 'If false' value. A value can be plain text (Yüksek), a number (0) or a formula ([Toplanan] * 2).
+Sütunları seç ve sırala	Select and order columns
+İşaretli sütunlar listedeki sırayla tutulur, diğerleri kaldırılır.	Checked columns are kept in list order; the others are removed.
+Sütun kaldır	Remove columns
+Sütunları yeniden adlandır	Rename columns
+Yalnızca değiştirmek istediğiniz satırlarda yeni adı düzenleyin.	Edit the new name only on the rows you want to change.
+Veri tipi dönüştür	Convert data type
+Metin olarak gelen sayıları ('1.234,56') sayıya, tarihleri ('31.12.2026') tarihe çevirir. Çevrilemeyen değerler boş bırakılır ve sayısı gösterilir.	Turns numbers that arrive as text ('1.234,56') into numbers and dates ('31.12.2026') into dates. Values that cannot be converted are left empty and their count is shown.
+Baştaki/sondaki boşlukları siler, çoklu boşlukları teke indirir, büyük-küçük harfi Türkçe kurallarla düzenler.	Removes leading/trailing spaces, collapses multiple spaces and fixes upper/lower case with Turkish rules.
+Yazımı birleştir	Merge spellings
+Aynı değerin boşluk veya büyük/küçük harf farkıyla yazılmış hâllerini ('Ege', 'Ege ', 'ege') en sık kullanılan yazılışa çevirir. Her yeni raporda yeniden uygulanır.	Turns spellings of the same value that differ in spaces or case ('Ege', 'Ege ', 'ege') into the most common spelling. Applied again on every new report.
+Boş satırları kaldır	Remove empty rows
+İşaretli sütunların hepsi boş olan satırları kaldırır. Excel'de formülleri verinin altına kadar çekilmiş raporlarda formül sütunlarının işaretini kaldırın; yalnız gerçek veri sütunlarına bakılır.	Removes rows where all checked columns are empty. In reports where Excel formulas were dragged below the data, uncheck the formula columns so only real data columns are looked at.
+Doğrula	Validate
+Rapor dağıtılmadan önce veriyi kontrol eder; veriyi değiştirmez. 'Uyar' seçilen kontroller sağlanmazsa rapor uyarıyla oluşur; 'Raporu durdur' seçilenler sağlanmazsa Rapor oluştur ve Excel'e aktar çıktı yazmaz. Formül kontrolünde parametre kullanılabilir: [Toplanan] <= {Üst Sınır}.	Checks the data before the report goes out; does not change the data. If 'Warn' checks fail, the report is created with a warning; if 'Stop the report' checks fail, Create report and Export to Excel write nothing. Formula checks can use parameters: [Toplanan] <= {Üst Sınır}.
+Aşağı doldur	Fill down
+Boş hücrelere üstteki dolu değeri yazar. Birleştirilmiş hücreli veya grup başlığı yalnız ilk satırda yazan raporlar (Bölge, Ekip…) için.	Writes the filled value above into empty cells. For reports with merged cells or group headings written only on the first row (Bölge, Ekip…).
+Boşları doldur	Fill empty cells
+Seçili sütunlardaki boş hücrelere sabit bir değer yazar (örn. sayılarda 0, metinde 'Tanımsız').	Writes a fixed value into empty cells of the selected columns (e.g. 0 for numbers, 'Tanımsız' for text).
+Sütunlara böl	Split into columns
+Bir sütundaki metni parçalara ayırır (Excel'deki 'Metni sütunlara dönüştür'). Örn. lokasyon 'A-01-03' → Bölge, Koridor, Raf. Başında sıfır olan parçalar metin kalır.	Splits the text in a column into parts (Excel's 'Text to Columns'). E.g. location 'A-01-03' → Zone, Aisle, Rack. Parts with leading zeros stay text.
+Sütunları satırlara çevir	Columns to rows
+Yan yana duran sütunları (Gece | Gündüz | Akşam veya günler) iki sütuna indirir: adı ve değeri. Böylece gruplanabilir, filtrelenebilir. Seçilmeyen sütunlar her satırda tekrar eder.	Turns side-by-side columns (Gece | Gündüz | Akşam or days) into two columns: name and value, so they can be grouped and filtered. Unselected columns repeat on every row.
+Bul ve değiştir	Find and replace
+Tekrarlı kayıtları kaldır	Remove duplicates
+Seçili sütunlarda aynı değerlere sahip satırlardan yalnızca biri tutulur. Hiç sütun seçmezseniz tüm sütunları aynı olan satırlar tekrar sayılır.	Of the rows with the same values in the selected columns, only one is kept. If you select no column, rows equal in all columns count as duplicates.
+İki veri kümesini birleştir	Join two datasets
+Ortak anahtar sütun(lar) üzerinden sağdaki tablonun sütunları soldakine eklenir. Eşleşme sayıları ve satır çoğalması aşağıda gösterilir; hatalı birleştirmeler sessizce uygulanmaz.	The right table's columns are added to the left one on common key column(s). Match counts and row multiplication are shown below; a bad join is never applied silently.
+Birleşik	Joined
+Seçili veri kümelerinin satırları alt alta eklenir. Sütunlar adlarına göre eşlenir.	Rows of the selected datasets are appended one under another. Columns are matched by name.
+Birleştirilmiş Liste	Appended list
+Grupla ve özetle	Group and summarise
+Seçili sütunların her farklı değer birleşimi için bir satır oluşur; değer alanları hesaplanır.	One row per distinct combination of the selected columns; the value fields are calculated.
+Özet	Summary
+Alanı seçip 'Satıra' veya 'Sütuna' ekleyin, ardından değer alanlarını belirleyin. Birden fazla satır alanı ve birden fazla değer/hesaplama desteklenir.	Choose a field and add it 'To rows' or 'To columns', then set the value fields. Several row fields and several values/calculations are supported.
+Eşleştir (DÜŞEYARA)	Lookup (VLOOKUP)
+Başka bir tablodan (referans tablo, personel listesi…) anahtar sütuna göre değer getirir. Satır sayısı değişmez. Büyük/küçük harf ve baştaki/sondaki boşluk fark etmez. Bulunamayan ve arama tablosunda birden çok kez geçen anahtarlar ayrıca bildirilir.	Brings values from another table (reference table, staff list…) by a key column. The row count does not change. Case and leading/trailing spaces are ignored. Keys not found and keys occurring more than once in the lookup table are reported separately.
+Kurallar yukarıdan aşağıya denenir; bir satıra İLK uyan kuralın değeri yazılır. Hiçbirine uymayan satırlara 'Hiçbiri uymazsa' değeri yazılır. Değer düz metin, sayı veya formül olabilir ([Miktar] * 2). Koşulda başka bir sütunla karşılaştırmak için değere [Sütun] yazın.	Rules are tried from top to bottom; a row gets the value of the FIRST rule it matches. Rows matching none get the 'If none match' value. A value can be plain text, a number or a formula ([Miktar] * 2). To compare with another column in a condition, write [Column] as the value.
+Dönem filtresi (vardiya / gün)	Period filter (shift / day)
+Seçili döneme düşen satırlar kalır. Dönem, araç çubuğundaki tarih ve vardiya seçiminden gelir; adımın içine saat yazılmaz. Böylece aynı iş akışı her vardiya için çalışır.	Rows in the selected period remain. The period comes from the date and shift selection on the toolbar; no times are written into the step, so the same workflow runs for every shift.
+Yardım (F1)	Help (F1)
+Koşullar	Conditions
+Değer listesi	Value list
++ Sıralama düzeyi ekle	+ Add sort level
+Küçükten büyüğe / A→Z	Smallest to largest / A→Z
+Büyükten küçüğe / Z→A	Largest to smallest / Z→A
+örn. Gerçekleşme %	e.g. Achievement %
+Yeni sütun adı:	New column name:
+[Toplanan] / [Hedef] * 100     ('[' yazınca sütunlar, harf yazınca fonksiyonlar önerilir)	[Toplanan] / [Hedef] * 100     (typing '[' suggests columns, letters suggest functions)
+Aynı adlı sütun varsa üzerine yaz	Overwrite a column with the same name
+Yalnız dolu satırlar	Filled rows only
+Formüldeki sütunların hepsi boş olan satırlarda sonuç boş kalır (Excel'de formülü verinin bittiği yere kadar çekmek gibi).	On rows where all columns used in the formula are empty, the result stays empty (like dragging an Excel formula only to the end of the data).
+Excel formülü yapıştır…	Paste Excel formula…
+Excel'deki =EĞER(DÜŞEYARA(B2;…)) gibi bir formülü ShiftFlow formülüne çevirir	Turns an Excel formula such as =IF(VLOOKUP(B2,…)) into a ShiftFlow formula
+Fonksiyon bağımsız değişkenleri ';' ile ayrılır: EĞER([A] > 0; "Var"; "Yok")	Function arguments are separated by ';': IF([A] > 0; "Var"; "Yok")
+örn. Performans Durumu	e.g. Performance Status
+Koşul	Condition
+Doğruysa:	If true:
+Yanlışsa:	If false:
+Çevrilemeyen değer varsa işlemi durdur (hata ver)	Stop with an error if a value cannot be converted
+Sütun:	Column:
+Baş/son boşlukları sil	Trim leading/trailing spaces
+Çoklu boşlukları teke indir	Collapse multiple spaces
+Şu anki veride farklı yazılış bulunmadı. Adım yine de eklenebilir; yeni raporlarda uygulanır.	No different spellings in the current data. The step can still be added; it applies to new reports.
+Seçiliyi sil	Delete selected
+Üstteki değerle (aşağı doldur)	With the value above (fill down)
+Alttaki değerle (yukarı doldur)	With the value below (fill up)
+Yazılacak değer:	Value to write:
+Bölünecek sütun:	Column to split:
+Ayırıcıya göre	By separator
+Sabit karakter sayısına göre	By fixed character counts
+Bölme şekli:	Split by:
+boşluk	space
+Ayırıcı:	Separator:
+En fazla parça:	Maximum parts:
+örn. 1,2,2  → ilk 1 karakter, sonra 2, sonra 2	e.g. 1,2,2  → first 1 character, then 2, then 2
+Karakter sayıları:	Character counts:
+örn. Bölge, Koridor, Raf  (boş bırakılırsa Lokasyon 1, Lokasyon 2…)	e.g. Zone, Aisle, Rack  (if empty: Lokasyon 1, Lokasyon 2…)
+Yeni sütun adları:	New column names:
+Özgün sütunu koru	Keep the original column
+Sütun adlarının yazılacağı yeni sütun:	New column for the column names:
+Boş değerli satırları atla	Skip rows with empty values
+Değerlerin yazılacağı yeni sütun:	New column for the values:
+Yalnızca hücrenin tamamı eşleşirse değiştir (büyük/küçük harf duyarsız)	Replace only if the whole cell matches (case-insensitive)
+Yeni değer:	New value:
+İlk görüleni tut	Keep the first seen
+Son görüleni tut	Keep the last seen
+Anahtar sütunlar (eşleştirme alanları)	Key columns (matching fields)
+Boş bırakırsanız kaynak sütunu eklenmez.	If left empty, no source column is added.
+Kaynak adını yazan sütun:	Column with the source name:
++ Değer alanı ekle	+ Add value field
+sütun adı (isteğe bağlı)	column name (optional)
+Tarih/saat alanlarını saate, güne, haftaya veya aya göre gruplar (Excel pivotundaki gibi)	Groups date/time fields by hour, day, week or month (as in an Excel pivot)
+Tarih alanlarını grupla:	Group date fields:
+Değere göre büyükten küçüğe sırala	Sort by value, largest first
+Yalnız ilk N satır:	Top N rows only:
+Alanı sürükleyip Satır veya Sütun alanlarına bırakabilirsiniz	You can drag a field onto the Row or Column fields
+Satır alanları:	Row fields:
+Sütun alanları:	Column fields:
+Genel toplam satır/sütunu ekle	Add grand total row/column
+Anahtar sütunlar	Key columns
+Getirilecek sütunlar (işaretleyin; isterseniz yeni ad verin)	Columns to bring (check them; rename if you like)
+boş bırakılabilir (örn. Tanımsız veya 0)	can be left empty (e.g. Tanımsız or 0)
+İlk bulunanı al ve uyar (Excel gibi)	Take the first match and warn (like Excel)
+İşlemi durdur	Stop the action
+örn. Performans Sınıfı	e.g. Performance Class
+Seçili kural	Selected rule
+boş bırakılabilir	can be left empty
+Hiçbiri uymazsa:	If none match:
+örn. Hedefte  ·  0  ·  [Miktar] * 2	e.g. Hedefte  ·  0  ·  [Miktar] * 2
+Değer:	Value:
+Seçili vardiya (vardiya saatleri)	Selected shift (shift hours)
+Seçili günün tamamı	The whole selected day
+Tarih/saat sütunu:	Date/time column:
+Aralık:	Range:
+Yeni veri kümesinin adı:	New dataset name:
+önizleme	preview
+Değer ara…	Search values…
+Tümünü seç	Select all
+Hiçbirini seçme	Select none
+Formül:	Formula:
+Uzun formülü girintili, okunur hâle getirir (Ctrl+Shift+F)	Indents a long formula to make it readable (Ctrl+Shift+F)
+Tek satır	Single line
+Formülü tek satıra toplar	Puts the formula on one line
+Seçimi dene	Try selection
+Formülün seçili parçasını ilk satırlar için hesaplar	Calculates the selected part of the formula for the first rows
+Sütunlar (eklemek için çift tıklayın):	Columns (double-click to insert):
+Fonksiyonlar (çift tıklayın):	Functions (double-click):
+Önce formülde denemek istediğiniz parçayı seçin (örn. bir DÜŞEYARA(…) ya da EĞER'in koşulu).	First select the part of the formula you want to try (e.g. a DÜŞEYARA(…) or the condition of an EĞER).
+seçim	selection
+Bu pencerede başka tablolara başvurulamıyor.	Other tables cannot be referenced in this window.
+Kaldırılacak sütunları işaretleyin:	Check the columns to remove:
+Hiçbir ad değiştirilmedi.	No name was changed.
+Farklı yazılış bulunan sütunlar:	Columns with different spellings:
+Sütun	Column
+Değer / alt sınır / formül	Value / lower bound / formula
+Üst sınır	Upper bound
+Sağlanmazsa	If it fails
+örn. 100	e.g. 100
+alt sınır (boş: yok)	lower bound (empty: none)
+örn. [Toplanan] <= [Hedef] * 2	e.g. [Toplanan] <= [Hedef] * 2
+Satırlara çevrilecek sütunlar:	Columns to turn into rows:
+Öznitelik	Attribute
+Değer	Value
+Sol veri kümesi:	Left dataset:
+Sağ veri kümesi:	Right dataset:
+Birleştirme türü:	Join type:
+Sağ:	Right:
+Sol ve sağ veri kümesi aynı olamaz.	The left and right datasets cannot be the same.
+Eklenecek veri kümeleri (sırayla):	Datasets to append (in order):
+En az iki veri kümesi seçin.	Choose at least two datasets.
+Değerleri göster:	Show values as:
+Gruplama sütunları:	Grouping columns:
+→ Satıra	→ To rows
+→ Sütuna	→ To columns
+Değer alanları:	Value fields:
+Arama tablosundaki sütun	Column in the lookup table
+Yeni sütun adı	New column name
+Arama tablosu seçin.	Choose a lookup table.
+Dönem seçilmedi.	No period selected.
+Yeni veri kümesi için bir ad girin.	Enter a name for the new dataset.
+En az bir değer seçin.	Choose at least one value.
+Kullanılabilir başka veri kümesi yok. Önce arama tablosunu (referans tablo, dosya veya açık Excel) ekleyin.	There is no other dataset to use. First add the lookup table (reference table, file or open Excel).
+Anahtar sütun	Key column
+Sonuç:	Result:
+Uygula derseniz onayınız istenecek.	If you press Apply, your confirmation will be asked.
+(boş)	(empty)
+Excel'deki formüllü sütunlar — {q}	Formula columns in Excel — {q}
+{n} / {n} satır aynı	{n} / {n} rows equal
+{n} formüllü sütun bulundu; {n} tanesi sorunsuz çevrildi ve işaretlendi.	{n} formula columns found; {n} were converted cleanly and checked.
+⚠ {n} satırda sıfıra bölme.	⚠ Division by zero on {n} rows.
+çalışıyor ({n} değer)	works ({n} values)
+{n} satırda yalnız formül sonucu var (formül verinin altına çekilmiş); bu satırlar atılacak, formüller yalnız dolu satırlara uygulanacak.	{n} rows hold only formula results (the formula was dragged below the data); these rows will be dropped and the formulas applied to filled rows only.
+Formül çalışıyor: {n} / {n} satırda değer var.	The formula works: {n} / {n} rows have a value.
+Excel formülünden sütun	Column from an Excel formula
+Excel'deki formülü (= ile başlayan) yapıştırın. Hücre adresleri sütun adlarına, başka sayfalar ShiftFlow tablolarına çevrilir. DÜŞEYARA, İNDİS/KAÇINCI, ÇAPRAZARA, EĞERSAY, ETOPLA ve TOPLA(B:B) gibi kalıplar tanınır. Türkçe ve İngilizce Excel yazımı desteklenir.	Paste the Excel formula (starting with =). Cell addresses become column names and other sheets become ShiftFlow tables. Patterns such as DÜŞEYARA (VLOOKUP), İNDİS/KAÇINCI (INDEX/MATCH), ÇAPRAZARA (XLOOKUP), EĞERSAY (COUNTIF), ETOPLA (SUMIF) and TOPLA(B:B) are recognised. Turkish and English Excel spellings are supported.
+Formüldeki diğer sayfalar → ShiftFlow tabloları	Other sheets in the formula → ShiftFlow tables
+örn. Ekip Lideri	e.g. Team Leader
+$H$1 gibi sabit hücreyi iş akışı parametresine bağlar; formülde {Ad} olarak geçer.	Links a fixed cell such as $H$1 to a workflow parameter; it appears as {Name} in the formula.
+Yeni sütun	New column
+Excel'de bu tablonun yanına eklenmiş formüllü sütunlar bulundu. Her biri ShiftFlow formülüne çevrildi ve Excel'deki değerlerle karşılaştırıldı. Seçtikleriniz 'Hesaplanan sütun' adımı olarak eklenir; böylece formüller her yeni raporda kendiliğinden uygulanır. Excel'e hiçbir şey yazılmaz.	Formula columns added next to this table in Excel were found. Each was converted to a ShiftFlow formula and compared with the values in Excel. The ones you choose are added as 'Calculated column' steps, so the formulas apply to every new report by themselves. Nothing is written to Excel.
+Formüllerin kullandığı ama yüklenmemiş sayfalar	Sheets used by the formulas but not loaded
+Referans tablo olarak kaydet (sabit listeler: personel, ürün…)	Save as a reference table (fixed lists: staff, products…)
+Bu kitaptan yükle	Load from this workbook
+Sabit hücreler (parametre hücresi olabilir)	Fixed cells (may be parameter cells)
+Parametre olarak tanımla	Define as a parameter
+Adı ve değeri Excel'den alınır; sonradan Dosya → Parametreler'den değiştirilebilir.	The name and value are taken from Excel; you can change them later in File → Parameters.
+Seçilenleri adım olarak ekle	Add the selected as steps
+İlk sütun harfi:	First column letter:
+Formülün yazıldığı satır:	Row where the formula is:
+Excel sayfası	Excel sheet
+İlk sütun harfi	First column letter
+ShiftFlow formülü (gerekirse düzenleyebilirsiniz):	ShiftFlow formula (edit it if needed):
+Sütun olarak ekle	Add as a column
+Formüle aktar	Insert into the formula
+Excel'e bırak	Leave to Excel
+ShiftFlow'da karşılığı olmayan formülü çıktı dosyasına Excel formülü olarak yazar; Excel açılınca hesaplanır. Bu sütun ShiftFlow'daki sonraki adımlarda kullanılamaz.	Writes a formula that has no ShiftFlow equivalent into the output file as an Excel formula; it is calculated when Excel opens. This column cannot be used in later ShiftFlow steps.
+(eşleme yok)	(no mapping)
+Excel formülünü yapıştırın.	Paste the Excel formula.
+✖ Sütun için bir ad girin.	✖ Enter a name for the column.
+Excel formülü	Excel formula
+ShiftFlow formülü	ShiftFlow formula
+Bu tabloda formüllü sütun bulunamadı (ilk veri satırında '=' ile başlayan hücre yok).	No formula columns in this table (no cell starting with '=' on the first data row).
+Yüklenmemiş sayfalar yüzünden bazıları çevrilemedi; önce sayfaları yükleyin.	Some could not be converted because sheets are not loaded; load the sheets first.
+✖ Yeni sütun için bir ad girin.	✖ Enter a name for the new column.
+Çevrilemeyen formüller	Formulas that could not be converted
+seçili tablo	selected table
+Çevrilemiyorsa 'Excel'e bırak' ile çıktıya Excel formülü olarak yazdırabilirsiniz.	If it cannot be converted, 'Leave to Excel' writes it to the output as an Excel formula.
+(çevrilemedi)	(could not convert)
+Bunlar çıktı dosyasına Excel formülü olarak yazılsın mı? (Excel açılınca hesaplanır; ShiftFlow'daki sonraki adımlarda bu sütunlar kullanılamaz.)	Write these to the output file as Excel formulas? (They are calculated when Excel opens; these columns cannot be used in later ShiftFlow steps.)
+Şu sütunların ShiftFlow karşılığı yok:	These columns have no ShiftFlow equivalent:
+Formülü düzenle	Edit formula
+Büyük formül düzenleyicide aç	Open in the large formula editor
+Uzun formülü burada yazın. Ctrl+Shift+F ile girintili gösterebilirsiniz; kutuya tek satır olarak geri yazılır. Düz metin için tırnak gerekmez (Hedefte), formülde metin tırnak içinde.	Write a long formula here. Ctrl+Shift+F shows it indented; it goes back into the box as one line. Plain text needs no quotes (Hedefte); inside a formula, text goes in quotes.
+# Kılavuz bulunamadı\n\nKullanım kılavuzu dosyası (docs/KULLANIM_KILAVUZU.md) program klasöründe yok.	# Guide not found\n\nThe user guide file (docs/KULLANIM_KILAVUZU.md) is not in the program folder.
+ShiftFlow — Kullanım kılavuzu	ShiftFlow — User guide (Turkish)
+örn. düşeyara, vardiya, parametre (Enter: sonraki)	e.g. düşeyara, vardiya, parametre (Enter: next)
+ShiftFlow'a hoş geldiniz	Welcome to ShiftFlow
+Her gün Excel'de elle yaptığınız rapor işini (filtre, formül, DÜŞEYARA, pivot)	The report work you do by hand in Excel every day (filter, formula, VLOOKUP, pivot)
+tanımlarsınız; ertesi gün raporları açıp	you define; the next day you open the reports and
+▶ Rapor oluştur	▶ Create report
+'a basarsınız.	.
+Veriler yalnız bu bilgisayarda işlenir, kaynak dosyalarınız değişmez.	Data is processed only on this computer; your source files do not change.
+Nasıl başlamak istersiniz?	How would you like to start?
+Kullanım kılavuzu	User guide
+Kılavuzda ara:	Search the guide:
+Örnekle dene (önerilir, 2 dakika)	Try with a sample (recommended, 2 minutes)
+Hazır vardiya verisi ve iş akışı açılır, ardından ekran adım adım tanıtılır.	Ready shift data and a workflow open, then the screen is introduced step by step.
+Açık Excel'deki raporumla başla	Start with my report open in Excel
+WMS raporunu Excel'de açtıysanız buradan alın.	If you opened the WMS report in Excel, take it from here.
+Dosyadan başla	Start from a file
+Bilgisayardaki bir Excel veya CSV dosyasını seçin.	Choose an Excel or CSV file on the computer.
+Önce ekranı tanıt	Introduce the screen first
+Veri yüklemeden ekranın bölümlerini gösterir.	Shows the parts of the screen without loading data.
+A → Z sırala	Sort A → Z
+Z → A sırala	Sort Z → A
+Gizli sütunları göster ({n})	Show hidden columns ({n})
+Sütunları buraya kadar dondur ({n} sütun)	Freeze columns up to here ({n} columns)
+{q} için yeni ad:	New name for {q}:
+{q} veri kümesi ve adımları silinsin mi? (Kaynak dosya etkilenmez.)	Delete the {q} dataset and its steps? (The source file is not affected.)
+İş akışı kaydedildi	Workflow saved
+{q} kaynağı hangi rapor?	Which report is the {q} source?
+{q} referans tablo olarak kaydedildi. Bu kaynak artık her çalıştırmada kütüphaneden okunur; içeriği 'Referans tablolar' bölümünden yenileyebilirsiniz.	{q} was saved as a reference table. This source is now read from the library on every run; you can refresh its content under 'Reference tables'.
+Rapor oluşturuldu	Report created
+{n}. adım	step {n}
+{n} satır × {n} sütun	{n} rows × {n} columns
+{n} sütun görünümde gizli (çıktıya yazılır). Başlığa sağ tık → Gizli sütunları göster.	{n} columns hidden in the view (they are written to the output). Right-click a heading → Show hidden columns.
+Yalnız {q} olanları göster	Show only {q}
+{q} olanları çıkar	Exclude {q}
+Hazır olmayan kaynaklar	Sources not ready
+{q} sayfası boş.	Sheet {q} is empty.
+· {n} adım	· {n} steps
+İş akışı çalıştırıldı: {n} veri kümesi hatasız hesaplandı.	Workflow run: {n} datasets calculated without errors.
+{n} formüllü sütun adım olarak eklendi.	{n} formula columns added as steps.
+Excel'de açıldı (geçici dosya)	Opened in Excel (temporary file)
+Seçili sütun	Selected column
+Başlayalım	Let's start
+Her gün Excel'de elle yaptığınız rapor işini bir kez tanımlayın, sonra tek tıkla tekrarlayın.	Define the report work you do by hand in Excel every day once, then repeat it in one click.
+Açık Excel'den rapor al	Take a report from open Excel
+Dosya aç	Open file
+Kayıtlı iş akışını aç	Open a saved workflow
+İlk kez mi kullanıyorsunuz?	First time here?
+Örnekle deneyin	Try a sample
+ekranı adım adım tanıyın	get to know the screen step by step
+Excel'den kopyaladığınız tabloyu Ctrl+V ile yapıştırabilir veya dosyayı buraya sürükleyebilirsiniz. Ne yapacağınızı bilmiyorsanız	You can paste a table copied from Excel with Ctrl+V or drag a file here. If you are not sure what to do,
+· Yardım	· Help
+Birleştirme	Join
+Hesaplanıyor…	Calculating…
+İş akışı geri yüklendi. Kaydetmeyi unutmayın.	Workflow restored. Don't forget to save it.
+Açık raporlardan çalıştırmak için ▶ Rapor oluştur (F9).	To run from open reports: ▶ Create report (F9).
+1 · Veriyi alın	1 · Get the data
+WMS raporunu Excel'de açın ve	Open the WMS report in Excel and press
+Açık Excel'den al	Take from open Excel
+'a basın. Kaydedilmemiş kitaplar da görünür. Dosyadan almak için	. Unsaved workbooks appear too. To take it from a file, use
+; Excel'den kopyaladığınız tablo için	; for a table copied from Excel,
+2 · Veri kümeleri	2 · Datasets
+Aldığınız her rapor burada bir satırdır. Birini seçince ortada tablosu açılır. Gruplama, pivot ve birleştirme sonuçları da buraya yeni küme olarak eklenir.	Every report you take is a row here. Choose one to open its table in the middle. Grouping, pivot and join results are added here as new datasets.
+3 · İşlem ekleyin	3 · Add actions
+Sütun başlığına	On a column heading,
+sağ tıklayın	right-click
+: sırala, filtrele, yeniden adlandır, kaldır… Diğer işlemler üstteki sekmelerdedir (	: sort, filter, rename, remove… Other actions are in the tabs above (
+Dönüştür	Transform
+Formül	Formula
+). Kaynak dosyanız hiç değişmez.	). Your source file never changes.
+4 · Adımlar	4 · Steps
+Yaptığınız her işlem burada sırayla durur. Bir adıma tıklayınca o andaki hâli görürsünüz; kutucukla geçici olarak kapatabilir, çift tıklayıp düzenleyebilirsiniz.	Every action you take stays here in order. Click a step to see the data at that point; use the check box to turn it off temporarily, double-click to edit it.
+5 · Kaydedin, ertesi gün tek tık	5 · Save it, one click the next day
+ile iş akışını kaydedin. Ertesi gün raporları Excel'de açıp	saves the workflow. The next day, open the reports in Excel and press
+'a (F9) basın: aynı adımlar yeni veriyle çalışır ve Excel dosyası oluşur.	(F9): the same steps run on the new data and an Excel file is created.
+6 · Dönem	6 · Period
+Rapor hangi gün ve vardiya için? Saate göre kendiliğinden seçilir; değiştirirseniz yanında	Which day and shift is the report for? It is chosen from the clock; if you change it,
+çıkar, ona basınca otomatiğe döner.	appears next to it; pressing it returns to automatic.
+7 · Takılırsanız	7 · If you get stuck
+Bir işlemin yerini bilmiyorsanız	If you don't know where an action is,
+İşlem ara	Search actions
+(Ctrl+K) ile yazarak bulun (ör. "düşeyara", "boş"). Her pencerede	(Ctrl+K) finds it as you type (e.g. "düşeyara", "boş"). In every window
+o konunun yardımını açar. Bu rehberi	opens help on that topic. You can reopen this guide with the
+düğmesiyle yeniden açabilirsiniz.	button.
+Tabloda ara (Enter: sonraki, Shift+Enter: önceki, Esc: kapat)	Search the table (Enter: next, Shift+Enter: previous, Esc: close)
+Veri kümeleri	Datasets
+Onay kutusu: adımı geçici olarak kapat/aç. Sağ tık: not, kopyala, sil.	Check box: turn the step off/on temporarily. Right-click: note, copy, delete.
+Adımı yukarı taşı	Move the step up
+Adımı aşağı taşı	Move the step down
+İşlem adımları	Action steps
+Çift tıklayın: sütunun değer dağılımı	Double-click: the column's value distribution
+Sütun bilgisi	Column info
+Klasörden…	From folder…
+Klasördeki tüm günlük dosyaları alt alta tek kaynak olarak al	Take all daily files in a folder as one appended source
+Açık (kaydedilmemiş dahil) Excel kitaplarından rapor al	Take a report from open Excel workbooks (unsaved ones included)
+Açık raporları bul, iş akışını çalıştır ve Excel çıktısını oluştur	Find the open reports, run the workflow and create the Excel output
+Rapor tanımları	Report definitions
+Raporları bir kez tanımlayın; ShiftFlow onları açık kitaplar arasında bulur	Define reports once; ShiftFlow finds them among the open workbooks
+Rapor ayarları…	Report settings…
+Çıktı klasörü, dosya adı, arşiv, şablon ve mail ayarları	Output folder, file name, archive, template and mail settings
+Bir kez alınan sabit tablolar (lokasyon-bölge, ürün-kategori…)	Fixed tables taken once (location-zone, product-category…)
+Veri kümelerinden sayı ve grafik kutucukları (arşivle eğilim)	Number and chart tiles from datasets (trend with the archive)
+WMS ekranını incele…	Inspect the WMS screen…
+WMS penceresinin ekran otomasyonuna uygun olup olmadığını ölç (tıklamaz, yalnız okur)	Check whether the WMS window suits screen automation (it only reads, never clicks)
+Zamanlanmış görev…	Scheduled task…
+Rapor paketini Windows Görev Zamanlayıcı ile vardiya sonlarında çalıştır	Run the report package at shift ends with Windows Task Scheduler
+Çöp kutusu	Recycle bin
+Silinen rapor tanımları, referans tablolar ve arşiv dönemleri (30 gün)	Deleted report definitions, reference tables and archive periods (30 days)
+Birden çok iş akışını aynı dönem için sırayla çalıştır	Run several workflows in a row for the same period
+Arşiv	Archive
+Rapor arşivi; geçmiş dönemleri kaynak olarak ekle	Report archive; add past periods as sources
+Vardiya saatlerini tanımla	Define shift hours
+🔍 İşlem ara	🔍 Search actions
+Yapılabilecek tüm işlemleri arayarak bulun (Ctrl+K)	Find every available action by typing (Ctrl+K)
+Excel'deki formüllü sütunları al…	Take the formula columns from Excel…
+Raporun yanına Excel'de eklenen formüllü sütunları tek seferde adımlara çevir	Turn the formula columns added next to the report in Excel into steps in one go
+Excel formülünden sütun…	Column from an Excel formula…
+Excel'deki formülü yapıştırıp ShiftFlow sütununa çevirin	Paste an Excel formula and turn it into a ShiftFlow column
+Yapıştır	Paste
+Yeni verilerle çalıştır	Run with new data
+Aynı işlemleri yeni tarihli raporlarla tekrar çalıştır	Run the same actions again on newly dated reports
+Sonuçları çok sayfalı Excel dosyasına yaz	Write the results to a multi-sheet Excel file
+Excel'de aç	Open in Excel
+Seçili tabloyu kaydetmeden Excel'de aç (geçici dosya)	Open the selected table in Excel without saving (temporary file)
+Akışı kaydet	Save flow
+İş akışını JSON olarak kaydet	Save the workflow as JSON
+Akışı farklı kaydet…	Save flow as…
+Akış aç	Open flow
+Yeni çalışma	New session
+Yazımı birleştir (boşluk/harf)	Merge spellings (spaces/case)
+Aynı değerin farklı yazılışlarını birleştir	Merge different spellings of the same value
+Tabloda değer ara	Search for a value in the table
+Formüllerde {Ad} ile kullanılan sabitler (hedef oranı vb.)	Constants used as {Name} in formulas (target rate etc.)
+Birleştir	Join
+İki veri kümesini ortak anahtarla birleştir	Join two datasets on a common key
+Veri kümelerini alt alta ekle	Append datasets one under another
+Pivot tablo oluştur	Create a pivot table
+Rehber: ekranı adım adım tanıt	Guide: introduce the screen step by step
+Şerit	Ribbon
+Dü&zen	&Edit
+&İşlemler	&Actions
+Biçim dönüştür	Convert format
+&Görünüm	&View
+&Yardım	&Help
+Kaydedilmemiş iş akışı	Unsaved workflow
+bu adımın önüne	before this step
+Aynı değer farklı yazılmış	The same value is spelled differently
+Düzelt	Fix
+Şimdi değil	Not now
+Bu adım için bir daha sorma	Don't ask again for this step
+Adım notu	Step note
+Bu adım neden var? (ör. 'WMS iptal satırlarını çıkarır')	Why is this step here? (e.g. 'removes WMS cancellation rows')
+Düzenle…	Edit…
+Boş olanları çıkar	Exclude empty
+Değer dağılımı ve sütun bilgisi	Value distribution and column info
+Yeniden adlandır…	Rename…
+Sütunu kaldır	Remove column
+Tip dönüştür…	Convert type…
+Yazımı birleştir (boşluk/harf)…	Merge spellings (spaces/case)…
+Aşağı doldur…	Fill down…
+Boşları doldur…	Fill empty cells…
+Sütunlara böl…	Split into columns…
+Bul ve değiştir…	Find and replace…
+Bu sütuna göre tekrarları kaldır	Remove duplicates by this column
+Bu sütunla hesapla…	Calculate with this column…
+Bu sütuna göre grupla…	Group by this column…
+Bu sütunla pivot…	Pivot with this column…
+Görünüm (çıktıyı etkilemez)	View (does not affect the output)
+Bu sütunu görünümde gizle	Hide this column in the view
+Dondurmayı kaldır	Unfreeze
+Değer dağılımı…	Value distribution…
+Yeniden adlandır	Rename
+Başlıklarla kopyala	Copy with headings
+Kopyasını oluştur (paralel kol)	Create a copy (parallel branch)
+Örnek iş akışı açıldı. Sol altta adımlara tıklayarak her adımın sonucunu görün.	Sample workflow opened. Click the steps at the bottom left to see each step's result.
+Kurtarılmış iş akışı	Recovered workflow
+Kaydedilmemiş değişiklikler	Unsaved changes
+İş akışında kaydedilmemiş değişiklikler var. Kaydetmek ister misiniz?	The workflow has unsaved changes. Do you want to save them?
+Excel dosyasını kaydet	Save the Excel file
+(tanım yok)	(no definition)
+Rapor tanımına bağla	Link to a report definition
+Açık Excel'den…	From open Excel…
+Veri nereden alınsın?	Where should the data come from?
+Referans tablonun adı:	Reference table name:
+İş akışında kaydedilmemiş değişiklikler var (örn. yeni sütun eşlemesi). Kaydetmeyi unutmayın.	The workflow has unsaved changes (e.g. a new column mapping). Don't forget to save it.
+Henüz veri yok: Dosya aç, Yapıştır veya Açık Excel'den al ile başlayın.	No data yet: start with Open file, Paste or Take from open Excel.
+Giriş	Home
+Boş	Empty
+Farklı	Distinct
+Koşullu	Conditional
+Sütunlar	Columns
+Ad değiştir	Rename
+Bul/Değiştir	Find/Replace
+Dönem filtresi	Period filter
+Rapor dağıtılmadan önce kontrol: boş, tekrar, aralık, satır sayısı, formül	Check before the report goes out: empty, duplicate, range, row count, formula
+Tamamen boş (veya yalnız formül içeren) satırları at	Drop completely empty rows (or rows with formulas only)
+Boş hücreye üstteki değer	Value above into empty cells
+Boşlara sabit değer	Fixed value into empty cells
+Metni parçalara ayır	Split text into parts
+Yan yana sütunları satırlara indir	Turn side-by-side columns into rows
+Özet ve birleştir	Summarise and join
+Çıkış	Exit
+Seçimi kopyala	Copy selection
+Ekran rehberi (adım adım)	Screen guide (step by step)
+Örnekle dene	Try a sample
+Hazır örnek vardiya verisi ve iş akışıyla dene	Try with ready sample shift data and a workflow
+Hoş geldiniz	Welcome
+Hakkında	About
+kapalı — veri değişmeden geçer	off — data passes through unchanged
+başlangıç	start
+Panoda tablo bulunamadı. Excel'de hücreleri seçip Ctrl+C ile kopyalayın.	No table on the clipboard. Select the cells in Excel and copy them with Ctrl+C.
+Eşleştirme için önce arama tablosunu ekleyin: Referans tablolar, Dosya aç veya Açık Excel'den al.	For a lookup, first add the lookup table: Reference tables, Open file or Take from open Excel.
+Düzeltilsin mi?	Fix it?
+Not ekle/düzenle…	Add/edit note…
+Kopyasını ekle	Add a copy
+Yukarı taşı	Move up
+Aşağı taşı	Move down
+Rapor tanımına bağla…	Link to a report definition…
+Bu kaynaktan rapor tanımı oluştur…	Create a report definition from this source…
+Kaydedilecek bir iş akışı yok.	There is no workflow to save.
+İş akışını kaydet	Save workflow
+ShiftFlow iş akışı (*.json)	ShiftFlow workflow (*.json)
+Örnek dosyalar bulunamadı (ornekler klasörü). Kendi raporunuzla başlayabilirsiniz.	Sample files not found (ornekler folder). You can start with your own report.
+Yedek silinsin mi? (Hayır derseniz bir sonraki açılışta yeniden sorulur.)	Delete the backup? (If you say No, you will be asked again on the next start.)
+. 'Kaynakları bağla' ile seçin.	. Choose them with 'Link sources'.
+İş akışı aç	Open workflow
+İş akışı çalıştırılıyor…	Running the workflow…
+Aktarılacak veri kümesi seçilmedi.	No dataset chosen to export.
+Excel dosyası yazılıyor…	Writing the Excel file…
+Rapor kütüphanesi açılamadı.	The report library could not be opened.
+Henüz rapor tanımı yok. Bu kaynağın sütunlarından bir tanım oluşturulsun mu?	No report definition yet. Create one from this source's columns?
+Bu kaynağın verisi yüklü değil; önce veriyi yükleyin.	This source's data is not loaded; load the data first.
+Tablonun adı:	Table name:
+İş akışından kaydedildi	Saved from the workflow
+Rapor arşivi açılamadı.	The report archive could not be opened.
+Önce bir rapor veya dosya ekleyin, işlemleri tanımlayın ve iş akışını kaydedin.	First add a report or file, define the actions and save the workflow.
+Bu dönem daha önce oluşturulmuş	This period was created before
+Rapor oluşturuluyor…	Creating the report…
+Rapor oluşturulamadı	The report could not be created
+İpucu: İş akışını kaydedin (Ctrl+S); yarın açıp yalnızca ▶ Rapor oluştur demeniz yeterli.	Tip: save the workflow (Ctrl+S); tomorrow just open it and press ▶ Create report.
+Bu işlem rapordan alınan (kaynak) tablolarda çalışır. Soldan kaynak tabloyu seçin.	This action works on the (source) tables taken from the report. Choose the source table on the left.
+Açık Excel kitabı bulunamadı. Raporu Excel'de açın (veya kaynağın dosyası .xlsx olsun).	No open Excel workbook found. Open the report in Excel (or make the source file .xlsx).
+Excel'deki formüllü sütunlar	Formula columns in Excel
+Excel'e yazılıyor…	Writing to Excel…
+Önce veri ekleyin.	Add data first.
+Seçili sütunları kaldırır	Removes the selected columns
+Adım	Step
+Birleştir (iki tablo)	Join (two tables)
+Ortak anahtarla iki tabloyu yan yana birleştirir	Joins two tables side by side on a common key
+Aynı biçimdeki tabloları tek listede toplar	Collects tables of the same layout into one list
+Satır/sütun alanlarıyla özet tablo	Summary table with row/column fields
+Excel'deki formülü yapıştır, ShiftFlow'a çevir	Paste an Excel formula, convert it to ShiftFlow
+Formüllerde {Ad} ile kullanılan sabitler (hedef oranı, mola süresi)	Constants used as {Name} in formulas (target rate, break time)
+Excel'deki formüllü sütunları al	Take the formula columns from Excel
+Raporun yanına eklenen formüllü sütunları tek seferde adımlara çevir	Turn the formula columns added next to the report into steps in one go
+Rapor oluştur	Create report
+Açık raporları bul, çalıştır, Excel çıktısını oluştur	Find the open reports, run, create the Excel output
+Seçili tabloları Excel dosyasına yaz	Write the selected tables to an Excel file
+Seçili tabloyu kaydetmeden Excel'de aç	Open the selected table in Excel without saving
+Açık kitaplardan rapor al	Take a report from open workbooks
+Excel/CSV dosyası ekle	Add an Excel/CSV file
+Klasörden dosyalar	Files from a folder
+Klasördeki tüm günlük dosyaları alt alta al	Take all daily files in a folder one under another
+Sabit tablolar (lokasyon, ürün, personel)	Fixed tables (location, product, staff)
+Geçmiş dönemler, önceki vardiya	Past periods, previous shift
+Rapor ayarları	Report settings
+Çıktı, arşiv, şablon, mail	Output, archive, template, mail
+Raporları bir kez tanımla	Define reports once
+Paketi vardiya sonlarında otomatik çalıştır	Run the package automatically at shift ends
+Silineni geri getir (rapor tanımı, referans tablo, arşiv)	Bring back what was deleted (report definition, reference table, archive)
+Sayı ve grafik kutucukları; arşivle eğilim	Number and chart tiles; trend with the archive
+Birden çok iş akışını sırayla çalıştır	Run several workflows in a row
+Son değişikliği geri al	Undo the last change
+Geri alınanı yinele	Redo what was undone
+Yapıştırılan veri	Pasted data
+Farklı yazılışlar birleştirildi.	Different spellings merged.
+Adımı kapat	Turn the step off
+Adımı aç	Turn the step on
+Pivot ve gruplama, veri kümesinin son sonucunu kullanır (ara sonucu değil).	Pivot and grouping use the dataset's final result (not an intermediate result).
+bulunamadı	not found
+(Boş)	(Empty)
+Rapor bağını kaldır	Remove the report link
+Verisi yüklenemeyen kaynaklar:	Sources whose data could not be loaded:
+Verisi yüklenmemiş kaynaklar var:	Some sources have no data loaded:
+Çalıştırma tamamlandı — hatalar var	Run finished — with errors
+Yeniden oluşturulursa arşivdeki kayıt bu sonuçla değiştirilecek. Devam edilsin mi?\n(Hayır: rapor oluşturulur ama arşive yazılmaz)	If it is created again, the archived record will be replaced with this result. Continue?\n(No: the report is created but not written to the archive)
+Mail hazırlanamadı	The mail could not be prepared
+Parametreler kaydedildi; formüller yeniden hesaplandı.	Parameters saved; formulas recalculated.
+Seçili sütuna göre artan	Ascending by the selected column
+Hızlı	Quick
+Seçili sütuna göre azalan	Descending by the selected column
+Bu sütunu boş satırları eler	Drops rows where this column is empty
+Aynı değerden yalnızca biri kalır	Only one of each value remains
+Tekrar sayısı	Repeat count
+Başka tablodan getir (DÜŞEYARA)	Bring from another table (VLOOKUP)
+Boşsa değer ver	Value if empty
+· (Bir sütun seçerseniz ona uygun işlemler öne çıkar)	· (If you select a column, actions for it come first)
+Yine de birleştirmek istiyor musunuz?	Do you still want to join?
+İş akışı kaydedilemedi.	The workflow could not be saved.
+Otomatik yedek alındı.	Automatic backup taken.
+Yedek geri yüklenemedi.	The backup could not be restored.
+Aşağıdaki veri kümeleri hesaplanamadı:	The following datasets could not be calculated:
+İş akışı hatasız çalıştı. Kayıtlı çıktıyı şimdi Excel'e aktarmak ister misiniz?	The workflow ran without errors. Do you want to export the saved output to Excel now?
+Hatalı veri kümeleri:	Datasets with errors:
+Mail Outlook'ta taslak olarak açıldı.	The mail opened in Outlook as a draft.
+Mail gönderildi.	Mail sent.
+Mail taslağı .eml olarak açıldı.	The mail draft opened as an .eml file.
+Toplam içindeki pay %	Share of total %
+Ortalamanın üstünde mi	Above the average?
+Hata/boşsa 0	0 on error/empty
+açıldı	turned on
+kapatıldı	turned off
+Çoktan-çoğa birleştirme	Many-to-many join
+Yine de bağlansın mı?	Link it anyway?
+Haftanın günü	Weekday
+İlk 3 karakter	First 3 characters
+Boşlukları temizle	Trim spaces
+Büyük harf	Upper case
+Başka sütunla birleştir	Join with another column
+Seçilen tanımın şu sütunları bu kaynakta yok:	These columns of the chosen definition are not in this source:
+Arşiv:	Archive:
+Klasör:	Folder:
+Paket sonucu — {n} / {n} oluşturuldu	Package result — {n} / {n} created
+Mailleri önizle ({n})…	Preview mails ({n})…
+Birden çok iş akışını (örn. Toplama, Sevkiyat, Stok) aynı dönem için sırayla çalıştırır. Kaynağında çözülmesi gereken bir sorun olan iş akışı atlanır ve özette yazılır; diğerleri çalışmaya devam eder. İş akışı dosyaları değiştirilmez.	Runs several workflows (e.g. Picking, Shipping, Stock) in a row for the same period. A workflow with a source problem that needs solving is skipped and noted in the summary; the others keep running. Workflow files are not changed.
+Paket adı:	Package name:
+Bir iş akışı oluşturulamazsa kalanları çalıştırma	If a workflow cannot be created, do not run the rest
+Arşivdeki kaydı yeni sonuçla değiştir	Replace the archived record with the new result
+Arşive yazma (rapor yine oluşur)	Do not write to the archive (the report is still created)
+Dönem arşivde varsa:	If the period is already archived:
+Tüm çıktıları tek mailde gönder (her akışın kendi maili yerine)	Send all outputs in one mail (instead of one mail per flow)
+Paket aç…	Open package…
+▶ Paketi çalıştır	▶ Run the package
+İş akışı ekle	Add workflow
+Rapor paketi aç	Open report package
+Hazırlanıyor…	Preparing…
+Rapor paketi çalışıyor	Report package running
+İş akışı ekle…	Add workflow…
+Açık akışı ekle	Add the open flow
+Açık iş akışı henüz kaydedilmedi (Ctrl+S).	The open workflow is not saved yet (Ctrl+S).
+Pakete en az bir iş akışı ekleyin.	Add at least one workflow to the package.
+İş akışı	Workflow
+Çıktı / açıklama	Output / note
+Birleşik maili hazırla…	Prepare the combined mail…
+Aç	Open
+Akışı aç	Open flow
+Bu iş akışını ana pencerede açar; Rapor oluştur ile sorunu çözebilirsiniz	Opens this workflow in the main window; you can solve the problem with Create report
+İşlem	Action
+Ne yapmak istiyorsunuz?  (örn. düşeyara, boş, tekrar, yuvarla, vardiya, pivot)	What do you want to do?  (e.g. vlookup, empty, duplicate, round, shift, pivot)
+↑↓ seç · Enter uygula · Esc kapat	↑↓ choose · Enter apply · Esc close
+Açık kitaplar taranır; kaydedilmemiş olanlar da listelenir. {n} rapor tanımı var. Bir sayfa seçip veri olarak alabilir veya bir kez rapor olarak tanımlayabilirsiniz.	Open workbooks are scanned; unsaved ones are listed too. There are {n} report definitions. Choose a sheet to take it as data or define it once as a report.
+{q} için kullanılacak açık rapor:	Open report to use for {q}:
+Bu sayfa {q} raporu olarak tanındı.	This sheet was recognised as the {q} report.
+Kitap adı ipucu	Workbook name hint
+Sayfa adı ipucu	Sheet name hint
+{q} rapor tanımı silinsin mi?\n\nBu tanıma bağlı iş akışları, iş akışı dosyasında saklanan kopya sayesinde çalışmaya devam eder.\n\nSilinen kayıt 30 gün çöp kutusunda durur (Rapor → Çöp kutusu) ve geri yüklenebilir.	Delete the {q} report definition?\n\nWorkflows linked to it keep working thanks to the copy stored in the workflow file.\n\nThe deleted record stays in the recycle bin for 30 days (Report → Recycle bin) and can be restored.
+Açık raporlar	Open reports
+Kaydedilmiş bir örnek rapor dosyasını listeye ekler	Adds a saved sample report file to the list
+Rapor olarak tanımla…	Define as a report…
+Örnek rapor dosyası	Sample report file
+Rapor, sütun başlıklarından tanınır; dosya adı ve sayfa adı her gün değişse de (Kitap1, Sheet1…) bulunur. Her gün mutlaka gelen sütunları işaretli bırakın; bazen gelmeyen sütunların işaretini kaldırın.	A report is recognised by its column headings; it is found even if the file and sheet names change every day (Kitap1, Sheet1…). Keep the columns that always come checked; uncheck columns that sometimes don't.
+örn. WMS Toplama Performans Raporu	e.g. WMS Picking Performance Report
+isteğe bağlı: WMS'te hangi menüden alındığı vb.	optional: which WMS menu it comes from, etc.
+Rapor adı:	Report name:
+Açıklama:	Description:
+Kitap adında şu metin geçsin:	Workbook name contains:
+Sayfa adında şu metin geçsin:	Sheet name contains:
+Benzer sütunlara sahip iki farklı rapor varsa (örn. toplama ve sayım) kitap veya sayfa adı ipucu kullanın. Rapor, işaretli sütunların en az %80'i bulunduğunda tanınır.	If two reports have similar columns (e.g. picking and counting), use a workbook or sheet name hint. A report is recognised when at least 80% of the checked columns are found.
+Tanımlar	Definitions
+Çalıştırma geçmişi	Run history
+Rapor oluştur — kaynak kontrolü	Create report — source check
+Her kaynak için kullanılacak veri aşağıda. ✓ olanlar hazır; ⚠ ve ✖ olanlar için bir karar verin. Hepsi hazır olduğunda 'Raporu oluştur' etkinleşir.	The data to use for each source is below. ✓ are ready; decide on ⚠ and ✖. 'Create the report' is enabled when all are ready.
+Sütunları eşle…	Map columns…
+Raporu seç…	Choose report…
+Dosya seç…	Choose file…
+Raporu oluştur	Create the report
+Rapor seç	Choose report
+Çıktı ayarları	Output settings
+Gözat…	Browse…
+Çıktı klasörü:	Output folder:
+Dosya adı:	File name:
+Rapor oluşunca dosyayı aç	Open the file when the report is created
+Kullanılabilir alanlar: {akis} iş akışı adı, {tarih} 2026-11-10, {saat} 0730, {gun}, {ay}, {yil}. Aynı adlı dosya varsa üzerine yazılmaz; sonuna (2), (3) eklenir.	Available fields: {akis} workflow name, {tarih} 2026-11-10, {saat} 0730, {gun}, {ay}, {yil}. An existing file with the same name is never overwritten; (2), (3) is appended.
+Çıktı klasörü	Output folder
+Çalışma kitabı / sayfa	Workbook / sheet
+Tanınan rapor	Recognised report
+Başlık satırı:	Header row:
+Örnek bir rapor dosyasıyla çalışmak için 'Dosyadan ekle…' kullanın.	To work with a sample report file, use 'Add from file…'.
+Açık Excel kitabı bulunamadı. WMS'ten raporu açıp 'Yenile'ye basın veya 'Dosyadan ekle…' kullanın.	No open Excel workbook found. Open the report from the WMS and press 'Refresh', or use 'Add from file…'.
+Bu sayfa henüz tanımlı bir rapora uymuyor. Her gün gelecekse 'Rapor olarak tanımla…'.	This sheet does not match a defined report yet. If it comes every day, use 'Define as a report…'.
+Soldan bir sayfa seçin.	Choose a sheet on the left.
+Bu sayfa tanımlı bir rapora uymuyor.\n\nHer gün gelen bir rapor ise şimdi tanımlarsanız 'Rapor oluştur' onu açık kitaplar arasında kendiliğinden bulur. Şimdi tanımlansın mı?	This sheet does not match a defined report.\n\nIf it is a report that comes every day and you define it now, 'Create report' will find it among the open workbooks by itself. Define it now?
+Rapor tanımı	Report definition
+Tanıma için kullanılacak sütunlar:	Columns used for recognition:
+Öğrenilmiş eşlemeleri temizle	Clear learned mappings
+✖ Güvenilir tanıma için en az iki sütun işaretleyin.	✖ Check at least two columns for reliable recognition.
+Açık rapordan yeni…	New from an open report…
+Çıktı / mesaj	Output / message
+Henüz rapor tanımı yok.\n\nWMS'ten bir rapor açın ve 'Açık rapordan yeni…' ile bir kez tanımlayın. Sonraki günlerde ShiftFlow bu raporu açık kitaplar arasında kendiliğinden bulur.	No report definition yet.\n\nOpen a report from the WMS and define it once with 'New from an open report…'. On later days ShiftFlow finds this report among the open workbooks by itself.
+✓ başarılı	✓ succeeded
+Tanıma sütunları:	Recognition columns:
+Tüm sütunlar:	All columns:
+Kullanılacak veri	Data to use
+Satır	Row
+Çalışma sayfası	Worksheet
+Kaydedilmemiş kitap	Unsaved workbook
+Sütunlar:	Columns:
+Öğrenilmiş sütun eşlemeleri:	Learned column mappings:
+Öğrenilmiş eşlemeler:	Learned mappings:
+— onaylandı	— approved
+ShiftFlow Raporları	ShiftFlow Reports
+Örnek:	Sample:
+(kaydedilmemiş)	(unsaved)
+{n} satır × {n} sütun alınacak. Kaynak dosya değiştirilmez.	{n} rows × {n} columns will be taken. The source file is not changed.
+Sütun eşleme	Column mapping
+✓ Yüklendi ({n} satır)	✓ Loaded ({n} rows)
+Veri dosyaları (*.xlsx *.xlsm *.xls *.csv *.txt *.tsv);;Excel (*.xlsx *.xlsm *.xls);;CSV (*.csv *.txt *.tsv)	Data files (*.xlsx *.xlsm *.xls *.csv *.txt *.tsv);;Excel (*.xlsx *.xlsm *.xls);;CSV (*.csv *.txt *.tsv)
+Sayı	Number
+Veri dosyası seç	Choose a data file
+İlk satır sütun başlıklarıdır	The first row holds the column headings
+Veri kaynağının adı:	Data source name:
+Eşlemeyi uygula	Apply mapping
+Kaynakları bağla — yeni verilerle çalıştır	Link sources — run with new data
+Her kaynak için yeni raporu seçin. Aynı yolda güncellenen dosyalar için 'Kayıtlı yollardan yükle' yeterlidir. İşlem adımları değişmez; yalnızca veri yenilenir.	Choose the new report for each source. For files updated at the same path, 'Load from saved paths' is enough. Action steps do not change; only the data is refreshed.
+Kayıtlı yollardan yükle	Load from saved paths
+Çalıştır	Run
+Bu seçimi iş akışına kaydet (sonraki çalıştırmalarda aynı çıktı)	Save this choice in the workflow (same output on later runs)
+Dosya seç ve aktar…	Choose file and export…
+Biçim…	Format…
+örn. toplama_*.xlsx  ·  *.csv  ·  Rapor_2026-11-??.xlsx	e.g. toplama_*.xlsx  ·  *.csv  ·  Rapor_2026-11-??.xlsx
+Dosya adı deseni:	File name pattern:
+boş: her dosyanın ilk sayfası	empty: first sheet of each file
+Sayfa adı:	Sheet name:
+İlk satır başlık	First row is the heading
+örn. Toplama (tüm günler)	e.g. Picking (all days)
+Kaynak adı:	Source name:
+Dosyaları oku ve önizle	Read and preview the files
+Klasör seç	Choose folder
+Klasör	Folder
+Panodan yapıştır	Paste from clipboard
+Çalışma sayfası:	Worksheet:
+Sütun tipleri:	Column types:
+İş akışının beklediği sütun	Column the workflow expects
+Yeni dosyadaki karşılığı	Counterpart in the new file
+(yapıştırma)	(pasted)
+Veri kümesi	Dataset
+Sayfa adı	Sheet name
+Başlangıç	Start
+Biçim	Format
+Toplam satırı ve koşullu renk (örn. hedef altı kırmızı)	Total row and conditional colour (e.g. below target in red)
+Klasör seçin.	Choose a folder.
+⚠ Tipi değişen sütunlar:	⚠ Columns whose type changed:
+Bazı kaynaklar yüklenemedi:	Some sources could not be loaded:
+Her veri kümesi ayrı bir Excel sayfasına yazılır. Sayfa adlarını değiştirebilir, sayfaya Excel grafiği ekleyebilirsiniz.	Every dataset is written to its own Excel sheet. You can rename the sheets and add an Excel chart to a sheet.
+Şablon kullanılıyor: sayfa adı şablondaki bir sayfayla aynıysa tablo oraya, 'Başlangıç' hücresinden itibaren yazılır.	A template is used: if the sheet name matches a sheet in the template, the table is written there from the 'Start' cell.
+Şu anki seçime göre	Based on the current selection
+{n} {n} dönemi arşivden silinsin mi?\n\nSilinen kayıt 30 gün çöp kutusunda durur (Rapor → Çöp kutusu) ve geri yüklenebilir.	Delete the {n} {n} period from the archive?\n\nThe deleted record stays in the recycle bin for 30 days (Report → Recycle bin) and can be restored.
+Sayfa biçimi	Sheet format
+Değer dağılımı	Value distribution
+✓ Geri yüklendi	✓ Restored
+{q} referans tablosu silinsin mi?\n\nBu tabloyu kullanan iş akışları çalıştırılırken 'referans tablo yok' hatası verir.\n\nSilinen kayıt 30 gün çöp kutusunda durur (Rapor → Çöp kutusu) ve geri yüklenebilir.	Delete the {q} reference table?\n\nWorkflows that use this table will fail with 'no reference table' when run.\n\nThe deleted record stays in the recycle bin for 30 days (Report → Recycle bin) and can be restored.
+{q} arşiv kümesinin TÜM dönemleri silinsin mi?\n\nSilinen kayıt 30 gün çöp kutusunda durur (Rapor → Çöp kutusu) ve geri yüklenebilir.	Delete ALL periods of the {q} archive set?\n\nThe deleted record stays in the recycle bin for 30 days (Report → Recycle bin) and can be restored.
+Mail şimdi {n} alıcıya gönderilecek:	The mail will now be sent to {n} recipients:
+İçeriği yenile…	Refresh content…
+İş akışına ekle	Add to the workflow
+Rapor arşivi	Report archive
+Seçili dönemi sil	Delete the selected period
+Kümeyi sil	Delete the set
+İş akışına kaynak olarak ekle	Add to the workflow as a source
+Gün sayısı:	Number of days:
+Rapor oluşturulurken seçilen vardiyadan bir önceki vardiya.	The shift before the one chosen when the report is created.
+Bir önceki günün aynı vardiyası.	The same shift on the previous day.
+Seçilen günden bir önceki günün tüm vardiyaları.	All shifts of the day before the chosen day.
+Seçilen günden önceki N gün (seçilen gün hariç).	The N days before the chosen day (chosen day excluded).
+Ayın ilk gününden seçilen güne kadar.	From the first day of the month to the chosen day.
+Sabit tarih aralığı.	A fixed date range.
+Arşivin tamamı.	The whole archive.
+Vardiya tanımları	Shift definitions
+Varsayılan dönem:	Default period:
+Dönem:	Period:
+Elle seçildi. Saate göre otomatik döneme dön	Chosen by hand. Return to the automatic period from the clock
+Dönem saate göre otomatik seçildi	Period chosen automatically from the clock
+(elle seçildi)	(chosen by hand)
+Dönem elle seçildi	Period chosen by hand
+boş: otomatik	empty: automatic
+Tablonun sağında	Right of the table
+Tablonun altında	Below the table
+Grafik türü:	Chart type:
+Gün	Day
+Varsayılan dönem türü:	Default period type:
+Çıktı	Output
+Her 'Rapor oluştur' sonucunu arşive yaz	Write every 'Create report' result to the archive
+şablon kullanılmıyor	no template
+Şablon	Template
+Rapor oluşunca mail taslağı hazırla	Prepare a mail draft when the report is created
+Excel çıktısını ekle	Attach the Excel output
+Kaynak bilgilerini (rapor, satır sayısı) maile ekle	Add source info (report, row count) to the mail
+Mail içine tablo:	Table in the mail:
+Excel şablonu	Excel template
+Mail önizleme	Mail preview
+Mail sizin onayınız olmadan gönderilmez.	The mail is never sent without your approval.
+Outlook'ta taslak olarak aç	Open as a draft in Outlook
+Gönder…	Send…
+.eml olarak aç	Open as .eml
+Göndermeden kapat	Close without sending
+Gönderimi onayla	Confirm sending
+Excel'de bir hücreye yazıp formüllerde $H$1 diye kullandığınız sabitler (hedef oranı, kur, mola süresi…) burada tutulur. Formülde süslü parantezle kullanılır: [Toplanan] / [Hedef] >= {Hedef Oran}. Değeri değiştirince tüm formüller yeniden hesaplanır.	Constants that you write in a cell in Excel and use as $H$1 in formulas (target rate, exchange rate, break time…) are kept here. In a formula use curly brackets: [Toplanan] / [Hedef] >= {Hedef Oran}. Changing a value recalculates every formula.
+Renk kuralları Excel'in koşullu biçimlendirmesi olarak yazılır: dosyada değer değişirse renk de değişir. Değer bir parametre olabilir: {Hedef Oran}. Metin değerleri tırnaksız yazılır.	Colour rules are written as Excel conditional formatting: if a value changes in the file, so does the colour. A value can be a parameter: {Hedef Oran}. Text values are written without quotes.
+Tablonun altına toplam satırı ekle (filtrelenince yalnız görünenleri toplar)	Add a total row below the table (when filtered, only visible rows are summed)
+Farklı değer	Distinct values
+Silinen veya üzerine yazılan kayıtlar 30 gün burada durur. Geri yüklenen kayıt eski yerine döner; aynı adla yenisi varsa adın sonuna '(geri)' eklenir. Arşivde aynı dönem şimdi varsa o hâli de çöp kutusuna taşınır, hiçbir şey kaybolmaz.	Deleted or overwritten records stay here for 30 days. A restored record goes back to its old place; if a newer one has the same name, '(geri)' is appended. If the archive now has the same period, that version moves to the recycle bin too; nothing is lost.
+Geri yükle	Restore
+Referans tablolar, raporla her gün gelmeyen ama eşleştirmede kullanılan sabit verilerdir (lokasyon → bölge, ürün → kategori, personel → ekip). Bir kez kaydedilir; iş akışları her çalıştırmada buradan otomatik okur. İçerik değişince 'İçeriği yenile' ile güncellenir; bağlı iş akışları bir sonraki çalıştırmada yeni içeriği kullanır. Bu tablolar yalnızca bu bilgisayarda saklanır.	Reference tables are fixed data that does not come with the report every day but is used for lookups (location → zone, product → category, staff → team). They are saved once; workflows read them from here on every run. When the content changes, update it with 'Refresh content'; linked workflows use the new content on their next run. These tables are stored only on this computer.
+Henüz referans tablo yok. 'Yeni…' ile dosyadan, panodan veya açık Excel'den ekleyin.	No reference tables yet. Add one from a file, the clipboard or open Excel with 'New…'.
+Arşiv açık olan iş akışlarında her 'Rapor oluştur' sonucu dönemiyle (tarih + vardiya) buraya yazılır. Aynı dönem yeniden oluşturulursa eski kayıt değiştirilir. Arşivden bir aralığı (önceki vardiya, son 7 gün…) iş akışına kaynak olarak ekleyip karşılaştırma ve geriye dönük raporlar hazırlayabilirsiniz.	For workflows with the archive on, every 'Create report' result is written here with its period (date + shift). If the same period is created again, the old record is replaced. You can add a range from the archive (previous shift, last 7 days…) to a workflow as a source for comparisons and retrospective reports.
+Yazılma	Do not write
+boş	empty
+Vardiyalar bir kez tanımlanır. Gece yarısını geçen vardiya (22:00–06:00) desteklenir; vardiyanın tarihi başladığı gündür. 'Rapor oluştur' tarih ve vardiyayı sizin seçiminize göre kullanır; varsayılan değer saatten hesaplanır.	Shifts are defined once. A shift past midnight (22:00–06:00) is supported; its date is the day it starts. 'Create report' uses the date and shift you choose; the default comes from the clock.
+Vardiya adı	Shift name
+Bitiş	End
+Vardiya başladıktan sonraki	Within
+…içinde rapor oluşturulursa varsayılan olarak biten (önceki) vardiya seçilir. Örn. 120 dakika: 16:40'ta varsayılan 08:00–16:00 vardiyasıdır.	…after a shift starts, a report created then defaults to the shift that ended (previous). E.g. 120 minutes: at 16:40 the default is the 08:00–16:00 shift.
+Excel çıktısında bu sayfaya gerçek bir Excel grafiği eklenir. 'Genel Toplam' satır ve sütunları grafiğe katılmaz. Değer sütunu seçmezseniz tüm sayısal sütunlar kullanılır; pivotta sütun adları her gün değişebiliyorsa bu seçeneği kullanın.	A real Excel chart is added to this sheet in the Excel output. 'Genel Toplam' rows and columns are left out of the chart. If you choose no value column, all numeric columns are used; use that option for a pivot whose column names may change every day.
+Değer sütunları (boş = tüm sayısal sütunlar):	Value columns (empty = all numeric columns):
+Dosya adında: {akis} iş akışı adı, {tarih} seçili dönemin tarihi (2026-11-10), {vardiya} seçili vardiya, {saat} oluşturma saati, {gun} {ay} {yil}. Aynı adlı dosya varsa üzerine yazılmaz; sonuna (2), (3) eklenir.	In the file name: {akis} workflow name, {tarih} date of the selected period (2026-11-10), {vardiya} selected shift, {saat} creation time, {gun} {ay} {yil}. An existing file with the same name is never overwritten; (2), (3) is appended.
+Arşivlenen veri kümeleri dönemiyle (tarih + vardiya) saklanır. Arşiv kümesi adı değişmezse iş akışının adı değişse de geçmiş korunur. Hiç seçim yapmazsanız çıktı sayfaları arşivlenir.	Archived datasets are stored with their period (date + shift). If the archive set name stays the same, history is kept even when the workflow is renamed. If you choose nothing, the output sheets are archived.
+Arşiv kümesi adı	Archive set name
+Kendi Excel şablonunuzu (başlık, renkler, sütun genişlikleri, formüllü özet hücreleri) seçin. Çıktı sayfası şablondaki aynı adlı sayfaya, 'Excel'e aktar' penceresinde belirtilen başlangıç hücresinden itibaren yazılır. Şablondaki formüller korunur ve Excel açılınca yeni veriyle hesaplanır. Aşağıdaki hücrelere {tarih}, {vardiya}, {donem}, {akis}, {olusturma} yazılabilir.	Choose your own Excel template (title, colours, column widths, summary cells with formulas). The output sheet is written into the template sheet with the same name, from the start cell set in the 'Export to Excel' window. Template formulas are kept and recalculated with the new data when Excel opens. The cells below can contain {tarih}, {vardiya}, {donem}, {akis}, {olusturma}.
+Hücre	Cell
++ Hücre	+ Cell
+Mail KENDİLİĞİNDEN GÖNDERİLMEZ. Rapor oluşunca önizleme açılır; Outlook'ta taslak olarak açabilir veya onaylayarak gönderebilirsiniz. Adresleri ';' ile ayırın.	The mail is NEVER SENT AUTOMATICALLY. When the report is created a preview opens; you can open it as an Outlook draft or approve and send it. Separate addresses with ';'.
+satır	row
+Vardiyaya göre EK alıcılar (isteğe bağlı):	EXTRA recipients by shift (optional):
+✖ Mail açıksa en az bir 'Kime' adresi girin.	✖ If mail is on, enter at least one 'To' address.
+Gönderilsin mi?	Send it?
+Kullanıldığı adımlar	Steps where it is used
+Tüm satırı boya	Colour the whole row
+büyüktür	is greater than
+küçüktür	is less than
+büyük veya eşit	greater or equal
+küçük veya eşit	less or equal
+eşittir	equals
+eşit değildir	does not equal
+En sık 20 değer (çift tıklayın: yalnız bu değeri göster):	Top 20 values (double-click: show only this value):
+Tür	Type
+Ayrıntı	Detail
+Çöp kutusu boş.	The recycle bin is empty.
+Önce listeden geri yüklenecek kaydı seçin.	First choose the record to restore in the list.
+Dosya bulunamadı.	File not found.
+✖ Geçersiz e-posta adresi:	✖ Invalid e-mail address:
+En küçük	Smallest
+En büyük	Largest
+İlk	First
+Bu tabloyu kullanan eşleştirmeler hata verebilir. Yine de güncellensin mi?	Lookups that use this table may fail. Update it anyway?
+Yeni içerikte şu sütunlar yok:	These columns are not in the new content:
+Hayır	No
+İleri	Next
+İşleniyor…	Processing…
+Lütfen bekleyin	Please wait
+İptal ediliyor… (çalışan adım bitince durur)	Cancelling… (stops when the running step finishes)
+İptal	Cancel
+Beklenmeyen bir hata oluştu. İşlem tamamlanmadı; kaynak dosyalarınız değişmedi.\n\nHata: {q}\nAyrıntı günlüğü: {q}	An unexpected error occurred. The action was not completed; your source files did not change.\n\nError: {q}\nDetailed log: {q}
+Klasördeki desene uyan tüm dosyalar alt alta eklenir ve her satıra dosya adı yazılır ({q} sütunu). Desen iş akışına kaydedilir: sonraki çalıştırmalarda klasör yeniden taranır, yeni günün dosyası kendiliğinden gelir. Excel'in açık dosya kilitleri (~$) atlanır.	All files in the folder matching the pattern are appended one under another and the file name is written on every row ({q} column). The pattern is saved in the workflow: on later runs the folder is scanned again and the new day's file comes in by itself. Excel's open-file locks (~$) are skipped.
+Eski yerinde (rapor tanımları, referans tablolar veya arşiv) bulabilirsiniz.	You will find it in its old place (report definitions, reference tables or archive).
+için seçilen yeni dosyada iş akışının kullandığı bazı sütunlar yok. Rapor biçimi değişmiş olabilir. Her eksik sütun için yeni dosyadaki karşılığını seçin. Seçiminiz iş akışına kaydedilir; sonraki raporlarda tekrar sorulmaz.	: some columns used by the workflow are missing in the chosen new file. The report layout may have changed. For each missing column, choose its counterpart in the new file. Your choice is saved in the workflow and not asked again for later reports.
+Koşullu sütunlar	Conditional columns
+Koşullu sütun	Conditional column
+Excel'de hesaplanacak sütun	Column calculated in Excel
+Hata	Error
+Ayrıntı günlüğü	Detailed log
+&Dosya	&File
+Dosya	File
+Kaydet	Save
+Kaydet…	Save…
+Kapat	Close
+Tamam	OK
+Evet	Yes
+Filtre	Filter
+Filtrele	Filter
+Yenile	Refresh
+Sil	Delete
+Kopyala	Copy
+Ekle	Add
+Uygula	Apply
+Yeni	New
+Gizle	Hide
+Kaynak	Source
+Kopya	Copy
+Pano	Clipboard
+Veri	Data
+Rapor	Report
+Otomasyon	Automation
+Parametreler	Parameters
+Parametreler…	Parameters…
+Referans tablolar	Reference tables
+Referans tablolar…	Reference tables…
+Gösterge paneli…	Dashboard…
+Arşiv…	Archive…
+Çöp kutusu…	Recycle bin…
+Vardiyalar	Shifts
+Dışa aktar	Export
+Excel'e aktar	Export to Excel
+Excel'e aktar…	Export to Excel…
+Dosya aç…	Open file…
+Grupla	Group
+Grupla…	Group…
+Pivot…	Pivot…
+Birleştir…	Join…
+Alt alta ekle	Append
+Alt alta ekle…	Append…
+Eşleştir	Lookup
+Eşleştir…	Lookup…
+Kurallar	Rules
+Kural tablosu	Rule table
+Kural tablosu…	Rule table…
+Hesapla	Calculate
+Formül…	Formula…
+Kutucuk ekle	Add tile
+Kutucuk ekle…	Add tile…
+Çalıştır…	Run…
+Dosyadan ekle…	Add from file…
+Rapor paketleri	Report packages
+Vardiyalar…	Shifts…
+Kaynakları bağla	Link sources
+Kaynakları bağla…	Link sources…
+Yinele	Redo
+Geri al	Undo
+Sırala…	Sort…
+Filtre…	Filter…
+Doğrula…	Validate…
+Koşullu sütun…	Conditional column…
+Hesaplanan sütun…	Calculated column…
+Sütunları seç…	Select columns…
+Sütun kaldır…	Remove columns…
+Tekrarları kaldır…	Remove duplicates…
+Boş satırları kaldır…	Remove empty rows…
+Sütunları satırlara çevir…	Columns to rows…
+Dönem filtresi…	Period filter…
+Veri tipi dönüştür…	Convert data type…
+Tarayıcı demosu ·	Browser demo ·
+Tarayıcı demosu	Browser demo
+motor sürümü {n}	engine version {n}
+motor ilk işlemde yüklenir	engine loads on first use
+Veri tarayıcınızdan çıkmaz	Your data never leaves your browser
+Hesaplama motoru yükleniyor	Loading the calculation engine
+Geliştirme sunucusuna bağlanılıyor…	Connecting to the development server…
+Python tarayıcıya indiriliyor…	Downloading Python to your browser…
+Python (Pyodide) yükleniyor…	Loading Python (Pyodide)…
+pandas ve numpy yükleniyor…	Loading pandas and numpy…
+Excel kitaplığı (openpyxl) yükleniyor…	Loading the Excel library (openpyxl)…
+ShiftFlow motoru yükleniyor…	Loading the ShiftFlow engine…
+Pyodide yüklenemedi. Sayfayı yenileyin; sorun sürerse bağlantınızı kontrol edin.	Pyodide could not be loaded. Reload the page; if it keeps happening, check your connection.
+Demo başlatılamadı	The demo could not start
+İlk açılışta {n}–{n} MB indirilir ve {n}–{n} saniye sürebilir; sonraki açılışlar önbellekten gelir.	The first visit downloads {n}–{n} MB and can take {n}–{n} seconds; later visits load from the cache.
+Her vardiya aynı Excel işini yapmak yerine bir kez tanımlayın, sonra tek tıkla tekrarlayın.	Instead of doing the same Excel work every shift, define it once and repeat it in one click.
+ShiftFlow, rapor hazırlama adımlarını (temizle, eşleştir, hesapla, doğrula, özetle) bir akış olarak saklar. Yeni gün geldiğinde aynı akış yeni veriyle aynı sonucu üretir; şüpheli veriyi sessizce geçirmez.	ShiftFlow stores the report preparation steps (clean, match, calculate, validate, summarise) as a flow. When a new day comes, the same flow produces the same result from the new data, and suspicious data never slips through silently.
+Örnek akışı kur	Set up the sample flow
+Örnek veriyle boş başla	Start empty with sample data
+Kendi dosyanı yükle	Upload your own file
+İlk işlemde hesaplama motoru (Python, yaklaşık {n} MB) indirilir; Wi-Fi'de açmanız önerilir. Sonraki açılışlar önbellekten gelir.	The calculation engine (Python, about {n} MB) is downloaded on first use; Wi-Fi is recommended. Later visits load from the cache.
+Örnek veri sentetiktir (gerçek kişi veya şirket verisi değildir). Kendi dosyanızı yüklerseniz dosya bilgisayarınızdan çıkmaz.	The sample data is synthetic (no real people or companies). If you upload your own file, it never leaves your computer.
++ Dosya	+ File
++ Örnek veri	+ Sample data
+Tekrarlanabilirlik	Repeatability
+Ertesi günün verisi gelir, aynı adımlar yeniden çalışır.	The next day's data arrives and the same steps run again.
+Yeni günün verisiyle çalıştır	Run with the new day's data
+Adımlar	Steps
++ Adım ekle	+ Add step
+Temizle ve düzenle	Clean and tidy
+Koşulu sağlayan satırları tutar.	Keeps the rows that meet the condition.
+Yön	Direction
+Artan (A→Z, küçükten büyüğe)	Ascending (A→Z, smallest first)
+Azalan (Z→A, büyükten küçüğe)	Descending (Z→A, largest first)
+Metin temizle	Clean text
+Baştaki/sondaki ve çift boşlukları siler; isterseniz harf biçimini değiştirir.	Removes leading, trailing and double spaces; can also change the letter case.
+Harf biçimi	Letter case
+Değiştirme	Keep as is
+BÜYÜK HARF	UPPER CASE
+küçük harf	lower case
+Baş Harfler Büyük	Title Case
+'A Blok', 'A Blok ' ve 'a blok' gibi yazılışları en sık geçen yazılışta birleştirir.	Merges spellings such as 'A Blok', 'A Blok ' and 'a blok' into the most common one.
+Kaldırılacak sütunlar	Columns to remove
+Tekrarları kaldır	Remove duplicates
+Seçilen sütunlarda aynı olan satırlardan ilkini tutar.	Keeps the first of the rows that are equal in the selected columns.
+Seçilen sütunlarda aynı olan satırlardan ilkini tutar. Hiçbiri seçilmezse tüm sütunlara bakılır.	Keeps the first of the rows that are equal in the selected columns. If none is selected, all columns are compared.
+Karşılaştırılacak sütunlar	Columns to compare
+Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar.	Excel-like formula: [Column] references, functions separated by ;. English (ROUND, IF) and Turkish (YUVARLA, EĞER) Excel names both work.
+Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * {n}; {n})	Excel-like formula: [Column] references, functions separated by ;. English and Turkish Excel names both work. E.g. ROUND([Toplanan Adet] / [Süre (dk)] * {n}; {n})
+Eşleştir ve kontrol et	Match and check
+Başka bir tablodan sütun getirir.	Brings columns from another table.
+Başka bir tablodan sütun getirir. Satır sayısı değişmez; bulunamayanlar uyarı olarak gösterilir.	Brings columns from another table. The row count does not change; rows without a match are shown as a warning.
+Veriyi değiştirmez.	Does not change the data.
+Veriyi değiştirmez. 'Durdur' seçilirse kural sağlanmadığında Excel çıktısı üretilmez.	Does not change the data. With 'Stop', no Excel output is produced when the rule fails.
+Özetle (yeni veri kümesi)	Summarise (new dataset)
+Seçilen sütunlara göre gruplar ve toplam/adet/ortalama hesaplar.	Groups by the selected columns and calculates sum / count / average.
+Pivot	Pivot
+Excel pivot tablosu gibi: satır alanı × sütun alanı, genel toplamlarla.	Like an Excel pivot table: row field × column field, with grand totals.
+Önizleme	Preview
+Önizleme — başlangıç	Preview — start
+Önizleme — {n}. adımdan sonra	Preview — after step {n}
+Akışı indir	Download flow
+Akış tanımını JSON olarak indir	Download the flow definition as JSON
+Bu demo hakkında	About this demo
+Ne gösteriyor	What it shows
+Asıl ürün, depo vardiya raporları için yazılmış bir Windows masaüstü uygulamasıdır (Python + PySide{n}). Bu sayfa, uygulamanın veri işleme motorunu hiç değiştirmeden tarayıcıda çalıştırır: adım ekleme, önizleme, hatalı değişikliği geri alma, farklı yazılmış değerleri yakalama, doğrulama, pivot ve biçimli Excel çıktısı.	The actual product is a Windows desktop app written for warehouse shift reports (Python + PySide{n}). This page runs the app's data engine unchanged in your browser: adding steps, preview, undoing a bad change, catching values spelled differently, validation, pivot and formatted Excel output.
+Veri nerede işleniyor	Where the data is processed
+Tüm hesaplama tarayıcınızda Pyodide (WebAssembly üzerinde Python) ile yapılır. Sayfa açılırken yalnızca kod indirilir; yüklediğiniz dosya ve sonuçlar hiçbir sunucuya gönderilmez. Sayfayı kapattığınızda silinir.	All calculation runs in your browser with Pyodide (Python on WebAssembly). Only code is downloaded when the page opens; the files you upload and the results are never sent to a server. They are deleted when you close the page.
+Masaüstü sürümünde ayrıca	Also in the desktop version
+WMS'in açtığı kaydedilmemiş Excel'den doğrudan okuma, Outlook'ta ekli taslak e-posta, Windows Görev Zamanlayıcı ile zamanlanmış çalışma, rapor arşivi ve gösterge paneli. Bunlar Windows'a özgü olduğu için demoda yoktur.	Reading directly from the unsaved Excel opened by the WMS, an Outlook draft with the report attached, scheduled runs with Windows Task Scheduler, a report archive and a dashboard. These are Windows-only, so they are not in the demo.
+Oluştur	Create
+Motor: Python · pandas · openpyxl · Pyodide	Engine: Python · pandas · openpyxl · Pyodide
+Hesaplama tarayıcınızın içinde, Python (Pyodide) ile yapılır. Hiçbir veri sunucuya gönderilmez.	Calculation runs inside your browser with Python (Pyodide). No data is sent to a server.
+Geri al (Ctrl+Z)	Undo (Ctrl+Z)
+Yinele (Ctrl+Y)	Redo (Ctrl+Y)
+ShiftFlow Data Studio — Tarayıcı demosu	ShiftFlow Data Studio — Browser demo
+Alt alta	Append
+Kaynak · {n}	Source · {n}
+Pivot · {n}	Pivot · {n}
+Grupla · {n}	Group · {n}
+{n} → {n} satır	{n} → {n} rows
+{n} satır	{n} rows
+{n} satır · {n} sütun	{n} rows · {n} columns
+{n} satırın ilk {n} satırı	first {n} of {n} rows
+Bu adımda önizleme yok.	No preview at this step.
+Aynı değerin farklı yazılışları var.	The same value is spelled in different ways.
+aynı değerin farklı yazılışları var	the same value is spelled in different ways
+Boşluk/harf farkı yüzünden ayrı değer sayılıyor.	They are counted as separate values because of spaces or letter case.
+sütununda {q} ayrı değer sayılıyor. Bu özet bunları ayrı gruplar olarak hesaplar.	column: {q} are counted as separate values. This summary calculates them as separate groups.
+sütununda {q} ayrı değer sayılıyor.	column: {q} are counted as separate values.
+Bu özet	This summary
+Düzelt (yazımı birleştir)	Fix (merge spellings)
+Bu adım için sorma	Don't ask for this step
+Örnek akış kuruldu: {q} üzerinde {n} adım ve iki özet tablo. Uyarıya bakın ↑	Sample flow set up: {n} steps on {q} and two summary tables. See the warning ↑
+Veri kümesini sil	Delete dataset
+Önüne 'Yazımı birleştir' adımı eklendi. Geri almak için ↶.	A 'Merge spellings' step was added before it. Press ↶ to undo.
+Adımı silmeden kapat/aç	Turn the step off/on without deleting it
+Adımı sil	Delete step
+DOĞRU	TRUE
+YANLIŞ	FALSE
+Yeni sütunun adı	New column name
+Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN…	Click a column name to add it to the formula. Functions: ROUND, IF, AND, OR, IFERROR, LEFT, CONCAT, YEAR, MONTH, DAY… (Turkish Excel names work too)
+Şu an: {n} verisi	Now: data of {n}
+{n} günün verisi yüklendi; aynı adımlar yeni veriyle yeniden çalıştı.	Data for {n} loaded; the same steps ran again on the new data.
+{q} alanını doldurun.	Fill in {q}.
+{q} için en az bir sütun seçin.	Choose at least one column for {q}.
+Koşul için bir değer yazın.	Enter a value for the condition.
+büyük veya eşittir	is greater than or equal to
+küçük veya eşittir	is less than or equal to
+içerir	contains
+içermez	does not contain
+ile başlar	starts with
+ile biter	ends with
+boştur	is empty
+boş değildir	is not empty
+listedekilerden biri	is one of the list
+Koşul doğruysa	If true
+Değilse	Otherwise
+(isteğe bağlı)	(optional)
+değer	value
+Metin, sayı veya formül: "Hedefte"	Text, number or formula: "Hedefte"
+Arama tablosu	Lookup table
+Bu tablodaki anahtar	Key in this table
+Arama tablosundaki anahtar	Key in the lookup table
+Getirilecek sütunlar	Columns to bring
+Bulunamazsa yazılacak	Value if not found
+Uygun sütun yok.	No suitable column.
+Genel Toplam	Grand Total
+Kontrol	Check
+Boş olmasın	Not empty
+Tekrar etmesin	No duplicates
+En az satır sayısı	Minimum row count
+Değer aralığında olsun	Within range
+Formül her satırda doğru olsun	Formula true on every row
+Uyar, devam et	Warn and continue
+Raporu durdur	Stop the report
+En az	Min
+En çok	Max
+Her satırda doğru olması gereken formül	Formula that must be true on every row
+Yeni veri kümesinin adı	New dataset name
+Gruplanacak sütunlar	Group by columns
+Hesaplanacak sütun	Column to calculate
+Hesaplama	Calculation
+Toplam	Sum
+Adet	Count
+Ortalama	Average
+Min	Min
+Maks	Max
+Benzersiz adet	Distinct count
+Satır alanı	Row field
+Sütun alanı	Column field
+(yok)	(none)
+Değer alanı	Value field
+Gruplama yok	No grouping
+Saat	Hour
+Hafta	Week
+Ay	Month
+Yıl	Year
+Aynı alan hem satıra hem sütuna konamaz	The same field cannot be both the row and the column
+Mevcut sütunlar	Available columns
+Değişiklik uygulanmadı.	The change was not applied.
+Arayüz hatası	Interface error
+Excel dosyası oluşturulmadı.	The Excel file was not created.
+Excel indirildi. Uyarılar	Excel downloaded. Warnings
+Excel dosyası indirildi (her veri kümesi ayrı sayfada).	Excel file downloaded (each dataset on its own sheet).
+{q} yüklendi. Dosya bu bilgisayardan çıkmadı.	{q} loaded. The file did not leave this computer.
+Örnek akış kurulursa mevcut veri ve adımlar silinir. Devam edilsin mi?	Setting up the sample flow deletes the current data and steps. Continue?
+Mevcut veri ve adımlar silinir. Devam edilsin mi?	The current data and steps will be deleted. Continue?
+{q} silinsin mi?	Delete {q}?
+— başa eklenecek	— will be added at the start
+— {n}. adımın arkasına eklenecek	— will be added after step {n}
+başa eklenecek	will be added at the start
+{n}. adımın arkasına eklenecek	will be added after step {n}
+Hangi sayfa okunsun?	Which sheet should be read?
+Filtre sonucunda hiç satır kalmadı. Koşulları kontrol edin.	No rows are left after the filter. Check the conditions.
+Rapor biçimi değişmiş olabilir; sütun adının yeni dosyada farklı yazılıp yazılmadığını kontrol edin.	The report layout may have changed; check whether the column name is spelled differently in the new file.
+Bu düğme örnek veriyle çalışır. Önce 'Örnek veriyi yükle' veya 'Örnek akışı kur'.	This button works with the sample data. First choose 'Start empty with sample data' or 'Set up the sample flow'.
+Doğrulama sağlanmadı; Excel çıktısı üretilmedi.	Validation failed; no Excel output was produced.
+Doğrulama	Validation
+Sütun seç	Select columns
+Tip dönüştür	Convert type
+Satırlara çevir	Unpivot
+Bul/değiştir	Find/replace
+@Filtre: 	Filter: 
+@Sırala: 	Sort: 
+@Sütun seç: 	Select columns: 
+@Sütun kaldır: 	Remove columns: 
+@Yeniden adlandır: 	Rename: 
+@Hesapla: 	Calculate: 
+@(Hesapla: 	(Calculate: 
+@Koşullu: 	Conditional: 
+@Tip dönüştür: 	Convert type: 
+@Tekrarları kaldır: 	Remove duplicates: 
+@tüm sütunlar	all columns
+@Metin temizle: 	Clean text: 
+@Yazımı birleştir (boşluk/harf): 	Merge spellings (spaces/case): 
+@Excel formülü: 	Excel formula: 
+@Boş satırları kaldır	Remove empty rows
+@ yok sayılarak)	 ignored)
+@Doğrula: 	Validate: 
+@Doğrulama: 	Validation: 
+@Boşları doldur 	Fill empty cells 
+@Sütunlara böl: 	Split into columns: 
+@Satırlara çevir: 	Unpivot: 
+@Bul/değiştir: 	Find/replace: 
+@Alt alta ekle: 	Append: 
+@Grupla: 	Group: 
+@satır [	rows [
+@], sütun [	], columns [
+@], değer [	], values [
+@(Toplam)	(Sum)
+@(Adet)	(Count)
+@(Ortalama)	(Average)
+@(Benzersiz adet)	(Distinct count)
+@Eşleştir: 	Lookup: 
+@Kurallar: 	Rules: 
+@ kural)	 rules)
+@Dönem filtresi: 	Period filter: 
+@seçili vardiya/gün	selected shift/day
+@seçili gün	selected day
+@ VE 	 AND 
+@ VEYA 	 OR 
+@ eşit değildir 	 does not equal 
+@ eşittir 	 equals 
+@ büyük veya eşittir 	 is greater than or equal to 
+@ büyüktür 	 is greater than 
+@ küçük veya eşittir 	 is less than or equal to 
+@ küçüktür 	 is less than 
+@ içermez 	 does not contain 
+@ içerir 	 contains 
+@ ile başlar 	 starts with 
+@ ile biter 	 ends with 
+@ boş değildir	 is not empty
+@ boştur	 is empty
+@Boş olmasın	Not empty
+@Tekrar etmesin	No duplicates
+@Değer aralığında olsun	Within range
+@Formül her satırda doğru olsun	Formula true on every row
+@En az satır sayısı	Minimum row count
+@ aralığında	 range
+@ satır dışında (satır 	 rows outside (row 
+@ satır dışında	 rows outside
+@satırın karşılığı arama tablosunda yok	rows have no match in the lookup table
+@(örn. 	(e.g. 
+@Sütun bulunamadı	Column not found
+@aynı değerin farklı yazılışları var	the same value is spelled in different ways
+Önceki vardiya	Previous shift
+Dünün aynı vardiyası	Same shift yesterday
+Önceki gün (tüm vardiyalar)	Previous day (all shifts)
+Önceki N gün	Previous N days
+Bu ay (bugüne kadar)	This month (to date)
+Tarih aralığı	Date range
+Tüm arşiv	Whole archive
+Silinen dönem	Deleted period
+Silinen küme	Deleted set
+Değiştirilen dönem (eski hâli)	Replaced period (old version)
+Önceki {n} gün	Previous {n} days
+Arşiv Tarihi	Archive Date
+Arşiv Vardiyası	Archive Shift
+Bilinmeyen arşiv aralığı	Unknown archive range
+Arşiv kümesi adı boş olamaz.	The archive set name cannot be empty.
+Arşivlenecek tabloda _donem/_tarih/_vardiya adlı sütun olamaz.	A table to archive cannot have columns named _donem/_tarih/_vardiya.
+Çöp kutusunda bu kayıt yok.	This record is not in the recycle bin.
+Arşivde {q} adlı küme yok.	The archive has no set named {q}.
+önceki vardiya	previous shift
+dünün aynı vardiyası	same shift yesterday
+tüm gün	whole day
+tüm arşiv	whole archive
+Arşive yazılamadı.	Could not write to the archive.
+Geri yüklenemedi.	Could not restore.
+Hazır (değişiklik var)	Ready (changed)
+Hazır	Ready
+Sütun eşleme gerekli	Column mapping needed
+Birden çok uygun rapor	Several matching reports
+Açık rapor bulunamadı	No open report found
+Son çalıştırmayla aynı veri	Same data as the last run
+İş akışında kaynak yok. Önce rapor veya dosya ekleyin.	The workflow has no source. Add a report or file first.
+Referans tablo	Reference table
+son güncelleme	last updated
+Yapıştırılmış veri; bu oturumdaki veri kullanılacak.	Pasted data; the data in this session will be used.
+Yapıştırma ile eklenmiş kaynak; veri yok. Yapıştırın, dosya seçin veya bir rapor tanımına bağlayın.	Source added by pasting; no data. Paste, choose a file or link it to a report definition.
+Başlık {n}. satırda bulundu; üstteki satırlar atlandı.	Heading found on row {n}; the rows above were skipped.
+Dönem	Period
+Uyarı: en az bir kaynak önceki çalıştırmayla aynı veriyle kullanıldı (onaylandı).	Warning: at least one source was used with the same data as the previous run (approved).
+Arşivde bu döneme ait kayıt yok; boş tablo kullanılacak.	The archive has no record for this period; an empty table will be used.
+Referans tablo bu bilgisayarda yok. 'Referans tablolar' bölümünden ekleyin veya kaynağı başka bir tabloya bağlayın.	The reference table is not on this computer. Add it under 'Reference tables' or link the source to another table.
+Bağlı rapor tanımı bulunamadı. Kaynağı bir rapor tanımına yeniden bağlayın.	The linked report definition was not found. Link the source to a report definition again.
+WMS'ten raporu açıp 'Yeniden tara'ya basın veya bir dosya seçin.	Open the report from the WMS and press 'Rescan', or choose a file.
+Rapor güncellenmemiş olabilir.	The report may not have been updated.
+Arşivden {n} · {n} satır	From the archive {n} · {n} rows
+Son kullanılan dosya	Last file used
+Hatalı veri kümeleri olduğu için çıktı dosyası oluşturulmadı.	The output file was not created because some datasets have errors.
+Sütun sırası	Column order
+Arşive yazıldı	Written to the archive
+Eşleme uygulandı	Mapping applied
+Rapor oluşturulamadı; çözülmesi gereken kaynaklar var	The report could not be created; some sources need to be resolved
+Hangisinin kullanılacağını seçin.	Choose which one to use.
+Tanıma uyan birden çok açık rapor var	Several open reports match the definition
+(rapor tanımına kaydedildi)	(saved to the report definition)
+(bu dönemin önceki kaydı değiştirildi)	(this period's previous record was replaced)
+Sayı (KPI)	Number (KPI)
+Sütun grafiği	Column chart
+Çubuk grafiği	Bar chart
+Çizgi grafiği	Line chart
+Grafik için gruplama (yatay eksen) sütunu seçin.	Choose a grouping (horizontal axis) column for the chart.
+Veri kümesi seçilmedi.	No dataset chosen.
+{q} sütunu yok.	There is no {q} column.
+Değer sütunu seçin.	Choose a value column.
+{n} satırdan ilk {n}	first {n} of {n} rows
+Tarih bazında	by Date
+Sütun bulunamadı	Column not found
+İşlem iptal edildi; değişiklik uygulanmadı.	The action was cancelled; no change was applied.
+Hücre başvurusu anlaşılamadı	Could not understand the cell reference
+Excel formülünde beklenmeyen öğe	Unexpected item in the Excel formula
+Çevrilemeyen öğe	Item that could not be converted
+aralık bu konumda çevrilemez.	a range cannot be converted in this position.
+Excel sayfasında bu tablonun başlık satırı bulunamadı.	The heading row of this table was not found on the Excel sheet.
+Excel formülü anlaşılamadı, şu kısımda	Could not understand the Excel formula, at this part
+Excel formülünde fazla karakter	Extra characters in the Excel formula
+{q} sayfası bir ShiftFlow tablosuyla eşlenmedi.	Sheet {q} is not mapped to a ShiftFlow table.
+sütun aralığı bekleniyordu	a column range was expected
+{q} adı (tanımlı ad olabilir) çevrilemedi.	The name {q} (may be a defined name) could not be converted.
+yalnızca İNDİS(aralık; KAÇINCI(…; aralık; 0)) kalıbı çevrilebilir	only the İNDİS(range; KAÇINCI(…; range; 0)) (INDEX/MATCH) pattern can be converted
+birden çok aralığın toplamı çevrilemez	a sum of several ranges cannot be converted
+yalnızca tek sütun aralığı desteklenir	only a single-column range is supported
+Satıra bağlı karşılaştırmalı ölçüt (">"&C2) desteklenmiyor; yalnızca eşitlik veya sabit ölçüt.	A row-dependent comparison criterion (">"&C2) is not supported; only equality or a fixed criterion.
+Alttaki satırlarda formül farklı; yalnız ilk satırın formülü alındı.	The formula differs on lower rows; only the first row's formula was taken.
+{q} sayfasına başvuru var; çıktı kitabında bu sayfa yoksa Excel #BAŞV! gösterir.	There is a reference to sheet {q}; if the output workbook lacks this sheet, Excel shows #REF!.
+Excel formülünde kapanmayan parantez var.	The Excel formula has an unclosed bracket.
+başka sayfadaki tek hücreye başvuru çevrilemez; değeri sabit yazın veya bir tablo fonksiyonu (DÜŞEYARA vb.) kullanın.	a reference to a single cell on another sheet cannot be converted; write the value as a constant or use a table function (DÜŞEYARA/VLOOKUP etc.).
+sabit hücre (örn. hedef oranı gibi bir parametre hücresi). 'Parametre yap' ile iş akışı parametresine bağlayın veya değeri formüle sabit yazın.	fixed cell (e.g. a parameter cell such as a target rate). Link it to a workflow parameter with 'Define as a parameter' or write the value into the formula.
+olduğu gibi bırakıldı, elle düzenleyin.	left as is; edit it by hand.
+ikinci bağımsız değişken bir aralık olmalı	the second argument must be a range
+DÜŞEYARA: yaklaşık eşleşme (DOĞRU/1) ShiftFlow'da tam eşleşme olarak çevrildi.	DÜŞEYARA (VLOOKUP): approximate match (DOĞRU/TRUE/1) was converted to an exact match in ShiftFlow.
+sütun sıra numarası sabit olmalı	the column index must be a constant
+en az üç bağımsız değişken gerekir	at least three arguments are needed
+arama ve sonuç aralıkları aynı sayfada olmalı	the lookup and result ranges must be on the same sheet
+ÇAPRAZARA: eşleşme modu/arama modu bağımsız değişkenleri yok sayıldı (tam eşleşme).	ÇAPRAZARA (XLOOKUP): match mode/search mode arguments were ignored (exact match).
+SIRA(değer; aralık; [sıra]) en az iki bağımsız değişken alır	SIRA(value; range; [order]) (RANK) takes at least two arguments
+başka sayfadaki aralıkta sıralama çevrilemez	ranking within a range on another sheet cannot be converted
+yalnız satırın kendi değerinin sırası çevrilebilir	only the rank of the row's own value can be converted
+KAÇINCI: yaklaşık eşleşme tam eşleşme olarak çevrildi.	KAÇINCI (MATCH): approximate match was converted to an exact match.
+İNDİS ve KAÇINCI aralıkları aynı sayfada olmalı	the İNDİS and KAÇINCI (INDEX and MATCH) ranges must be on the same sheet
+tüm aralıklar aynı sayfada olmalı	all ranges must be on the same sheet
+aralıklar aynı sayfada olmalı	the ranges must be on the same sheet
+Açık Excel	Open Excel
+Açık Excel kitaplarına erişilemedi. Excel açık mı?	Could not reach the open Excel workbooks. Is Excel open?
+Açık Excel ve dosyalar	Open Excel and files
+Excel şu anda meşgul (bir hücre düzenleniyor veya bir pencere açık olabilir). Excel'de Enter veya Esc'e basıp tekrar deneyin.	Excel is busy right now (a cell may be in edit mode or a window may be open). Press Enter or Esc in Excel and try again.
+Bu kaynaktan formül okunamıyor.	Formulas cannot be read from this source.
+Açık Excel kitaplarına erişim yalnızca Windows'ta çalışır.	Access to open Excel workbooks works only on Windows.
+⚠ Açık Excel kitaplarına erişim yalnızca Windows'ta çalışır.	⚠ Access to open Excel workbooks works only on Windows.
+Çalışma kitabı artık açık değil. Listeyi yenileyin.	The workbook is no longer open. Refresh the list.
+Formüller yalnız .xlsx/.xlsm dosyalarından okunabilir.	Formulas can be read only from .xlsx/.xlsm files.
+pywin32 kurulu değil. Komut: pip install pywin32	pywin32 is not installed. Command: pip install pywin32
+Formüller okunamadı	Could not read the formulas
+Dosya okunamadı	Could not read the file
+Korumalı Görünüm	Protected View
+Yatay çubuk	Horizontal bar
+Şablondaki resimler (logo vb.) çıktıya taşınamaz.	Pictures in the template (logo etc.) cannot be carried to the output.
+Şablonda hazır duran grafikler çıktıya taşınamaz; grafikleri ShiftFlow'un çıktı ayarlarından ekleyin.	Charts already in the template cannot be carried to the output; add charts from ShiftFlow's output settings.
+Şablondaki Excel PivotTable'ları korunamaz.	Excel PivotTables in the template cannot be kept.
+Şablondaki makrolar korunamaz.	Macros in the template cannot be kept.
+grafik için {q} sütunu yok; grafik eklenmedi.	no {q} column for the chart; the chart was not added.
+grafikte bulunamayan sütunlar atlandı	columns not found were left out of the chart
+grafik için sayısal değer sütunu yok; grafik eklenmedi.	no numeric value column for the chart; the chart was not added.
+tablo boş olduğu için grafik eklenmedi.	the chart was not added because the table is empty.
+grafik ilk {n} satırla sınırlandı ({n} satır var).	the chart was limited to the first {n} rows ({n} rows exist).
+Dışa aktarılacak veri kümesi seçilmedi.	No dataset chosen to export.
+Şablon dosyası okunamadı (.xlsx olmalı).	Could not read the template file (it must be .xlsx).
+Hücre adresi anlaşılamadı: {q} (örn. A5).	Could not understand the cell address: {q} (e.g. A5).
+Çıktı dosyası bir kaynak veya şablon dosyasıyla aynı. Kaynak dosyalar korunur; farklı bir dosya adı seçin.	The output file is the same as a source or template file. Source files are protected; choose another file name.
+Şablon dosyası bulunamadı	Template file not found
+Dosyaya yazılamadı. Dosya Excel'de açık olabilir; kapatıp tekrar deneyin.	Could not write the file. It may be open in Excel; close it and try again.
+Koşullu renk	Conditional colour
+{q} sütunu çıktıda yok; kural atlandı.	column {q} is not in the output; the rule was skipped.
+Şablon dosyası açılamadı (.xlsx olmalı, parola korumasız).	Could not open the template file (it must be .xlsx, not password protected).
+hata/boş ise	if error/empty
+karakter sayısı	number of characters
+tür (2: pazartesi=1)	type (2: Monday=1)
+biçim ("0,0%", "gg.aa.yyyy")	format ("0,0%", "gg.aa.yyyy")
+sütun (sıra no veya ad)	column (index or name)
+"ölçüt sütunu"	"criteria column"
+"değer sütunu"	"value column"
+kaç kez	how many times
+boşları atla (DOĞRU)	skip empty (DOĞRU/TRUE)
+ay sayısı	number of months
+iş günü sayısı	number of workdays
+kaç satır önce (1)	how many rows before (1)
+kaç satır sonra (1)	how many rows after (1)
+0: büyükten / 1: küçükten	0: largest first / 1: smallest first
+sütun	column
+{q} ölçütü metinle kullanılamaz.	The criterion {q} cannot be used with text.
+EĞER(koşul; doğruysa; yanlışsa)	EĞER(condition; if_true; if_false)
+Koşula göre iki değerden birini verir	Returns one of two values depending on a condition (IF)
+ÇOKEĞER(k1; d1; k2; d2; …)	ÇOKEĞER(c1; v1; c2; v2; …)
+İlk doğru koşulun değeri (iç içe EĞER yerine)	Value of the first true condition (IFS, instead of nested EĞER)
+Başka tablonun İLK sütununda arar, istenen sütunu (ad veya sıra no) getirir	Searches the FIRST column of another table and returns the requested column (name or index) (VLOOKUP)
+Belirtilen anahtar sütunda arar; bulunamazsa son değer	Searches the given key column; the last value if not found (XLOOKUP)
+Koşula uyan satır sayısı; "BU" içinde bulunulan tablo. Ölçüt ">5", "<>İptal", "A*" olabilir	Number of rows meeting the condition (COUNTIF); "BU" is the current table. A criterion can be ">5", "<>İptal", "A*"
+Koşula uyan satırların toplamı	Sum of the rows meeting the condition (SUMIF)
+Koşula uyan satırların ortalaması	Average of the rows meeting the condition (AVERAGEIF)
+Bir sütunun tablo genelinde toplamı (pay hesabı); TABLOMAK, TABLOMİN de var	Table-wide total of a column (for shares); TABLOMAK, TABLOMİN also exist
+Sayı/tarihi biçimli metne çevirir ("gg.aa.yyyy")	Turns a number/date into formatted text (TEXT) ("gg.aa.yyyy")
+Koşulları birleştirir	Combines conditions (AND / OR / NOT)
+EĞERHATA(değer; yerine)	EĞERHATA(value; instead)
+Boş veya hatalıysa (örn. sıfıra bölme) yerine değeri verir	Returns the substitute if empty or an error (e.g. division by zero) (IFERROR)
+Hücre boşsa DOĞRU	DOĞRU (TRUE) if the cell is empty
+YUVARLA(sayı; basamak)	YUVARLA(number; digits)
+Excel gibi yuvarlar; YUKARIYUVARLA, AŞAĞIYUVARLA da var	Rounds like Excel (ROUND); YUKARIYUVARLA, AŞAĞIYUVARLA also exist
+MOD(sayı; bölen)	MOD(number; divisor)
+Sayı işlemleri	Number operations
+Aynı satırdaki değerler arasında	Among values on the same row
+Metnin bir kısmını alır	Takes part of a text (LEFT / RIGHT / MID)
+Metin uzunluğu / fazla boşlukları siler	Text length / removes extra spaces
+Türkçe kurallarla harf düzeni	Letter case with Turkish rules
+Metin birleştirme / değiştirme	Joining / replacing text
+Metni sayıya çevirir	Turns text into a number
+Tarihin parçası	Part of a date
+Tarih üretir	Produces a date
+Koşula uyan satırların ortalaması / en büyüğü / en küçüğü	Average / largest / smallest of the rows meeting the condition
+Metnin içindeki konum (MBUL harf duyarsız); bulunamazsa boş	Position within the text (MBUL is case-insensitive); empty if not found
+Belirli konumdaki karakterleri değiştirir / tekrarlar	Replaces characters at a position / repeats text
+Ayraçla birleştirir, boşları atlar	Joins with a separator, skips empty (TEXTJOIN)
+Harf ve boşluk dahil birebir aynı mı	Exactly the same, letters and spaces included? (EXACT)
+Değer sayı mı / metin mi	Is the value a number / text?
+Sıra numarasına göre değer seçer	Chooses a value by index (CHOOSE)
+Satırdaki değerlerle	With the values on the row
+Satırdaki sayı / dolu hücre sayısı	Count of numbers / filled cells on the row
+Saat:dakika:saniye (gün kesri olarak)	Hour:minute:second (as a fraction of a day)
+N ay sonrası / o ayın son günü	N months later / last day of that month
+Hafta sonu hariç gün (tatiller hariç değil)	Days excluding weekends (holidays not excluded)
+İki tarih arası tam yıl/ay/gün	Whole years/months/days between two dates
+Metni tarihe çevirir	Turns text into a date
+Önceki/sonraki satırın değeri (Excel'deki =D3-D2); grup verilirse grup içinde	Value of the previous/next row (=D3-D2 in Excel); within the group if one is given
+Yürüyen toplam; KÜMÜLATİF(1; [Kod]) kaçıncı tekrar	Running total; KÜMÜLATİF(1; [Kod]) gives the occurrence number
+Sıralama (1 = en büyük); grup içinde de olabilir	Rank (1 = largest); can be within a group
+Formül boş.	The formula is empty.
+Açılan bir parantez	An opened bracket
+kapanmamış; sonuna ')' ekleyin.	is not closed; add ')' at the end.
+Tarihlerle yalnızca toplama/çıkarma yapılabilir (tarih - tarih = gün sayısı).	Dates allow only addition/subtraction (date - date = number of days).
+EĞER(koşul; doğruysa; yanlışsa) üç bağımsız değişken alır.	EĞER(condition; if_true; if_false) (IF) takes three arguments.
+sabit bir değer olmalı (tırnak içinde yazın).	must be a constant (write it in quotes).
+{q} adlı tablo (veri kümesi) bulunamadı. Tablo adını tırnak içinde, veri kümeleri listesindeki gibi yazın; içinde bulunduğunuz tablo için "BU" yazın.	table (dataset) {q} not found. Write the table name in quotes as in the dataset list; write "BU" for the current table.
+{q} tablosunda {q} değerlerinden {n} tanesi tekrar ediyor; ilk bulunan kullanıldı.	in table {q}, {n} of the {q} values repeat; the first match was used.
+DÜŞEYARA(aranan; "Tablo"; sütun; [0]) en az üç bağımsız değişken alır.	DÜŞEYARA(lookup; "Table"; column; [0]) (VLOOKUP) takes at least three arguments.
+DÜŞEYARA: yaklaşık eşleşme (DOĞRU/1) desteklenmiyor; dördüncü değeri 0 yapın.	DÜŞEYARA (VLOOKUP): approximate match (DOĞRU/TRUE/1) is not supported; set the fourth value to 0.
+ÇAPRAZARA(aranan; "Tablo"; "Anahtar sütun"; "Getirilecek sütun"; [bulunamazsa]) en az dört bağımsız değişken alır.	ÇAPRAZARA(lookup; "Table"; "Key column"; "Column to return"; [if_not_found]) (XLOOKUP) takes at least four arguments.
+sütun ve ölçütler çift olarak verilmeli (sütun; ölçüt; sütun; ölçüt…).	columns and criteria must come in pairs (column; criterion; column; criterion…).
+ÇOKEĞER(koşul1; değer1; koşul2; değer2; …) çift sayıda bağımsız değişken alır.	ÇOKEĞER(condition1; value1; condition2; value2; …) (IFS) takes an even number of arguments.
+DEĞİŞTİR(metin; başlangıç; karakter sayısı; yeni metin) dört bağımsız değişken alır.	DEĞİŞTİR(text; start; number of characters; new text) (REPLACE) takes four arguments.
+METİNBİRLEŞTİR(ayraç; boşları_atla; metin1; metin2; …) en az üç bağımsız değişken alır.	METİNBİRLEŞTİR(separator; skip_empty; text1; text2; …) (TEXTJOIN) takes at least three arguments.
+METİNBİRLEŞTİR: ayraç	METİNBİRLEŞTİR (TEXTJOIN): separator
+SEÇ(sıra; değer1; değer2; …) en az iki bağımsız değişken alır.	SEÇ(index; value1; value2; …) (CHOOSE) takes at least two arguments.
+ETARİHLİ(başlangıç; bitiş; "Y"/"M"/"D") üç bağımsız değişken alır.	ETARİHLİ(start; end; "Y"/"M"/"D") (DATEDIF) takes three arguments.
+ETARİHLİ: birim "Y" (yıl), "M" (ay) veya "D" (gün) olmalı.	ETARİHLİ (DATEDIF): the unit must be "Y" (year), "M" (month) or "D" (day).
+KÜMÜLATİF([Sütun]; [grup sütunu]) en az bir bağımsız değişken alır.	KÜMÜLATİF([Column]; [group column]) takes at least one argument.
+SIRA([Sütun]; [0: büyükten küçüğe, 1: küçükten büyüğe]; [grup sütunu]) en az bir bağımsız değişken alır.	SIRA([Column]; [0: largest first, 1: smallest first]; [group column]) (RANK) takes at least one argument.
+Formülde beklenmeyen işaret	Unexpected character in the formula
+Formül anlaşılamadı, şu kısımda sorun var: {q}.	Could not understand the formula; there is a problem at: {q}.
+Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.	Write column names in square brackets, e.g. [Miktar] * 2; separate function arguments with ';'.
+{q} tablosunda {n}. sütun yok ({n} sütun var).	table {q} has no column {n} ({n} columns exist).
+{n} satırın karşılığı {q} tablosunda yok (boş bırakıldı; EĞERHATA ile başka değer verebilirsiniz).	{n} rows have no match in table {q} (left empty; you can give another value with EĞERHATA/IFERROR).
+{q} sütununda sayı olmayan {n} değer yok sayıldı.	{n} non-numeric values in column {q} were ignored.
+METNEÇEVİR: biçim	METNEÇEVİR (TEXT): format
+BUL(aranan; metin; [başlangıç]) en az iki bağımsız değişken alır.	BUL(find; text; [start]) (FIND) takes at least two arguments.
+ETARİHLİ: birim	ETARİHLİ (DATEDIF): unit
+ÖNCEKİ([Sütun]; [kaç satır]; [grup sütunu]) en az bir bağımsız değişken alır.	ÖNCEKİ([Column]; [how many rows]; [group column]) takes at least one argument.
+Formül eksik bitiyor (örn. son işaretten sonra değer yok).	The formula ends incomplete (e.g. no value after the last operator).
+{q} metni aritmetik işlemde kullanılamaz.	The text {q} cannot be used in arithmetic.
+{q} sütununda sayı olmayan {n} değer var, hesaplama yapılamadı.	Column {q} has {n} non-numeric values; the calculation could not be done.
+Önce 'Tip dönüştür' adımıyla düzeltin veya bu satırları filtreleyin.	Fix it first with a 'Convert type' step or filter these rows out.
+Örnek	Example
+tablo adı	table name
+Formülde beklenmeyen öğe	Unexpected item in the formula
+henüz parametre yok	no parameters yet
+Parametreler: Dosya → Parametreler.	Parameters: File → Parameters.
+Bilinmeyen fonksiyon	Unknown function
+Sütun adıysa köşeli parantez kullanın	If it is a column name, use square brackets
+parantezi kapanmamış.	bracket is not closed.
+Formülde kapanmayan parantez var.	The formula has an unclosed bracket.
+bağımsız değişken eksik.	argument missing.
+hesaplanamadı	could not be calculated
+Desteklenmeyen dosya türü	Unsupported file type
+Excel (.xlsx) veya CSV seçin.	Choose Excel (.xlsx) or CSV.
+Seçilen kaynakta veri bulunamadı (tablo boş).	No data found in the chosen source (the table is empty).
+CSV dosyasının karakter kodlaması tanınamadı.	The character encoding of the CSV file was not recognised.
+Yapıştırılan içerik boş.	The pasted content is empty.
+Dosya bulunamadı	File not found
+Excel dosyası açılamadı	Could not open the Excel file
+Dosya bozuk, parola korumalı veya başka bir programda kilitli olabilir.	The file may be damaged, password protected or locked by another program.
+{q} adlı çalışma sayfası bulunamadı.	Worksheet {q} not found.
+Excel dosyası okunamadı	Could not read the Excel file
+Metin tablo olarak okunamadı. Ayırıcı karakteri kontrol edin.	The text could not be read as a table. Check the separator character.
+okunamadı	could not be read
+{n} dosya okundu, {n} satır.	{n} files read, {n} rows.
+eksik sütun	missing column
+fazla sütun	extra column
+Referans tablo (eski içerik)	Reference table (old content)
+Rapor tanımı için bir ad girin.	Enter a name for the report definition.
+Raporu tanımak için en az bir sütun seçin.	Choose at least one column to recognise the report.
+{q} adlı bir rapor tanımı zaten var. Farklı bir ad seçin.	A report definition named {q} already exists. Choose another name.
+Referans tablo için bir ad girin.	Enter a name for the reference table.
+{q} adlı bir referans tablo zaten var.	A reference table named {q} already exists.
+Referans tablo bu bilgisayarda yok. 'Referans tablolar' bölümünden ekleyin.	The reference table is not on this computer. Add it under 'Reference tables'.
+Outlook'ta tanımlı bir e-posta hesabı yok. Outlook'u bir kez açıp hesabınızı ekleyin; o zamana kadar mail taslağı .eml dosyası olarak kaydedilir.	No e-mail account is set up in Outlook. Open Outlook once and add your account; until then the mail draft is saved as an .eml file.
+Mailin en az bir alıcısı olmalı (Kime).	The mail must have at least one recipient (To).
+Outlook bağlantısı yalnızca Windows'ta çalışır.	The Outlook connection works only on Windows.
+Outlook bu bilgisayarda kurulu değil. Mail'i .eml dosyası olarak kaydedebilirsiniz.	Outlook is not installed on this computer. You can save the mail as an .eml file.
+Ek dosya bulunamadı	Attachment not found
+pywin32 kurulu değil.	pywin32 is not installed.
+Outlook'a bağlanılamadı. Outlook kurulu mu? Kurulu değilse 'E-posta dosyası (.eml) olarak kaydet' seçeneğini kullanın.	Could not connect to Outlook. Is Outlook installed? If not, use the 'Save as e-mail file (.eml)' option.
+Outlook maili hazırlanamadı.	The Outlook mail could not be prepared.
+Outlook taslağı kaydedilemedi.	The Outlook draft could not be saved.
+Mail gönderilemedi.	The mail could not be sent.
+Tam sayı	Integer
+Sol birleştirme (soldaki tüm satırlar)	Left join (all rows on the left)
+İç birleştirme (yalnız eşleşenler)	Inner join (matches only)
+Tam birleştirme (her iki taraftaki tüm satırlar)	Full join (all rows on both sides)
+Genel toplamın %'si	% of grand total
+Satır toplamının %'si	% of row total
+Sütun toplamının %'si	% of column total
+{n} satır elendi, {n} satır kaldı.	{n} rows dropped, {n} rows left.
+Koşulu sağlayan satır	Rows meeting the condition
+{n} tekrarlı satır kaldırıldı.	{n} duplicate rows removed.
+{n} hücre değişti.	{n} cells changed.
+{n} sütun satıra çevrildi: {n} → {n} satır.	{n} columns turned into rows: {n} → {n} rows.
+{n} hücrede değişiklik yapıldı.	{n} cells changed.
+İlişki türü	Relationship type
+Sol	Left
+Sağ	Right
+{n} satır, eşleşen {n}, eşleşmeyen {n}	{n} rows, {n} matched, {n} unmatched
+Birleştirme sonrası beklenen satır	Expected rows after the join
+Sonuç	Result
+{n} satır {n} gruba indirildi.	{n} rows reduced to {n} groups.
+Değerler	Values
+yüzde, 1 ondalık	percent, 1 decimal
+{n} satır eşleşti, {n} satır bulunamadı.	{n} rows matched, {n} rows not found.
+arası	range
+{n} satır ({n} satır dönem dışında)	{n} rows ({n} rows outside the period)
+Bilinmeyen işlem türü: {q}. İş akışı daha yeni bir sürümle kaydedilmiş olabilir.	Unknown action type: {q}. The workflow may have been saved by a newer version.
+Bilinmeyen koşul	Unknown condition
+En az bir filtre koşulu girin.	Enter at least one filter condition.
+Sıralama için en az bir sütun seçin.	Choose at least one column to sort by.
+En az bir sütun seçin.	Choose at least one column.
+Tüm sütunlar kaldırılamaz; en az bir sütun kalmalı.	Not all columns can be removed; at least one must remain.
+Bu ad zaten kullanılıyor	This name is already in use
+Yeni sütun için bir ad girin.	Enter a name for the new column.
+{q} adlı sütun zaten var. Başka bir ad seçin veya 'üzerine yaz'ı işaretleyin.	A column named {q} already exists. Choose another name or tick 'overwrite'.
+{n} boş satıra formül uygulanmadı (yalnız dolu satırlar).	The formula was not applied to {n} empty rows (filled rows only).
+{n} satırda sıfıra bölme oluştu; bu hücreler boş bırakıldı.	Division by zero on {n} rows; these cells were left empty.
+Bazı satırlarda sıfıra bölme oluştu; bu hücreler boş bırakıldı.	Division by zero on some rows; these cells were left empty.
+{n} değer sayı tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to number and were left empty.
+{n} değer tarih tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to date and were left empty.
+{n} değer metin tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to text and were left empty.
+Temizlenecek en az bir sütun seçin.	Choose at least one column to clean.
+Yazımı birleştirilecek en az bir sütun seçin.	Choose at least one column whose spellings to merge.
+Farklı yazılış bulunmadı; değişiklik yok.	No different spellings found; no change.
+Sütun için bir ad girin.	Enter a name for the column.
+Excel formülü boş.	The Excel formula is empty.
+{q} değeri Excel çıktısında formülle hesaplanacak (burada boş görünür).	{q} will be calculated by a formula in the Excel output (it looks empty here).
+{q} Excel çıktısına formül olarak yazılacak (burada kaynaktaki değer görünüyor).	{q} will be written to the Excel output as a formula (the source value shows here).
+Kontrol edilecek en az bir sütun kalmalı.	At least one column to check must remain.
+{n} boş satır kaldırıldı.	{n} empty rows removed.
+Boş satır yok.	No empty rows.
+En az {n} satır: {n} satır var	At least {n} rows: {n} rows exist
+Aralık sınırı sayı olmalı: {q}	The range limit must be a number: {q}
+Aşağı doldurulacak en az bir sütun seçin.	Choose at least one column to fill down.
+Doldurulacak boş hücre yok.	No empty cells to fill.
+Boşları doldurulacak en az bir sütun seçin.	Choose at least one column whose empty cells to fill.
+{n} boş hücreye {q} yazıldı.	{q} was written into {n} empty cells.
+Boş hücre yok.	No empty cells.
+{q} sütununda bölünecek değer yok.	Column {q} has no value to split.
+{n} satırda parça sayısı az; eksik parçalar boş bırakıldı.	{n} rows have fewer parts; missing parts were left empty.
+Satırlara çevrilecek en az bir sütun seçin.	Choose at least one column to turn into rows.
+Yeni sütun adları ({q}) birbirinden ve mevcut sütunlardan farklı olmalı.	The new column names ({q}) must differ from each other and from existing columns.
+Aranacak değeri girin.	Enter the value to find.
+{q} değeri {q} sütununda bulunamadı.	The value {q} was not found in column {q}.
+Her iki taraf için aynı sayıda anahtar sütun seçin.	Choose the same number of key columns for both sides.
+Bire-çok (sağ tarafta tekrar eden anahtarlar var)	One-to-many (the right side has repeating keys)
+Çoka-bir (sol tarafta tekrar eden anahtarlar var)	Many-to-one (the left side has repeating keys)
+Bire-bir	One-to-one
+Solda tekrar eden anahtara sahip satır	Rows with a repeating key on the left
+Sağda tekrar eden anahtara sahip satır	Rows with a repeating key on the right
+Anahtarı boş satır: sol {n}, sağ {n} (bunlar eşleşmez)	Rows with an empty key: left {n}, right {n} (these do not match)
+Çoktan-çoğa eşleşme var: {n} anahtar her iki tabloda da tekrar ediyor. Satır sayısı {n} yerine {n} olacak. Bu genellikle yanlış anahtar seçiminden kaynaklanır.	There is a many-to-many match: {n} keys repeat in both tables. The row count will be {n} instead of {n}. This usually comes from a wrong key choice.
+Aynı isimli sütunlar sağ taraf için {q} ekiyle adlandırıldı	Columns with the same name were renamed with the {q} suffix on the right side
+Hiç eşleşme bulunamadı. Anahtar sütunların doğru seçildiğini ve değer biçimlerinin aynı olduğunu kontrol edin	No match found. Check that the key columns are chosen correctly and the value formats are the same
+Sağ tabloda tekrar eden anahtarlar nedeniyle satır sayısı {n} → {n} arttı.	Because of repeating keys in the right table, the row count rose {n} → {n}.
+Çoktan-çoğa eşleşme kullanıcı onayıyla uygulandı.	The many-to-many match was applied with user approval.
+Alt alta eklemek için en az iki veri kümesi seçin.	Choose at least two datasets to append.
+Gruplama için en az bir sütun seçin.	Choose at least one column to group by.
+Gruplama alanı boş olan {n} hücre {q} grubunda toplandı.	{n} cells with an empty grouping field were collected in the {q} group.
+Pivot için en az bir satır veya sütun alanı seçin.	Choose at least one row or column field for the pivot.
+Pivot için en az bir değer alanı ekleyin.	Add at least one value field for the pivot.
+Alanı boş olan {n} hücre {q} olarak gruplandı.	{n} cells with an empty field were grouped as {q}.
+Pivot çok fazla sütun üretti; sütun alanında çok sayıda farklı değer olabilir.	The pivot produced too many columns; the column field may have many distinct values.
+İlk {n} satır gösteriliyor ({n} satırdan).	Showing the first {n} rows (of {n}).
+Eşleştirme için anahtar sütun seçin.	Choose a key column for the lookup.
+Arama tablosundan getirilecek en az bir sütun seçin.	Choose at least one column to bring from the lookup table.
+Arama tablosunda {n} anahtar birden çok kez geçiyor	{n} keys appear more than once in the lookup table
+Excel'deki gibi ilk bulunan kullanıldı.	as in Excel, the first match was used.
+Hiçbir satır eşleşmedi; anahtar sütunları ve değer biçimlerini kontrol edin.	No row matched; check the key columns and value formats.
+Kural başına satır	Rows per rule
+hiçbirine uymayan	matching none
+Hiçbir satıra uygulanmayan kural	Rule applied to no row
+üstteki bir kural bu satırları almış olabilir	a rule above may have taken these rows
+Dönem seçilmedi. Araç çubuğundaki tarih/vardiya seçimini kontrol edin.	No period chosen. Check the date/shift selection in the toolbar.
+{n} satırda {q} boş veya okunamadı; bu satırlar elendi.	{q} was empty or unreadable on {n} rows; these rows were dropped.
+Seçili dönemde hiç satır yok. Doğru vardiyayı seçtiğinizden emin olun.	No rows in the selected period. Make sure you chose the right shift.
+{q} bir tarih sütunu; {q} tarih olarak anlaşılamadı (örn. 31.12.2026).	{q} is a date column; {q} was not understood as a date (e.g. 31.12.2026).
+{q} sayı değil; {q} karşılaştırması için sayı girin.	{q} is not a number; enter a number for the {q} comparison.
+{q} için yeni ad boş olamaz.	The new name for {q} cannot be empty.
+{q} sütununda {n} değer sayı tipine çevrilemedi.	{n} values in column {q} could not be converted to number.
+{q} sütununda {n} değer tarih tipine çevrilemedi.	{n} values in column {q} could not be converted to date.
+{n} hücre en sık yazılışa çevrildi.	{n} cells changed to the most common spelling.
+{q} boş olmasın: {n} boş satır	{q} not empty: {n} empty rows
+{q} tekrar etmesin: {n} değer birden çok kez geçiyor	{q} no duplicates: {n} values appear more than once
+Doğrulama formülünü yazın (örn. [Toplanan] <= [Hedef] * 2).	Write the validation formula (e.g. [Toplanan] <= [Hedef] * 2).
+{n} satırda sağlanmıyor	not met on {n} rows
+{q} parametresi tanımlı değil.	Parameter {q} is not defined.
+Doğrulama başarısız; rapor durduruldu	Validation failed; the report was stopped
+Bu kontrolü 'Uyar' yaparsanız rapor uyarıyla oluşturulur.	If you set this check to 'Warn', the report is created with a warning.
+{n} boş hücre {n} değerle dolduruldu.	{n} empty cells filled with {n} values.
+Ayırıcıyı yazın (örn. - veya boşluk için 'boşluk' seçin).	Type the separator (e.g. -, or choose 'boşluk' for a space).
+Konumları karakter sayısı olarak yazın, örn. 1,2,2 (ilk 1, sonra 2, sonra 2 karakter).	Write the positions as character counts, e.g. 1,2,2 (first 1, then 2, then 2 characters).
+içinde olmayan sütunlar boş bırakıldı	columns it lacks were left empty
+Aynı hesaplama iki kez eklenmiş	The same calculation was added twice
+{q} adlı sütun zaten var. Farklı bir ad verin veya 'üzerine yaz'ı seçin.	A column named {q} already exists. Give another name or choose 'overwrite'.
+Hangi satırın kullanılacağı belirsiz.	It is unclear which row to use.
+{q} sütunu tarih/saat içermiyor; dönem filtresi uygulanamaz.	Column {q} has no date/time; the period filter cannot be applied.
+{q} sütunu sayı içermiyor; {q} karşılaştırması yapılamaz.	Column {q} has no numbers; the {q} comparison cannot be done.
+En az satır sayısı için bir sayı yazın.	Type a number for the minimum row count.
+{q} sayı sütunu; {q} sayı değil. Sayı yazın (örn. 0).	{q} is a number column; {q} is not a number. Type a number (e.g. 0).
+Her iki tarafta tekrar var (birbiriyle eşleşmiyor)	Repeats on both sides (not matching each other)
+Genel Toplam yalnız gösterilen satırların toplamı.	The Grand Total is the total of the shown rows only.
+İlk N seçiliyken bu hesaplamada Genel Toplam satırı gösterilmez.	With Top N selected, the Grand Total row is not shown for this calculation.
+{n} satırın karşılığı arama tablosunda yok	{n} rows have no match in the lookup table
+Yalnız solda	Left only
+Yalnız sağda	Right only
+Eşleşti	Matched
+{q} sütununda sayı olmayan {n} değer var	Column {q} has {n} non-numeric values
+'Adet' seçin veya önce tip dönüştürün.	choose 'Adet' (count) or convert the type first.
+Bu dosya bir ShiftFlow rapor paketi değil.	This file is not a ShiftFlow report package.
+✓ Oluşturuldu	✓ Created
+⚠ Atlandı	⚠ Skipped
+— Çalıştırılmadı	— Not run
+Paket dosyası okunamadı (bozuk).	Could not read the package file (damaged).
+Paket dosyası açılamadı.	Could not open the package file.
+Dönem arşivde vardı; arşive yazılmadı (paket ayarı).	The period was already archived; not written to the archive (package setting).
+Önceki iş akışı hatalı olduğu için.	Because the previous workflow had errors.
+Tüm gün	Whole day
+Tüm gün (00:00–24:00)	Whole day (00:00–24:00)
+{q} adlı vardiya tanımlı değil.	No shift named {q} is defined.
+Saat {q} anlaşılamadı. SS:DD biçiminde yazın (örn. 08:00).	Time {q} was not understood. Write it as HH:MM (e.g. 08:00).
+En az bir vardiya tanımlayın.	Define at least one shift.
+Her vardiyanın bir adı olmalı.	Every shift must have a name.
+Vardiya adları farklı olmalı.	Shift names must differ.
+{q} ayrılmış bir addır.	{q} is a reserved name.
+Önceki vardiya bulunamadı.	Previous shift not found.
+{q} ve {q} vardiyalarının saatleri çakışıyor.	The hours of shifts {q} and {q} overlap.
+Sütun sırası değişmiş (sorun değil; sütunlar adla eşlenir).	The column order changed (no problem; columns are matched by name).
+{q} adlı kaynak yok.	There is no source named {q}.
+{q} kaynağının verisi yüklenmedi. 'Kaynakları bağla' ile dosya seçin.	The data of source {q} is not loaded. Choose a file with 'Link sources'.
+{q} yeni veri kümesi oluşturur; adım olarak eklenemez.	{q} creates a new dataset; it cannot be added as a step.
+{q} yeni veri kümesi oluşturmaz.	{q} does not create a new dataset.
+Ad boş olamaz.	The name cannot be empty.
+{q} adı zaten kullanılıyor.	The name {q} is already in use.
+Excel formülünden alındı	Taken from an Excel formula
+Excel'de hesaplanır (çıktıya formül yazılır)	Calculated in Excel (a formula is written to the output)
+Bu veri kümesinin girdisi yok.	This dataset has no input.
+Kaynak başlangıcı düzenlenemez; 'Kaynakları bağla' ile yeni dosya seçin.	The source start cannot be edited; choose a new file with 'Link sources'.
+Parametre adında süslü parantez olamaz	A parameter name cannot contain curly brackets
+İş akışı dosyası açılamadı.	Could not open the workflow file.
+Excel'de formülün aşağı çekildiği boş satırlar	Empty rows where the formula was dragged down in Excel
+Adım kapalı; veri değişmeden sonraki adıma geçer.	The step is off; the data passes unchanged to the next step.
+Önceki adım hatalı olduğu için çalıştırılmadı.	Not run because the previous step has errors.
+Yeni iş akışı	New workflow
+{q} adlı veri kümesi yok.	There is no dataset named {q}.
+Bu dosya bir ShiftFlow iş akışı değil.	This file is not a ShiftFlow workflow.
+İş akışı daha yeni bir ShiftFlow sürümüyle kaydedilmiş (biçim {n}). Uygulamayı güncelleyin.	The workflow was saved by a newer ShiftFlow version (format {n}). Update the application.
+İş akışı biçimi {n} desteklenmiyor.	Workflow format {n} is not supported.
+İş akışında döngüsel bağımlılık var	The workflow has a circular dependency
+{q} veri kümesi olmayan {q} kümesine bağlı.	Dataset {q} depends on {q}, which does not exist.
+İş akışı dosyası eksik veya bozuk.	The workflow file is incomplete or damaged.
+İş akışı dosyası okunamadı (geçersiz JSON).	Could not read the workflow file (invalid JSON).
+Çıktı listesinde olmayan veri kümesi var	There is a dataset that is not in the output list
+{q} tanımsız {q} kaynağına bağlı.	{q} depends on the undefined source {q}.
+{q} içindeki {q} adımı adım listesinde kullanılamaz.	Step {q} in {q} cannot be used in the step list.
+Girdi veri kümesi {q} hatalı	Input dataset {q} has errors
+Başvurulan {q} veri kümesi hatalı	Referenced dataset {q} has errors
+Bu değişiklik {q} veri kümesini bozuyor	This change breaks dataset {q}
+{q} hesaplanamadığı için dışa aktarılamadı	{q} could not be exported because it could not be calculated
+{q} silinemez; şu veri kümeleri onu kullanıyor	{q} cannot be deleted; these datasets use it
+Önce onları silin.	Delete them first.
+Genellikle iyi çalışır (uia).	Usually works well (uia).
+Genellikle çok iyi çalışır (uia).	Usually works very well (uia).
+Düğme adları çoğu zaman görünmez. Windows'ta 'Java Access Bridge' açılırsa okunabilir hâle gelebilir (IT'ye sorun).	Button names are often invisible. They may become readable if 'Java Access Bridge' is enabled in Windows (ask IT).
+Kısmen çalışır; win32 yöntemiyle düğmeler genelde bulunur, menüler bulunmayabilir.	Partly works; with the win32 method buttons are usually found, menus may not be.
+Kısmen çalışır; win32 yöntemiyle düğmeler genelde bulunur.	Partly works; with the win32 method buttons are usually found.
+Tablolar okunamaz; düğme ve alanlar kısmen bulunur.	Tables cannot be read; buttons and fields are partly found.
+Erişilebilirlik açıksa iyi çalışır.	Works well if accessibility is on.
+Düğmeler okunamaz; ekran otomasyonu önerilmez.	Buttons cannot be read; screen automation is not recommended.
+Uzak masaüstü	Remote desktop
+win32 yöntemiyle kısmen çalışır.	Partly works with the win32 method.
+win32 yöntemiyle genellikle çalışır.	Usually works with the win32 method.
+sınıf	class
+ShiftFlow — WMS ekran teşhis raporu	ShiftFlow — WMS screen diagnosis report
+Bu rapor giriş alanlarının içeriğini ve tablo verisini içermez.	This report does not contain the contents of input fields or table data.
+Pencere taranamadı.	The window could not be scanned.
+WMS uzak bağlantı penceresi içinde çalışıyor; düğmeler bu bilgisayardan okunamaz. Ekran otomasyonu önerilmez.	The WMS runs inside a remote connection window; buttons cannot be read from this computer. Screen automation is not recommended.
+WMS ekran teşhisi yalnız Windows'ta çalışır.	The WMS screen diagnosis works only on Windows.
+✖ WMS ekran teşhisi yalnız Windows'ta çalışır.	✖ The WMS screen diagnosis works only on Windows.
+UYGUN DEĞİL. Düğme ve alan adları okunamıyor; yalnız ekran konumuna göre tıklanabilir. Bu çok kırılgandır (pencere boyutu, çözünürlük, güncelleme bozabilir), önerilmez.	NOT SUITABLE. Button and field names cannot be read; clicks can only go by screen position. This is very fragile (window size, resolution or an update can break it) and is not recommended.
+pywinauto kurulu değil. Komut: pip install pywinauto	pywinauto is not installed. Command: pip install pywinauto
+Açık pencereler listelenemedi.	Could not list the open windows.
+pencere bulunamadı (kapanmış olabilir)	window not found (it may have closed)
+Tümü	All
+Tablo	Table
+(Bir sütun seçerseniz ona uygun işlemler öne çıkar)	(If you select a column, actions for it come first)
+✖ Hiçbir ad değiştirilmedi.	✖ No name was changed.
+Şu anda seçili dönem	Currently selected period
+{q} koşulu için bir değer girin (boş hücreleri seçmek için {q} koşulunu kullanın).	Enter a value for the {q} condition (use the {q} condition to select empty cells).
+{n} {n}:{n} – {n} {n}:{n} arası	{n} {n}:{n} – {n} {n}:{n}
+Kaydedilmemiş iş akışı *	Unsaved workflow *
+Bu ay	This month
+Ayarlar	Settings
+Aynı değerin boşluk veya büyük/küçük harf farkıyla yazılmış hâllerini ('Ege', 'Ege ', 'ege') en sık kullanılan yazılışa çevirir	Turns spellings of the same value that differ by spaces or case ('Ege', 'Ege ', 'ege') into the most common spelling
+Başka bir tablodan (referans tablo, personel listesi…) anahtar sütuna göre değer getirir	Brings values from another table (reference table, staff list…) by a key column
+Baştaki/sondaki boşlukları siler, çoklu boşlukları teke indirir, büyük-küçük harfi Türkçe kurallarla düzenler	Removes leading/trailing spaces, reduces multiple spaces to one, fixes case with Turkish rules
+Bir sütundaki metni parçalara ayırır (Excel'deki 'Metni sütunlara dönüştür')	Splits the text in a column into parts (Excel's 'Text to Columns')
+Birden çok sütun seçerseniz önce ilk sütuna, eşitlikte sonrakine göre sıralanır	If you choose several columns, rows are sorted by the first, then by the next on ties
+Boş hücrelere üstteki dolu değeri yazar	Writes the filled value above into empty cells
+Excel formülü gibi yazın	Write it like an Excel formula
+Koşul sağlanırsa 'Doğruysa' değeri, sağlanmazsa 'Yanlışsa' değeri yazılır	If the condition is met the 'If true' value is written, otherwise the 'If false' value
+Koşulları sağlamayan satırlar elenir	Rows that do not meet the conditions are dropped
+Kurallar yukarıdan aşağıya denenir; bir satıra İLK uyan kuralın değeri yazılır	Rules are tried top to bottom; a row gets the value of the FIRST matching rule
+Metin olarak gelen sayıları ('1.234,56') sayıya, tarihleri ('31.12.2026') tarihe çevirir	Turns numbers that came as text ('1.234,56') into numbers and dates ('31.12.2026') into dates
+Panodaki tabloyu yeni kaynak yap	Make the clipboard table a new source
+Pivot tablo	Pivot table
+Rapor dağıtılmadan önce veriyi kontrol eder; veriyi değiştirmez	Checks the data before the report goes out; does not change the data
+Seçili döneme düşen satırlar kalır	Rows in the selected period are kept
+Seçili sütunlarda aynı değerlere sahip satırlardan yalnızca biri tutulur	Of rows with the same values in the selected columns, only one is kept
+Seçili sütunlardaki boş hücrelere sabit bir değer yazar (örn	Writes a fixed value into empty cells of the selected columns (e.g
+Toplam, adet, ortalama…	Sum, count, average…
+Uygulama	Application
+WMS penceresi ekran otomasyonuna uygun mu?	Is the WMS window suitable for screen automation?
+Yalnızca değiştirmek istediğiniz satırlarda yeni adı düzenleyin	Edit the new name only on the rows you want to change
+Yan yana duran sütunları (Gece | Gündüz | Akşam veya günler) iki sütuna indirir: adı ve değeri	Turns side-by-side columns (Gece | Gündüz | Akşam or days) into two columns: name and value
+Yeni tablo	New table
+İşaretli sütunlar listedeki sırayla tutulur, diğerleri kaldırılır	Checked columns are kept in list order; the others are removed
+İşaretli sütunların hepsi boş olan satırları kaldırır	Removes rows where all checked columns are empty
+Temizle	Clean
+Tip	Type
+Tekrarlar	Duplicates
+Tabloda bul	Find in table
+Otomasyon sekmesi	Automation tab
+Excel veya CSV raporu ekle	Add an Excel or CSV report
+Excel'den kopyalanan tabloyu yeni kaynak olarak ekle	Add a table copied from Excel as a new source
+Bul:	Find:
+Harf:	Case:
+Aranan:	Find what:
+Alanlar:	Fields:
+Hesaplamalar:	Calculations:
+Bu tabloda:	In this table:
+Arama tablosunda:	In the lookup table:
+Arama tablosunda tekrar varsa:	If the lookup table has duplicates:
+Bulunamazsa:	If not found:
++ Anahtar ekle	+ Add key
++ Kural	+ Rule
+Kontrol ekle	Add check
+Parametre ekle	Add parameter
+Yeni tip:	New type:
+Tarihler:	Dates:
+Kaynak olarak ekle	Add as a source
+Veri olarak al	Take as data
+Listeyi yenile	Refresh the list
+Raporu kaydet	Save the report
+Resim olarak kaydet…	Save as image…
+Rapor paketi	Report package
+Bilgi:	Info:
+Kime:	To:
+Konu:	Subject:
+Mail:	Mail:
+Vardiya bitiminden sonra:	After the shift ends:
+vardiya-sorumlulari@sirket.com; mudur@sirket.com	shift-leads@company.com; manager@company.com
+Uyar	Warn
+Metin	Text
+Tarih	Date
+{n} adım	{n} steps
+1 adım	1 step
+{n} tanıma sütunu	{n} recognition columns
+güncelleme {n}-{n}-{n}	updated {n}-{n}-{n}
+(2 dakika) ya da	(2 minutes) or
+@ eşittir	 equals
+@ büyük veya eşittir	 is greater than or equal to
+@ küçük veya eşittir	 is less than or equal to
+@ büyüktür	 is greater than
+@ küçüktür	 is less than
+@ içermez	 does not contain
+@ içerir	 contains
+@ ile başlar	 starts with
+@ ile biter	 ends with
+@ listedekilerden biri	 is one of the list
+Ara sonuç görüntüleniyor: {n}. adım ({n} adımdan).	Showing an intermediate result: step {n} (of {n}).
+Ara sonuç görüntüleniyor: başlangıç ({n} adımdan).	Showing an intermediate result: start (of {n} steps).
+Yeni işlemler bu adımın hemen sonrasına eklenir.	New actions are added right after this step.
+Son sonuca dönmek için listede son adımı seçin.	To return to the final result, choose the last step in the list.
+girdi	input
