@@ -241,3 +241,22 @@ def test_link_existing_file_source_to_definition(env, monkeypatch, picking, qtbo
     monkeypatch.setattr(QInputDialog, "getItem", lambda *a, **k: ("Toplama", True))
     w.link_source("Eski")
     assert w.session.workflow.sources["Eski"].report_id == d.id
+
+
+def test_own_output_workbook_is_not_a_source(env, monkeypatch, tmp_path, picking, staff, no_modal):
+    """Windows'ta gerçek Excel denemesi (7 Aralık 2026): açık kalan çıktı raporunun 'Detay' sayfası kaynağın
+    sütunlarını taşıdığı için tanımaya uyuyor ve her çalıştırmayı 'birden çok uygun rapor' yapıyordu."""
+    w, xl, lib = env
+    build_flow(w, monkeypatch, tmp_path)
+    out_dir = str(tmp_path / "cikti")
+    xl.books = [FakeWorkbook("Kitap5", {"Sayfa1": df_rows(picking, wms_title())}),
+                FakeWorkbook("Personel.xlsx", {"Liste": df_rows(staff)}, path="C:\\ik"),
+                FakeWorkbook("Akış 2026-12-07.xlsx", {"Detay": df_rows(picking, wms_title())}, path=out_dir)]
+    plans = w._builder().plan()
+    toplama = next(p for p in plans if p.source == "Toplama Raporu")
+    assert toplama.status != "ambiguous"
+    assert all(out_dir not in (c.path or "") for c in toplama.candidates)
+    # aynı kitap başka klasörde olsaydı aday olurdu (yalnız kendi çıktı klasörü dışarıda)
+    xl.books[2] = FakeWorkbook("Akış 2026-12-07.xlsx", {"Detay": df_rows(picking, wms_title())}, path="C:\\baska")
+    plans = w._builder().plan()
+    assert next(p for p in plans if p.source == "Toplama Raporu").status == "ambiguous"

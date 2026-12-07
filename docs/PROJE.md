@@ -280,7 +280,8 @@ Sunucu yok; iki yayın yolu var:
 | Excel formülü ekranı | İngilizce fonksiyon adları | Türkçe ad gösteriliyordu | Düzeltildi (`english_names`) |
 | Gösterge paneli kutucukları | "Total X", K/M kısaltma | "Toplam X", B/Mn | Düzeltildi |
 | Gerçek Excel: kaydedilmemiş Book1 + kayıtlı dosya açıkken F9 | İki adayda sor, seçileni oku, çıktı yaz | "Birden çok uygun rapor" sordu; Book1'den 1.500 satır; bayat veri uyarısı; 4 sayfalı çıktı Excel'de açıldı | ✓ |
-| Çıktı ayarı yokken ilk F9 | Ayar → kaynak kontrolü | Ayar kaydedildi ama kaynak kontrolü açılmadı; ikinci F9'da açıldı | 🧪 yeniden denenecek |
+| Çıktı ayarı yokken ilk F9 | Ayar → kaynak kontrolü | Devam ediyor ama ~10–20 sn ilerleme göstermeden (açık kitaplar COM ile taranıyor) | ⚠️ ilerleme iletisi önerilir |
+| Çıktı raporu açıkken ikinci çalıştırma | Kaynak = WMS raporu | Kendi çıktısının Detay sayfası da aday sayıldı → "birden çok uygun rapor" | Düzeltildi: çıktı klasörü aday değil |
 
 ### 7a. Ölçülmüş sayılar
 
