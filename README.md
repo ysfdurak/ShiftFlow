@@ -1,6 +1,8 @@
 # ShiftFlow Data Studio 3.10
 
 > **Tarayıcı demosu:** https://shiftflow.ysfdurak.com/ adresinde kurulumsuz deneyin. Aynı motor tarayıcıda (Pyodide) çalışır; yüklediğiniz dosyalar bilgisayarınızdan çıkmaz. Kaynak ve yayın: [web/README_WEB.md](web/README_WEB.md).
+>
+> **English:** the browser demo opens in English with https://shiftflow.ysfdurak.com/?lang=en (or the English badge at the top). Sample data, column names and the Excel function names (YUVARLA = ROUND) stay in Turkish, as in the Turkish WMS reports the app is built for.
 
 Excel'de her gün elle yapılan rapor hazırlama işlemlerini (temizleme, filtre, hesaplama, birleştirme, pivot, çıktı) **bir kez tanımlayıp** sonraki raporlarda **tek tıkla tekrar çalıştıran** Windows masaüstü uygulaması.
 

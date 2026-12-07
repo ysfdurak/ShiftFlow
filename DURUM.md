@@ -6,8 +6,8 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | Alan | Değer |
 |---|---|
 | **Sürüm** | 3.11.2 |
-| **Son doğrulama** | 2026-12-01 · GitHub proje denetim kaydı (GH-001…038) gözden geçirmesi, CI yeşil |
-| **Test** | `pytest` + web derleme + Pyodide uçtan uca test + Excel yazma performans bütçesi |
+| **Son doğrulama** | 2026-12-07 · Tarayıcı demosuna İngilizce arayüz (`?lang=en`): dil denetimi geçti, tüm adım formları İngilizcede tarandı |
+| **Test** | `pytest` + web derleme + Pyodide uçtan uca test + Excel yazma performans bütçesi + arayüz dili denetimi |
 | **Demo** | https://shiftflow.ysfdurak.com/ |
 | **Yayın** | Tarayıcı demosu Cloudflare; Windows paketi `windows.yml` → GitHub Releases |
 | **Bilinen sınır** | Windows paketi bu sürümde Windows’ta elle denenmedi. |

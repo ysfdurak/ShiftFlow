@@ -29,6 +29,8 @@ jobs:
           python-version: "3.12"
       - name: Yayın klasörü (ağsız, SHA-256 denetimli)
         run: python web/build_web.py
+      - name: İngilizce arayüz sözlüğü ve çeviri kuralları
+        run: node tools/dil-kontrol.mjs
       - name: Playwright ve Chromium
         run: |
           pip install playwright==1.65.2

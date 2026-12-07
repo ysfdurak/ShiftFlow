@@ -1,0 +1,51 @@
+// İngilizce arayüz katmanının (web/i18n.js + i18n-en.js) denetimi. Çalıştırma: node tools/dil-kontrol.mjs
+// Tarayıcı nesneleri en az hâliyle taklit edilir; çevirinin kurallarını örnek ekran metinleriyle sınar.
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const kok = new URL("../web/", import.meta.url);
+function yukle(lang) {
+  const window = { alert() {}, confirm() { return true; }, prompt() { return null; } };
+  const ctx = {
+    window,
+    location: { search: lang ? "?lang=" + lang : "", href: "http://x/" },
+    localStorage: { getItem: () => null, setItem() {} },
+    document: { documentElement: {}, addEventListener() {}, title: "" },
+    MutationObserver: class { observe() {} },
+    URLSearchParams,
+    NodeFilter: {},
+  };
+  vm.createContext(ctx);
+  for (const f of ["i18n-en.js", "i18n.js"]) vm.runInContext(readFileSync(new URL(f, kok), "utf8"), ctx);
+  return window;
+}
+
+const tr = yukle("");
+assert.equal(tr.SF_LANG, "tr");
+assert.equal(tr.SF_T("Adımlar"), "Adımlar", "Türkçede metin değişmez");
+
+const en = yukle("en");
+const T = en.SF_T;
+const ornek = [
+  ["Adımlar", "Steps"],
+  ["Önizleme — 6. adımdan sonra", "Preview — after step 6"],
+  ["189 → 186 satır", "189 → 186 rows"],
+  ["Filtre: Toplanan Adet büyüktür 0", "Filter: Toplanan Adet is greater than 0"],
+  ["Koşullu: Durum = EĞER(Adet/Saat büyük veya eşittir 90; \"Hedefte\"; \"Hedef altı\")", "Conditional: Durum = EĞER(Adet/Saat is greater than or equal to 90; \"Hedefte\"; \"Hedef altı\")"],
+  ["21 satırın karşılığı arama tablosunda yok (örn. P020, P019).", "21 rows have no match in the lookup table (e.g. P020, P019)."],
+  ["Pivot: satır [Bölge], sütun [Vardiya], değer [Toplanan Adet (Toplam)]", "Pivot: rows [Bölge], columns [Vardiya], values [Toplanan Adet (Sum)]"],
+  ["'Yeni sütunun adı' alanını doldurun.", "Fill in 'New column name'."],
+  ["Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Uyarıya bakın ↑", "Sample flow set up: 6 steps on 'Vardiya verisi' and two summary tables. See the warning ↑"],
+  // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır
+  ["Vardiya verisi", "Vardiya verisi"],
+  ["Toplanan Adet", "Toplanan Adet"],
+];
+for (const [girdi, beklenen] of ornek) assert.equal(T(girdi), beklenen, girdi);
+
+// Sözlükteki her şablonun yer tutucu sayısı İngilizcesinde de aynı olmalı
+const say = (s, k) => (s.match(new RegExp("\\{" + k + "\\}", "g")) || []).length;
+for (const [k, v] of Object.entries(en.SF_EN)) {
+  for (const t of ["n", "m", "q"]) assert.equal(say(v, t), say(k, t), `{${t}} sayısı: ` + k);
+}
+console.log(`Dil denetimi geçti: ${ornek.length} örnek, ${Object.keys(en.SF_EN).length} sözlük girdisi.`);

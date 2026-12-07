@@ -2,6 +2,7 @@
 
 ## Yayınlanmamış
 
+- **Tarayıcı demosu İngilizce de açılır (7 Aralık 2026):** `?lang=en` ya da üst çubuktaki "English" rozeti; seçim tarayıcıda saklanır, sayılar İngilizce biçimde (1,234) yazılır. `web/i18n.js` ekrana yazılan metni boyamadan önce `web/i18n-en.js` sözlüğüyle çevirir (MutationObserver); `app.js` ve motor değişmedi. Adım özetlerinde fiil ve işleçler çevrilir ("Filtre: Toplanan Adet büyüktür 0" → "Filter: Toplanan Adet is greater than 0"); sütun adları, veri kümesi adları, değerler ve formüller kullanıcı verisi olduğu için Türkçe kalır (`translate="no"`). Değeri metninden okunan seçenekler (sütun ve veri kümesi listeleri) de `translate="no"`: çevrilseydi seçilen değer bozulurdu. Formül fonksiyonları Türkçe Excel adlarıyla kalır (YUVARLA = ROUND); ekranda belirtilir. Masaüstü uygulaması Türkçe kalır. Test: `tools/dil-kontrol.mjs` (CI `web` işinde); Playwright ile tüm adım formları İngilizcede tarandı, kalan Türkçe yalnız veri ve formül.
 - **Performans (denetim GH-004):** Excel çıktısı lxml ile yazılır (openpyxl otomatik kullanır): 50 bin satır 20,5 sn → 5,2 sn. lxml exe paketine de girer (önceden `shiftflow.spec` dışlıyordu). Ölçüm aracı `tools/performans.py`, bütçe testleri `tests/test_performans.py`, sonuçlar [docs/PERFORMANS.md](docs/PERFORMANS.md).
 - **Windows kabul listesi (GH-003):** `docs/TEST_DURUMU.md`'ye dosya kilidi, uzun/Türkçe yol, yüksek DPI, meşgul Excel ve büyük dosya maddeleri eklendi.
 

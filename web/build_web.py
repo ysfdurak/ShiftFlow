@@ -6,7 +6,7 @@
 Cloudflare Pages'e (veya herhangi bir statik barındırmaya) yüklenir.
 
 Yapılanlar:
-1. index.html, style.css, app.js kopyalanır.
+1. index.html, style.css, app.js, i18n.js, i18n-en.js (İngilizce arayüz) kopyalanır.
 2. Motor (shiftflow/__init__.py + shiftflow/engine/*.py) ve sfweb.py tek bir
    zip'e konur. Windows'a özgü modüller (WMS taraması, açık Excel, e-posta)
    tarayıcıda kullanılmadığı için dahil edilmez.
@@ -43,7 +43,7 @@ WHEELS = ["openpyxl==3.1.5", "et_xmlfile==2.0.0"]
 # veya yerel disk/SQLite isteyen (kütüphane, arşiv, kurtarma, paket, otomatik çalıştırma).
 SKIP = {"wms_probe.py", "excel_live.py", "mailer.py", "library.py", "archive.py", "recovery.py",
         "autorun.py", "package.py"}
-STATIC = ["index.html", "style.css", "app.js", "_headers"]
+STATIC = ["index.html", "style.css", "app.js", "i18n.js", "i18n-en.js", "_headers"]
 
 
 def engine_zip(path: str):
