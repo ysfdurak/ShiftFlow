@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme: kendi çıktı raporu kaynak sanılmıyor.** Akışın çıktı klasöründeki kitap (ör. Excel'de açık kalan 'Günlük toplama raporu' › Detay) artık rapor tanımına aday sayılmaz. Detay sayfası kaynağın sütunlarını taşıdığı için tanımaya uyuyor ve rapor açık kaldığında her çalıştırma 'Birden çok uygun rapor' soruyordu. Windows'ta gerçek Excel (COM) denemesinde bulundu. Kod: `engine/autorun.py` (`_own_output`, `output_folder`). Test: `test_own_output_workbook_is_not_a_source` (düzeltme olmadan düşüyor).
+
 ## 3.12.0 — 2026-12-07 (İngilizce arayüz)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.12.0). Görünüm → "English interface" ile İngilizce açılır.

@@ -168,7 +168,7 @@ class ReportBuilder:
                 sp.messages.append("Bağlı rapor tanımı bulunamadı. Kaynağı bir rapor tanımına yeniden bağlayın.")
                 return sp
             sp.report_name = d.name
-            sp.candidates = rp.match_definition(d, self.workbooks)
+            sp.candidates = [c for c in rp.match_definition(d, self.workbooks) if not self._own_output(c)]
             if not sp.candidates:
                 sp.status = "not_found"
                 hint = f" ({self.scan_error})" if self.scan_error else ""
@@ -306,11 +306,29 @@ class ReportBuilder:
         where = " (rapor tanımına kaydedildi)" if learn and sp.report_id else ""
         sp.messages.append("Eşleme uygulandı: " + ", ".join(f"{a} → {b}" for a, b in mapping.items()) + where)
 
+    def output_folder(self) -> str:
+        rs = self.session.workflow.run_settings
+        return rs.get("output_dir") or os.path.join(os.path.expanduser("~"), "Documents", "ShiftFlow Raporları")
+
+    def _own_output(self, cand) -> bool:
+        """Bu akışın çıktı klasöründeki kitap kaynak sayılmaz. ShiftFlow'un ürettiği rapor (ör. "Detay" sayfası)
+        kaynağın sütunlarını taşıdığı için tanımaya uyar; açık kalırsa her çalıştırma "birden çok uygun rapor"
+        olur (Windows'ta gerçek Excel denemesi, 7 Aralık 2026)."""
+        if not cand.path:
+            return False
+
+        def folder_key(p: str) -> str:
+            return p.replace("\\", "/").rstrip("/").casefold()
+
+        full = cand.path.replace("\\", "/")
+        folder = full.rsplit("/", 1)[0] if "/" in full else ""
+        return folder_key(folder) == folder_key(self.output_folder())
+
     # ------------------------------------------------------------ çıktı
     def output_path(self, now: datetime | None = None) -> str:
         wf = self.session.workflow
         rs = wf.run_settings
-        folder = rs.get("output_dir") or os.path.join(os.path.expanduser("~"), "Documents", "ShiftFlow Raporları")
+        folder = self.output_folder()
         template = rs.get("file_name") or DEFAULT_FILE_NAME
         name = format_file_name(template, wf.name or "Rapor", now or datetime.now(), self.period)
         os.makedirs(folder, exist_ok=True)
