@@ -35,6 +35,7 @@ from ..engine import io as sio
 from ..engine import operations as ops
 from ..engine.errors import JoinConfirmationRequired, ShiftFlowError
 from ..engine.values import is_empty, type_label
+from . import dil
 from . import help as help_ui
 from . import worker
 from . import dialogs as dlg
@@ -496,6 +497,11 @@ class MainWindow(QMainWindow):
         self.a_show_automation.setChecked(self.ribbon.isTabVisible(self._automation_tab))
         self.a_show_automation.toggled.connect(self._toggle_automation_tab)
         vm.addAction(self.a_show_automation)
+        vm.addSeparator()
+        # Dil seçimi iki dilde yazılır; sözlükte yok, bu yüzden hangi dilde açılırsa açılsın aynı görünür.
+        other = "tr" if dil.LANG == "en" else "en"
+        vm.addAction(A("Türkçe arayüz / Turkish interface" if other == "tr" else "English interface / İngilizce arayüz",
+                       lambda: self._switch_language(other)))
         h = m.addMenu("&Yardım")
         h.addAction(A("Ekran rehberi (adım adım)", self.start_tour))
         h.addAction(A("Örnekle dene", self.open_sample, None, "Hazır örnek vardiya verisi ve iş akışıyla dene"))
@@ -506,6 +512,15 @@ class MainWindow(QMainWindow):
         self.data_actions = list(self.step_actions.values()) + [self.a_join, self.a_append, self.a_group,
                                                                  self.a_pivot, self.a_export, self.a_open_in_excel, self.a_xl_formula, self.a_unify,
                                                                  self.a_xl_columns] + list(self.extra_step_actions.values())
+
+    def _switch_language(self, lang: str):
+        """Arayüz dilini kaydeder; pencereler açılışta kurulduğu için yeniden başlatınca geçerli olur."""
+        self.settings.setValue("dil", lang)
+        msg = ("Arayüz dili Türkçe olarak kaydedildi. ShiftFlow'u kapatıp yeniden açın.\n"
+               "Interface language saved as Turkish. Close and reopen ShiftFlow.") if lang == "tr" else (
+               "Interface language saved as English. Close and reopen ShiftFlow.\n"
+               "Arayüz dili İngilizce olarak kaydedildi. ShiftFlow'u kapatıp yeniden açın.")
+        QMessageBox.information(self, APP_NAME, msg)
 
     # ================================================================ yenileme
     def refresh_all(self, focus: str | None = None):

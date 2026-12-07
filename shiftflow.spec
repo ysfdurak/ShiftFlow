@@ -10,7 +10,8 @@ a = Analysis(
     binaries=[],
     datas=[("docs/KULLANIM_KILAVUZU.md", "docs"), ("docs/ekran", "docs/ekran"),
            ("ornekler/ornek_vardiya_akisi.json", "ornekler"), ("ornekler/veri/toplama_raporu_gun1.xlsx", "ornekler/veri"),
-           ("ornekler/veri/personel_listesi.xlsx", "ornekler/veri")],
+           ("ornekler/veri/personel_listesi.xlsx", "ornekler/veri"),
+           ("shiftflow/ui/dil_en.tsv", "shiftflow/ui")],  # İngilizce arayüz sözlüğü
     hiddenimports=["python_calamine", "openpyxl.cell._writer", "lxml.etree", "win32com", "win32com.client", "pythoncom", "pywintypes",
                    "pywinauto", "pywinauto.controls.uiawrapper", "comtypes", "comtypes.client"],
     # pandas'ın isteğe bağlı bağımlılıkları pakete girmesin (boyut).
