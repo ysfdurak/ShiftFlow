@@ -35,10 +35,18 @@ async def main():
         t0 = time.time()
         await pg.goto(URL)
         # wait_for_function sayfada eval kullanır; sıkı CSP buna izin vermediği için yoklayarak bekle.
-        son = time.time() + (180 if PYODIDE else 15)
-        while not await pg.evaluate("() => window.__sfReady === true"):
-            assert time.time() < son, "sayfa hazır olmadı: " + (await pg.inner_text("body"))[:300]
-            await pg.wait_for_timeout(250)
+        # CI'da Pyodide ara sıra ilk yüklemede takılıyor (gövdede yalnız "SF" kalıyor); bir kez yeniden yüklenir,
+        # ikinci denemede de olmazsa konsol hatalarıyla birlikte düşer.
+        for deneme in (1, 2):
+            son = time.time() + (150 if PYODIDE else 15)
+            while not await pg.evaluate("() => window.__sfReady === true") and time.time() < son:
+                await pg.wait_for_timeout(250)
+            if await pg.evaluate("() => window.__sfReady === true"):
+                break
+            print(f"sayfa {deneme}. denemede hazır olmadı; konsol: {errs[-5:]}")
+            assert deneme == 1, "sayfa hazır olmadı: " + (await pg.inner_text("body"))[:300] + f" | konsol: {errs[-5:]}"
+            errs.clear()
+            await pg.reload()
         print(f"hazır: {time.time() - t0:.1f} sn, {len(istekler)} istek")
         if PYODIDE:
             disari = [u for u in istekler if not u.startswith(origin) and not u.startswith(("data:", "blob:"))]
