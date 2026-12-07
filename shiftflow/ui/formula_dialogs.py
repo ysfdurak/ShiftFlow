@@ -25,6 +25,7 @@ from ..engine import expression
 from ..engine import excel_formula as xf
 from ..engine.errors import ShiftFlowError
 from ..engine.values import tr_lower
+from . import dil
 from .common import PreviewTable, fmt_n, set_status, status_label
 
 
@@ -244,7 +245,8 @@ class FormulaImportDialog(QDialog):
         self._fixed = tr.fixed_cells
         if hasattr(self, "b_param"):
             self.b_param.setVisible(bool(tr.fixed_cells) and self.session is not None)
-        self._set_out(tr.formula)
+        # İngilizce arayüzde çevrilen formül İngilizce fonksiyon adlarıyla gösterilir (iki ad da aynı fonksiyon)
+        self._set_out(expression.english_names(tr.formula) if dil.LANG == "en" else tr.formula)
         if hasattr(self, "b_excel"):
             self.b_excel.setVisible("[?" in tr.formula or bool(tr.warnings))
         self.preview_result()
@@ -493,6 +495,10 @@ class FormulaColumnsDialog(QDialog):
         try:
             self.header_row, self.cols = xf.find_formula_columns(self.grid, self.df_columns(), smap, self.sheet,
                                                                  params=self.session.parameter_cells)
+            if dil.LANG == "en":
+                for fc in self.cols:
+                    if fc.formula:
+                        fc.formula = expression.english_names(fc.formula)
         except ShiftFlowError as exc:
             self.cols = []
             set_status(self.status, "✖ " + exc.message, "err")
@@ -542,7 +548,7 @@ class FormulaColumnsDialog(QDialog):
         orig = df[fc.name]
         same = sum(_same(a, b) for a, b in zip(orig.tolist(), vals.tolist()))
         rate = same / max(1, len(df))
-        return f"{fmt_n(same)} / {fmt_n(len(df))} satır aynı", rate
+        return dil.T(f"{fmt_n(same)} / {fmt_n(len(df))} satır aynı"), rate  # tablo hücresi sarılmaz, burada çevrilir
 
     def _fill(self):
         from PySide6.QtCore import Qt

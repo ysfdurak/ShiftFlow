@@ -1,6 +1,7 @@
 """Kullanım kılavuzundaki ekran görüntülerini (docs/ekran/*.png) örnek veriden üretir.
 
     python tools/ekran_goruntuleri.py            # docs/ekran klasörüne yazar
+    python tools/ekran_goruntuleri.py cikti --dil en   # İngilizce arayüzle (site görselleri)
     QT_QPA_PLATFORM=offscreen python tools/ekran_goruntuleri.py   # ekransız (CI)
 
 Görüntüler gerçek pencerelerden alınır; arayüz değişince komut yeniden çalıştırılır.
@@ -45,8 +46,13 @@ def _kitap(path):
     return str(path)
 
 
-def main(out_dir: str) -> list[str]:
+def main(out_dir: str, lang: str = "tr") -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
+    from shiftflow.ui import dil
+    dil.set_language(lang)
+    if lang == "en":
+        dil.install()  # pencereler kurulmadan önce
+    en = lang == "en"
     tmp = tempfile.mkdtemp(prefix="sf_ekran_")
     os.environ["LOCALAPPDATA"] = os.path.join(tmp, "appdata")
     app = QApplication.instance() or QApplication(sys.argv[:1])
@@ -74,7 +80,8 @@ def main(out_dir: str) -> list[str]:
     w.open_sample()
     steps = w.session.workflow.datasets[w.current].steps
     if len(steps) >= 3:
-        w.session.set_step_note(w.current, 1, "Ad ve ekip lideri personel listesinden gelir")
+        w.session.set_step_note(w.current, 1, "Name and team lead come from the staff list" if en
+                                else "Ad ve ekip lideri personel listesinden gelir")
         from shiftflow.engine.session import StepFailure
         for i in range(len(steps) - 1, 1, -1):  # sonraki adımların dayanmadığı bir adımı kapat
             try:
@@ -93,8 +100,12 @@ def main(out_dir: str) -> list[str]:
     from PySide6.QtWidgets import QLabel, QVBoxLayout
     lay = QVBoxLayout(d)
     ed = FormulaEdit(columns=["Personel No", "Toplanan", "Hedef", "Vardiya"])
-    ed.setPlainText('EĞER(EBOŞSA([Personel No]); "Tanımsız"; EĞER([Toplanan] / [Hedef] >= 1; '
-                    '"Hedefte"; EĞER([Vardiya] = "Gece"; "Gece altı"; "Altı")))')
+    text = ('EĞER(EBOŞSA([Personel No]); "Tanımsız"; EĞER([Toplanan] / [Hedef] >= 1; '
+            '"Hedefte"; EĞER([Vardiya] = "Gece"; "Gece altı"; "Altı")))')
+    if en:
+        from shiftflow.engine.expression import english_names
+        text = english_names(text)
+    ed.setPlainText(text)
     lay.addWidget(ed, 1)
     sig = QLabel()
     ed.signatureChanged.connect(sig.setText)
@@ -141,5 +152,8 @@ def main(out_dir: str) -> list[str]:
 
 
 if __name__ == "__main__":
-    for p in main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(KOK, "docs", "ekran")):
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    lang = "en" if "--dil" in sys.argv and sys.argv[sys.argv.index("--dil") + 1] == "en" else "tr"
+    args = [a for a in args if a != "en"]
+    for p in main(args[0] if args else os.path.join(KOK, "docs", "ekran"), lang):
         print(p)
