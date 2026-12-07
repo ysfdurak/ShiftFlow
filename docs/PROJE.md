@@ -279,6 +279,8 @@ Sunucu yok; iki yayın yolu var:
 | Görünüm → English interface | Arayüz İngilizce | "Temizle" sekmesi, rapor paketleri, açılır listeler Türkçe kaldı | Düzeltildi + kalıcı test |
 | Excel formülü ekranı | İngilizce fonksiyon adları | Türkçe ad gösteriliyordu | Düzeltildi (`english_names`) |
 | Gösterge paneli kutucukları | "Total X", K/M kısaltma | "Toplam X", B/Mn | Düzeltildi |
+| Gerçek Excel: kaydedilmemiş Book1 + kayıtlı dosya açıkken F9 | İki adayda sor, seçileni oku, çıktı yaz | "Birden çok uygun rapor" sordu; Book1'den 1.500 satır; bayat veri uyarısı; 4 sayfalı çıktı Excel'de açıldı | ✓ |
+| Çıktı ayarı yokken ilk F9 | Ayar → kaynak kontrolü | Ayar kaydedildi ama kaynak kontrolü açılmadı; ikinci F9'da açıldı | 🧪 yeniden denenecek |
 
 ### 7a. Ölçülmüş sayılar
 
@@ -315,7 +317,7 @@ Darboğaz hesap değil, Excel'e yazma: lxml eklenince 50 bin satır 20,5 sn'den 
 
 ## 8. Bilinen sınırlar ve sonraki adımlar
 
-- Gerçek Excel COM, gerçek Outlook ve gerçek WMS raporuyla saha denemesi yapılmadı ([TEST_DURUMU.md](TEST_DURUMU.md) kontrol listesi, 29 madde).
+- Gerçek Excel COM'un ana yolu 7 Aralık 2026'da denendi (7. bölüm); ayrı Excel örneği (ROT), gerçek Outlook ve gerçek WMS raporuyla saha denemesi yapılmadı ([TEST_DURUMU.md](TEST_DURUMU.md) kontrol listesi, 29 madde).
 - Raporun altındaki "Toplam" satırları veri gibi okunur; filtreyle çıkarılmalı.
 - Bir sayfada birden çok tablo varsa yalnız başlığı bulunan tablo okunur.
 - openpyxl şablondaki resim, grafik, PivotTable ve makroları koruyamaz (seçilirken uyarılır).
