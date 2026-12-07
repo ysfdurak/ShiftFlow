@@ -65,8 +65,8 @@ def test_settings_and_env(monkeypatch):
 
 def _run(code: str) -> str:
     pytest.importorskip("PySide6")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-    out = subprocess.run([sys.executable, "-c", textwrap.dedent(code)], capture_output=True, text=True,
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8")  # Windows konsolu cp1252
+    out = subprocess.run([sys.executable, "-c", textwrap.dedent(code)], capture_output=True, text=True, encoding="utf-8",
                          env=env, timeout=120)
     assert out.returncode == 0, out.stderr
     return out.stdout
