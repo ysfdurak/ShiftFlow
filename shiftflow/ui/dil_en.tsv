@@ -235,7 +235,7 @@ Sonuç:	Result:
 Uygula derseniz onayınız istenecek.	If you press Apply, your confirmation will be asked.
 (boş)	(empty)
 Excel'deki formüllü sütunlar — {q}	Formula columns in Excel — {q}
-{n} / {n} satır aynı	{n} / {n} rows equal
+{n} / {n} satır aynı	{n} / {n} rows match
 {n} formüllü sütun bulundu; {n} tanesi sorunsuz çevrildi ve işaretlendi.	{n} formula columns found; {n} were converted cleanly and checked.
 ⚠ {n} satırda sıfıra bölme.	⚠ Division by zero on {n} rows.
 çalışıyor ({n} değer)	works ({n} values)
@@ -1729,3 +1729,5 @@ Ara sonuç görüntüleniyor: başlangıç ({n} adımdan).	Showing an intermedia
 Yeni işlemler bu adımın hemen sonrasına eklenir.	New actions are added right after this step.
 Son sonuca dönmek için listede son adımı seçin.	To return to the final result, choose the last step in the list.
 girdi	input
+Excel ile uyum	Match with Excel
+Not	Note

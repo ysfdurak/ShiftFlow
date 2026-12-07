@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog
 
 from ..engine import dashboard as db
 from ..engine import operations as ops
+from . import dil
 from .table_model import format_value
 
 ACCENT = QColor("#1f6fb2")
@@ -18,10 +19,11 @@ MUTED = QColor("#6b7680")
 
 def _short(v: float) -> str:
     a = abs(v)
+    en = dil.LANG == "en"  # Türkçe: B (bin), Mn (milyon); İngilizce: K, M
     if a >= 1_000_000:
-        return f"{v / 1_000_000:.1f} Mn".replace(".", ",")
+        return f"{v / 1_000_000:.1f} {'M' if en else 'Mn'}".replace(".", ",")
     if a >= 10_000:
-        return f"{v / 1000:.0f} B"
+        return f"{v / 1000:.0f} {'K' if en else 'B'}"
     return format_value(round(v, 2))
 
 
@@ -271,9 +273,12 @@ class DashboardDialog(QDialog):
             nums = [str(c) for c in df.columns if str(df[c].dtype).startswith(("int", "float", "Int", "Float"))]
             texts = [str(c) for c in df.columns if str(c) not in nums]
             if nums:
-                tiles = [{"title": f"Toplam {nums[0]}", "kind": "kpi", "dataset": name, "y": nums[0], "agg": "sum"}]
+                en = dil.LANG == "en"  # önerilen başlık kutucukla kaydedilir; arayüzün dilinde yazılır
+                tiles = [{"title": f"Total {nums[0]}" if en else f"Toplam {nums[0]}", "kind": "kpi", "dataset": name,
+                          "y": nums[0], "agg": "sum"}]
                 if texts:
-                    tiles.append({"title": f"{texts[0]} bazında {nums[0]}", "kind": "column", "dataset": name,
+                    tiles.append({"title": f"{nums[0]} by {texts[0]}" if en else f"{texts[0]} bazında {nums[0]}",
+                                  "kind": "column", "dataset": name,
                                   "x": texts[0], "y": nums[0], "agg": "sum", "top_n": 12})
                 return tiles
         return []

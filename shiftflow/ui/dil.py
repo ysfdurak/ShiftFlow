@@ -90,6 +90,8 @@ def _core(t: str, depth: int) -> str:
         return found
     if t[:2] in ("✖ ", "⚠ ", "✓ ", "• ", "— ", "· ", "▸ ") and len(t) > 2:  # durum işaretleri anahtarın parçası değil
         return t[:2] + _core(t[2:], depth + 1)
+    if t.startswith("(kapalı) "):  # motorun kapalı adım etiketi
+        return "(off) " + _core(t[9:], depth + 1)
     for tail in ("…", "...", " *", "  ⚠", " ⚠", "   →", " →"):  # menüde üç nokta, başlıkta kaydedilmedi işareti; Qt düğmede üç noktayı siler
         if t.endswith(tail) and len(t) > len(tail):
             inner = _core(t[: -len(tail)], depth + 1)
