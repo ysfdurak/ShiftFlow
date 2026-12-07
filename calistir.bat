@@ -14,6 +14,8 @@ if not exist "%PY%" (
     py -3 -m venv .venv 2>nul || python -m venv .venv
     if errorlevel 1 goto kurulum_hatasi
 )
+"%PY%" -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)"
+if errorlevel 1 goto surum_hatasi
 "%PY%" -c "import ssl" 2>nul
 if errorlevel 1 goto ssl_hatasi
 "%PY%" -m pip install --upgrade pip
@@ -27,6 +29,15 @@ echo tamam> ".venv\kurulum_tamam"
 rem Pencere acilmadan kapanirsa sebep shiftflow.log'da (%%LOCALAPPDATA%%\ShiftFlow) yazar.
 start "" .venv\Scripts\pythonw.exe -m shiftflow %*
 exit /b 0
+
+:surum_hatasi
+echo.
+echo HATA: Bu bilgisayardaki Python surumu eski; ShiftFlow Python 3.11 veya ustunu ister.
+"%PY%" --version
+echo Cozum: python.org'dan Python 3.12 kurun, .venv klasorunu silip bu dosyayi yeniden acin.
+echo (Anaconda'daki eski Python ile kurulum "numpy bulunamadi" hatasiyla biterdi; 7 Aralik 2026 Windows denemesinde goruldu.)
+pause
+exit /b 1
 
 :ssl_hatasi
 echo.
