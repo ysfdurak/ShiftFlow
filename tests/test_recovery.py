@@ -26,6 +26,7 @@ def test_save_restore_roundtrip(tmp_path):
     meta = r.pending()
     assert meta["datasets"] == 1 and meta["workflow_path"] == "C:/akis.json"
     s2 = Session()
+    r.release()  # süreç kapandı (çöktü): kilit kalkar
     missing = Recovery(str(tmp_path / "k")).restore(s2)
     assert missing == []
     out = s2.result("Yapıştırılan")
@@ -51,7 +52,7 @@ def test_clear_and_corrupt(tmp_path):
     r.save(_session())
     r.clear()
     assert r.pending() is None
-    os.makedirs(r.folder)
+    os.makedirs(r.folder, exist_ok=True)
     with open(r.meta_path, "w") as fh:
         fh.write("{bozuk")
     assert r.pending() is None
@@ -78,7 +79,8 @@ def test_window_autosaves_and_offers_recovery(qtbot, tmp_path, no_modal):
     w.show()
     w.autosave()
     assert rec.pending() is not None
-    # "çökme": pencere kapanmadan yeni pencere açılır
+    # "çökme": süreç ölür, kilit kalkar; yeni pencere açılır
+    rec.release()
     w2 = MainWindow(library=ReportLibrary(str(tmp_path / "l.db")), recovery=Recovery(str(tmp_path / "k")))
     qtbot.addWidget(w2)
     assert w2.offer_recovery()
@@ -87,3 +89,40 @@ def test_window_autosaves_and_offers_recovery(qtbot, tmp_path, no_modal):
     w2.workflow_path = str(tmp_path / "a.json")
     w2.save_workflow()
     assert w2.recovery.pending() is None
+
+
+def test_iki_acik_ornek_birbirinin_yedegini_bozmaz(tmp_path):
+    """8 Aralık 2026: iki ShiftFlow aynı klasöre yazıyor, günlükte sürekli 'Otomatik yedek alınamadı' çıkıyordu."""
+    a, b = Recovery(str(tmp_path / "k")), Recovery(str(tmp_path / "k"))
+    sa, sb = _session(), _session()
+    sb.add_step("Yapıştırılan", "sort", {"keys": [{"column": "Miktar", "ascending": False}]})
+    assert a.save(sa) and b.save(sb)
+    assert a.folder != b.folder  # ikinci örnek kendi klasörünü aldı
+    b.clear()  # biri kaydedip temizleyince ötekinin yedeği yerinde kalır
+    assert a.pending() is not None
+    # açık bir örneğin yedeği, yeni açılan örneğe "kurtarılmış" diye önerilmez
+    c = Recovery(str(tmp_path / "k"))
+    assert c.pending() is None
+    # örnek çökerse (kilit kalkar) yedeği önerilir ve geri yüklenir
+    a.release()
+    meta = c.pending()
+    assert meta is not None and meta["datasets"] == 1
+    s2 = Session()
+    assert c.restore(s2) == [] and s2.result("Yapıştırılan")["İki kat"].tolist() == [10, 14]
+    c.clear()
+    assert Recovery(str(tmp_path / "k")).pending() is None
+
+
+def test_saniye_degisse_de_degisiklik_yoksa_yazmaz(tmp_path, monkeypatch):
+    """Windows CI'da ara sıra düşüyordu: iş akışının saved_at alanı saniye değişince farklılaşıyordu."""
+    import shiftflow.engine.workflow as wfmod
+    r = Recovery(str(tmp_path / "k"))
+    s = _session()
+    assert r.save(s)
+
+    class _Sonra(wfmod.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return wfmod.datetime(2030, 1, 1, 0, 0, 1)
+    monkeypatch.setattr(wfmod, "datetime", _Sonra)
+    assert not r.save(s)

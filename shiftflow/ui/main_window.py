@@ -2143,6 +2143,7 @@ class MainWindow(QMainWindow):
         if self._confirm_discard():
             self._autosave.stop()
             self.recovery.clear()
+            self.recovery.release()
             e.accept()
         else:
             e.ignore()
