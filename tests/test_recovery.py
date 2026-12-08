@@ -111,3 +111,18 @@ def test_iki_acik_ornek_birbirinin_yedegini_bozmaz(tmp_path):
     assert c.restore(s2) == [] and s2.result("Yapıştırılan")["İki kat"].tolist() == [10, 14]
     c.clear()
     assert Recovery(str(tmp_path / "k")).pending() is None
+
+
+def test_saniye_degisse_de_degisiklik_yoksa_yazmaz(tmp_path, monkeypatch):
+    """Windows CI'da ara sıra düşüyordu: iş akışının saved_at alanı saniye değişince farklılaşıyordu."""
+    import shiftflow.engine.workflow as wfmod
+    r = Recovery(str(tmp_path / "k"))
+    s = _session()
+    assert r.save(s)
+
+    class _Sonra(wfmod.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return wfmod.datetime(2030, 1, 1, 0, 0, 1)
+    monkeypatch.setattr(wfmod, "datetime", _Sonra)
+    assert not r.save(s)

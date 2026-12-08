@@ -114,8 +114,13 @@ class Recovery:
         if folder is None:
             return False
         wf_json = session.workflow.to_json()
+        # Karşılaştırma kayıt zamanı olmadan: to_dict() saniyeli "saved_at" taşır; iki çağrı saniye sınırını
+        # geçince değişiklik yokken de "değişti" sanılıyordu (Windows CI'da ara sıra düşen test).
+        d = session.workflow.to_dict()
+        d.pop("saved_at", None)
+        cmp = json.dumps(d, ensure_ascii=False, sort_keys=True, default=str)
         tokens = {n: session._tokens.get(n) for n in session.data}
-        if wf_json == self._last_json and tokens == self._written_tokens:
+        if cmp == self._last_json and tokens == self._written_tokens:
             return False
         os.makedirs(folder, exist_ok=True)
         files = {}
@@ -135,7 +140,7 @@ class Recovery:
                 "workflow_path": workflow_path, "workflow_name": session.workflow.name,
                 "datasets": len(session.workflow.datasets), "data": files}
         _atomic_write(os.path.join(folder, "kurtarma.json"), json.dumps(meta, ensure_ascii=False, indent=1))
-        self._last_json, self._written_tokens = wf_json, tokens
+        self._last_json, self._written_tokens = cmp, tokens
         return True
 
     @staticmethod
