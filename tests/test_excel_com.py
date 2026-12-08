@@ -32,3 +32,11 @@ def test_protected_view_workbooks_are_listed():
     assert [b.name for b in books] == ["Acik", "Ekten"]
     assert books[1].note == "Korumalı Görünüm" and books[0].note == ""
     assert len(books[1].sheets[0].preview) == 6
+
+
+def test_excel_duzenleme_kipi_meşgul_iletisi():
+    """8 Aralık 2026: F2 kipindeki gerçek Excel 0x800AC472 döndürdü; ileti 'Excel açık mı?' kalıyordu."""
+    from shiftflow.engine.excel_live import _com_message
+    for kod in ("(-2146777998, 'OLE error 0x800ac472', None, None)", "x 0x8001010A y"):
+        assert "meşgul" in _com_message(Exception(kod))
+    assert "Excel açık mı" in _com_message(Exception("başka bir hata"))

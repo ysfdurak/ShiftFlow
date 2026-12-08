@@ -388,4 +388,33 @@ def write_excel(path: str, sheets: list, protected_paths=(), template: dict | No
     except PermissionError as exc:
         raise ExportError("Dosyaya yazılamadı. Dosya Excel'de açık olabilir; kapatıp tekrar deneyin.",
                           detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - disk dolu: OSError(ENOSPC) ya da lxml SerialisationError gelir
+        if _disk_full(exc):
+            _remove_partial(path)
+            raise ExportError(DISK_FULL_MESSAGE, detail=f"{type(exc).__name__}: {exc}") from exc
+        raise
     return written
+
+
+DISK_FULL_MESSAGE = ("Dosya yazılamadı: diskte yer kalmamış olabilir. Excel çıktısı önce Windows'un geçici "
+                     "klasörüne (genellikle C: sürücüsü) yazılır; çıktıyı başka sürücüye kaydetseniz de C:'de "
+                     "boş yer gerekir. Yer açıp tekrar deneyin. Kaynak dosyalarınız değişmedi.")
+
+
+def _disk_full(exc: BaseException) -> bool:
+    """openpyxl'in lxml yazıcısı disk dolunca OSError yerine SerialisationError verir (8 Aralık 2026,
+    Windows'ta 150 bin satırlık dışa aktarma, C: dolu): ikisini de disk dolu sayarız."""
+    import errno
+    if isinstance(exc, OSError) and exc.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+        return True
+    if getattr(exc, "winerror", None) in (39, 112):  # ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL
+        return True
+    return type(exc).__name__ == "SerialisationError"
+
+
+def _remove_partial(path: str):
+    try:
+        if os.path.exists(path) and os.path.getsize(path) == 0:
+            os.remove(path)
+    except OSError:
+        pass
