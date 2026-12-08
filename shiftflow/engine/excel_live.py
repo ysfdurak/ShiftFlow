@@ -209,14 +209,38 @@ class ComExcelProvider(Provider):
             raise DataImportError(_com_message(exc), detail=str(exc)) from exc
 
 
+# Excel'in "şimdi olmaz" kodları (işaretli 32 bit). pywin32 bunları metne onluk yazar (-2147417846), onaltılık
+# değil; önceki kontrol "0x8001010a" metnini aradığı için gerçek Excel'de hiç eşleşmiyordu (8 Aralık 2026).
+_BUSY_HRESULTS = {
+    -2147418111,  # 0x80010001 RPC_E_CALL_REJECTED
+    -2147417846,  # 0x8001010A RPC_E_SERVERCALL_RETRYLATER
+    -2146777998,  # 0x800AC472 VBA_E_IGNORE: hücre düzenlenirken
+}
+
+
+def _hresults(exc) -> set[int]:
+    """com_error'ın args'ındaki hresult ve iç (excepinfo) scode."""
+    out = set()
+    args = getattr(exc, "args", ()) or ()
+    for v in (getattr(exc, "hresult", None), args[0] if args else None):
+        if isinstance(v, int):
+            out.add(v)
+    if len(args) > 2 and isinstance(args[2], tuple) and args[2] and isinstance(args[2][-1], int):
+        out.add(args[2][-1])
+    return {(h - (1 << 32)) if h > 0x7FFFFFFF else h for h in out}
+
+
 def _com_message(exc) -> str:
-    text = str(exc)
-    low = text.lower()
-    # 0x8001010A RPC_E_SERVERCALL_RETRYLATER; 0x800AC472 (-2146777998): Excel hücre düzenlenirken nesne
-    # çağrılarını bu kodla reddeder. 8 Aralık 2026 Windows denemesinde F2 kipindeki Excel bu yüzden
-    # "Excel açık mı?" iletisine düşüyordu.
-    if any(k in low for k in ("0x8001010a", "-2147418111", "0x800ac472", "-2146777998", "call was rejected",
-                                "reddedildi")):
+    import logging
+    logging.warning("Excel COM hatası: %r", exc)  # sahada hangi kodun geldiğini görmek için
+    low = str(exc).lower()
+    # Gerçek Excel (8 Aralık 2026, Windows 11, M365): hücre düzenlenirken geç bağlamalı Dispatch, özelliğin
+    # kimliğini soran çağrı reddedildiği için COM hatası değil AttributeError('Excel.Application.Workbooks')
+    # fırlatıyor. Excel normal kipe dönünce aynı çağrı çalışıyor; bu yüzden meşgul sayılır.
+    busy_attr = isinstance(exc, AttributeError) and "excel.application" in low
+    if busy_attr or _hresults(exc) & _BUSY_HRESULTS or any(
+            k in low for k in ("0x8001010a", "0x80010001", "0x800ac472", "-2147418111", "-2147417846",
+                               "-2146777998", "call was rejected", "reddedildi", "meşgul")):
         return ("Excel şu anda meşgul (bir hücre düzenleniyor veya bir pencere açık olabilir). "
                 "Excel'de Enter veya Esc'e basıp tekrar deneyin.")
     return "Açık Excel kitaplarına erişilemedi. Excel açık mı?"

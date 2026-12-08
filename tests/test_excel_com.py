@@ -40,3 +40,23 @@ def test_excel_duzenleme_kipi_meşgul_iletisi():
     for kod in ("(-2146777998, 'OLE error 0x800ac472', None, None)", "x 0x8001010A y"):
         assert "meşgul" in _com_message(Exception(kod))
     assert "Excel açık mı" in _com_message(Exception("başka bir hata"))
+
+
+def test_meşgul_kodu_pywin32_bicimiyle():
+    """pywin32 com_error: args = (hresult, metin, excepinfo, argerr); kod onluk ve işaretli gelir."""
+    from shiftflow.engine.excel_live import _com_message
+
+    class com_error(Exception):
+        pass
+    assert "meşgul" in _com_message(com_error(-2147417846, "Call was rejected by callee.", None, None))
+    assert "meşgul" in _com_message(com_error(-2147352567, "Exception occurred.",
+                                              (0, None, None, None, 0, -2146777998), None))
+    assert "meşgul" in _com_message(com_error(0x8001010A, "x", None, None))  # işaretsiz gelirse de
+    assert "Excel açık mı" in _com_message(com_error(-2147221021, "Operation unavailable", None, None))
+
+
+def test_meşgul_excel_attributeerror_verir():
+    """Windows'ta günlükte görülen gerçek hata: Excel F2 kipindeyken AttributeError('Excel.Application.Workbooks')."""
+    from shiftflow.engine.excel_live import _com_message
+    assert "meşgul" in _com_message(AttributeError("Excel.Application.Workbooks"))
+    assert "Excel açık mı" in _com_message(AttributeError("'NoneType' object has no attribute 'x'"))
