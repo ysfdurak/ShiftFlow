@@ -234,7 +234,11 @@ def _com_message(exc) -> str:
     import logging
     logging.warning("Excel COM hatası: %r", exc)  # sahada hangi kodun geldiğini görmek için
     low = str(exc).lower()
-    if _hresults(exc) & _BUSY_HRESULTS or any(
+    # Gerçek Excel (8 Aralık 2026, Windows 11, M365): hücre düzenlenirken geç bağlamalı Dispatch, özelliğin
+    # kimliğini soran çağrı reddedildiği için COM hatası değil AttributeError('Excel.Application.Workbooks')
+    # fırlatıyor. Excel normal kipe dönünce aynı çağrı çalışıyor; bu yüzden meşgul sayılır.
+    busy_attr = isinstance(exc, AttributeError) and "excel.application" in low
+    if busy_attr or _hresults(exc) & _BUSY_HRESULTS or any(
             k in low for k in ("0x8001010a", "0x80010001", "0x800ac472", "-2147418111", "-2147417846",
                                "-2146777998", "call was rejected", "reddedildi", "meşgul")):
         return ("Excel şu anda meşgul (bir hücre düzenleniyor veya bir pencere açık olabilir). "
