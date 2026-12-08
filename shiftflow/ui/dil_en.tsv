@@ -1731,3 +1731,4 @@ Son sonuca dönmek için listede son adımı seçin.	To return to the final resu
 girdi	input
 Excel ile uyum	Match with Excel
 Not	Note
+Dosya yazılamadı: diskte yer kalmamış olabilir. Excel çıktısı önce Windows'un geçici klasörüne (genellikle C: sürücüsü) yazılır; çıktıyı başka sürücüye kaydetseniz de C:'de boş yer gerekir. Yer açıp tekrar deneyin. Kaynak dosyalarınız değişmedi.	Could not write the file: the disk may be full. Excel output is first written to the Windows temporary folder (usually drive C:), so C: needs free space even if you save to another drive. Free up space and try again. Your source files were not changed.

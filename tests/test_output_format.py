@@ -100,3 +100,29 @@ def test_column_width_fits_bold_header_with_filter_and_thousands():
     assert w["A"] >= len("Toplanan Adet") * 1.1 + 3
     assert w["B"] >= len("Hatalı") * 1.1 + 3
     assert w["C"] >= len("uzun bir not metni") + 2
+
+
+def test_disk_dolu_anlasilir_ileti(tmp_path, monkeypatch):
+    """8 Aralık 2026: C: doluyken 150 bin satırlık dışa aktarma 'Beklenmeyen hata: SerialisationError' verdi."""
+    import errno
+
+    import openpyxl
+    import pandas as pd
+    import pytest
+    from shiftflow.engine import excel_out
+    from shiftflow.engine.errors import ExportError
+
+    class SerialisationError(Exception):  # lxml.etree.SerialisationError ile aynı ad
+        pass
+
+    df = pd.DataFrame({"a": [1, 2]})
+    for hata in (SerialisationError("serializer.pxi"), OSError(errno.ENOSPC, "No space left on device")):
+        def save(self, path, _h=hata):
+            open(path, "wb").close()  # yarım (boş) dosya kalır
+            raise _h
+        monkeypatch.setattr(openpyxl.Workbook, "save", save)
+        out = tmp_path / "cikti.xlsx"
+        with pytest.raises(ExportError) as ei:
+            excel_out.write_excel(str(out), [("V", df)])
+        assert "yer kalmamış" in ei.value.message
+        assert not out.exists()

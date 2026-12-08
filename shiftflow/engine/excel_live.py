@@ -211,8 +211,12 @@ class ComExcelProvider(Provider):
 
 def _com_message(exc) -> str:
     text = str(exc)
-    if "0x8001010a" in text.lower() or "-2147418111" in text or "call was rejected" in text.lower() \
-            or "reddedildi" in text.lower():
+    low = text.lower()
+    # 0x8001010A RPC_E_SERVERCALL_RETRYLATER; 0x800AC472 (-2146777998): Excel hücre düzenlenirken nesne
+    # çağrılarını bu kodla reddeder. 8 Aralık 2026 Windows denemesinde F2 kipindeki Excel bu yüzden
+    # "Excel açık mı?" iletisine düşüyordu.
+    if any(k in low for k in ("0x8001010a", "-2147418111", "0x800ac472", "-2146777998", "call was rejected",
+                                "reddedildi")):
         return ("Excel şu anda meşgul (bir hücre düzenleniyor veya bir pencere açık olabilir). "
                 "Excel'de Enter veya Esc'e basıp tekrar deneyin.")
     return "Açık Excel kitaplarına erişilemedi. Excel açık mı?"

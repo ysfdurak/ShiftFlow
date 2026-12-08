@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme: Excel düzenleme kipindeyken doğru ileti.** Excel bir hücre düzenlenirken COM çağrılarını 0x800AC472 ile reddeder; ShiftFlow bunu tanımıyor ve "Excel açık mı?" diyordu. Artık "Excel şu anda meşgul… Enter veya Esc" der. Windows'ta exe paketiyle bulundu. Test: `test_excel_duzenleme_kipi_meşgul_iletisi`.
+- **Düzeltme: disk dolu anlaşılır biçimde bildiriliyor.** C: doluyken Excel'e aktarma "Beklenmeyen hata: SerialisationError" veriyordu (openpyxl'in lxml yazıcısı geçici klasöre yazamayınca). Artık "diskte yer kalmamış olabilir; çıktı önce C:'deki geçici klasöre yazılır" der ve yarım kalan boş dosyayı siler. Test: `test_disk_dolu_anlasilir_ileti`.
 - **Düzeltme: kendi çıktı raporu kaynak sanılmıyor.** Akışın çıktı klasöründeki kitap (ör. Excel'de açık kalan 'Günlük toplama raporu' › Detay) artık rapor tanımına aday sayılmaz. Detay sayfası kaynağın sütunlarını taşıdığı için tanımaya uyuyor ve rapor açık kaldığında her çalıştırma 'Birden çok uygun rapor' soruyordu. Windows'ta gerçek Excel (COM) denemesinde bulundu. Kod: `engine/autorun.py` (`_own_output`, `output_folder`). Test: `test_own_output_workbook_is_not_a_source` (düzeltme olmadan düşüyor).
 
 ## 3.12.0 — 2026-12-07 (İngilizce arayüz)
