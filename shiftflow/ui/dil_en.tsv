@@ -1732,3 +1732,16 @@ girdi	input
 Excel ile uyum	Match with Excel
 Not	Note
 Dosya yazılamadı: diskte yer kalmamış olabilir. Excel çıktısı önce Windows'un geçici klasörüne (genellikle C: sürücüsü) yazılır; çıktıyı başka sürücüye kaydetseniz de C:'de boş yer gerekir. Yer açıp tekrar deneyin. Kaynak dosyalarınız değişmedi.	Could not write the file: the disk may be full. Excel output is first written to the Windows temporary folder (usually drive C:), so C: needs free space even if you save to another drive. Free up space and try again. Your source files were not changed.
+Geri bildirim ver	Give feedback
+E-postayla ya da GitHub'dan görüş gönder; hiçbir veri gönderilmez	Send your view by email or GitHub; no data is sent
+Görüşünüzü ve karşılaştığınız sorunu kurumunuzdaki sorumluya iletin.	Send your view or the problem you ran into to the person responsible in your organisation.
+ShiftFlow açık beta aşamasında. Bir hesapta, kuralda ya da raporda hata, eksik bir adım ya da kendi rapor akışınızla uyuşmayan bir tercih görürseniz bilmek isterim.	ShiftFlow is in open beta. If you see an error in a calculation, a rule or a report, a missing step or a choice that does not match your own report flow, I would like to know.
+Tablolarınız gönderilmez: uygulama hiçbir veri yollamaz; yalnız sizin yazdığınız mesaj kendi e-posta programınızdan ya da GitHub hesabınızdan gider.	Your tables are not sent: the app sends no data; only the message you write leaves, from your own email program or GitHub account.
+1. Bir hesapta, kuralda ya da raporda hata gördünüz mü? Hangi adımda, hangi değerlerle?\n2. Eksik bulduğunuz ya da kendi rapor akışınızla uyuşmayan bir adım var mı?\n3. İşinizde kullanır mıydınız, kullanmazsanız neden?	1. Did you see an error in a calculation, a rule or a report? At which step, with which values?\n2. Is there a step you found missing or that does not match your own report flow?\n3. Would you use it in your work? If not, why not?
+E-postayla gönder	Send by email
+GitHub’da konu aç	Open an issue on GitHub
+Adresi kopyala	Copy address
+Adres kopyalandı	Address copied
+E-posta programınız açılmazsa adres:	If your email program does not open, the address is:
+Bağlantı açılamadı. Adresi kopyalayıp e-postanıza yapıştırın.	The link could not be opened. Copy the address and paste it into your email.
+ShiftFlow geri bildirimi	ShiftFlow feedback
