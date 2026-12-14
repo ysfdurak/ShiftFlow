@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, __version__
+from . import geri_bildirim
 from ..engine import Session
 from ..engine import io as sio
 from ..engine import operations as ops
@@ -507,6 +508,8 @@ class MainWindow(QMainWindow):
         h.addAction(A("Örnekle dene", self.open_sample, None, "Hazır örnek vardiya verisi ve iş akışıyla dene"))
         h.addAction(A("Kullanım kılavuzu", lambda: help_ui.show_help(self), "F1"))
         h.addAction(A("Hoş geldiniz", lambda: self._welcome()))
+        if not geri_bildirim.ayar()["kapali"]:
+            h.addAction(A("Geri bildirim ver", self.feedback, None, "E-postayla ya da GitHub'dan görüş gönder; hiçbir veri gönderilmez"))
         h.addSeparator()
         h.addAction(A("Hakkında", self.about))
         self.data_actions = list(self.step_actions.values()) + [self.a_join, self.a_append, self.a_group,
@@ -2134,6 +2137,11 @@ class MainWindow(QMainWindow):
         self.workflow_path = None
         self.current, self.view_step = None, None
         self.refresh_all()
+
+    def feedback(self):
+        d = geri_bildirim.goster(self)
+        if d is not None:
+            d.exec()
 
     def about(self):
         info(self, f"{APP_NAME} {__version__}\n\nTekrarlanabilir Excel rapor iş akışları.\n"
