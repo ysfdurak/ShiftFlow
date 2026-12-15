@@ -504,13 +504,15 @@ async function submitForm(e) {
   if (problem) { errBox.textContent = problem; errBox.hidden = false; return; }
   const { def, values } = form;
   const params = def.build(values);
+  // İngilizcede "1,000" bindir: motor (Türkçe) 1,0 okumasın diye sayı değeri sfweb'de düzeltilir.
+  const lang = window.SF_LANG === "en" ? "en" : "tr";
   let r;
   if (def.derived) {
-    r = await cmd("add_derived", { name: values.dname, op: def.op, inputs: [ui.focus], params }, { quiet: true });
+    r = await cmd("add_derived", { name: values.dname, op: def.op, inputs: [ui.focus], params, lang }, { quiet: true });
   } else {
     const steps = ui.st.steps || [];
     const atEnd = ui.upto == null || ui.upto >= steps.length - 2;
-    r = await cmd("add_step", { dataset: ui.focus, op: def.op, params, position: atEnd ? null : ui.upto + 1 }, { quiet: true });
+    r = await cmd("add_step", { dataset: ui.focus, op: def.op, params, lang, position: atEnd ? null : ui.upto + 1 }, { quiet: true });
   }
   if (!r.ok) {
     // Motor değişikliği uygulamadı (geri alındı); kullanıcı formu düzeltip yeniden dener.

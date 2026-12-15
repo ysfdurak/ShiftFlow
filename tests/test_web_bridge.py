@@ -148,3 +148,23 @@ def test_demo_listede_olmayan_kisiler_ayri_kalir(sf):
     i_id, i_ad = cols.index("Personel ID"), cols.index("Ad Soyad")
     eksik = sorted(r[i_id] for r in st["preview"]["rows"] if r[i_ad] == "Listede yok")
     assert eksik == ["P019", "P020"]
+
+
+def test_ingilizce_binlik_virgul_bin_okunur(sf):
+    """Çok gözlü tarama M22: İngilizce arayüzde '1,000' bin; Türkçede '1.000' bin. 1,0 diye okunup
+    bütün satırları uyarısız geçirmemeli."""
+    sf("load_sample")
+    kosul = {"conditions": [{"column": "Toplanan Adet", "op": "gt", "value": "1,000"}], "mode": "and"}
+    assert sf("add_step", {"dataset": "Vardiya verisi", "op": "filter", "params": kosul, "lang": "en"})["ok"]
+    st = sf("state", {"dataset": "Vardiya verisi"})
+    assert st["preview"]["total"] == 0  # en büyük değer 160
+    assert sf("step_params", {"dataset": "Vardiya verisi", "index": 0})["params"]["conditions"][0]["value"] == "1000"
+    # Türkçe arayüzde virgül ondalıktır (değişmedi); ondalık virgüllü 3 haneli değer bin sayılmaz
+    sf("undo")
+    kosul["conditions"][0]["value"] = "0,5"
+    sf("add_step", {"dataset": "Vardiya verisi", "op": "filter", "params": kosul, "lang": "en"})
+    assert sf("step_params", {"dataset": "Vardiya verisi", "index": 0})["params"]["conditions"][0]["value"] == "0,5"
+    sf("undo")
+    rng = {"checks": [{"check": "range", "column": "Toplanan Adet", "min": "0", "max": "1,000", "on_fail": "warn"}]}
+    sf("add_step", {"dataset": "Vardiya verisi", "op": "validate", "params": rng, "lang": "en"})
+    assert sf("step_params", {"dataset": "Vardiya verisi", "index": 0})["params"]["checks"][0]["max"] == "1000"

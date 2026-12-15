@@ -19,6 +19,7 @@ import json
 import math
 import os
 import random
+import re
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -270,19 +271,56 @@ def columns(a):
     return {"columns": [{"name": str(c), "type": type_kind(df[c])} for c in df.columns]}
 
 
+# İngilizce yazımda binlik ayırıcılı sayı: 1,000 / 12,500 / 1,000.5 (baştaki sıfır olamaz).
+_EN_THOUSANDS = re.compile(r"[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?")
+_COMPARE_OPS = {"eq", "ne", "gt", "ge", "lt", "le"}
+
+
+def _en_numbers(params):
+    """İngilizce arayüzde yazılan karşılaştırma değerlerinde virgülü binlik sayar.
+
+    Motor ve kayıtlı akış dilden bağımsızdır (Türkçe: virgül ondalık). İngilizce
+    kullanıcının yazdığı "1,000" motora gitmeden "1000" yapılır; yoksa 1,0 okunur
+    ve filtre uyarısız bütün satırları geçirirdi. Yalnız koşul değeri (sayı
+    karşılaştırması) ve aralık sınırları (min/max) değişir; formül ve metin değil.
+    """
+    def fix(v):
+        if isinstance(v, str) and _EN_THOUSANDS.fullmatch(v.strip()):
+            return v.strip().replace(",", "")
+        return v
+
+    def walk(x):
+        if isinstance(x, list):
+            return [walk(v) for v in x]
+        if not isinstance(x, dict):
+            return x
+        out = {k: walk(v) for k, v in x.items()}
+        if out.get("op") in _COMPARE_OPS and "value" in out:
+            out["value"] = fix(out["value"])
+        for k in ("min", "max"):
+            if k in out:
+                out[k] = fix(out[k])
+        return out
+    return walk(params)
+
+
+def _params(a):
+    return _en_numbers(a["params"]) if a.get("lang") == "en" else a["params"]
+
+
 def add_step(a):
     pos = a.get("position")
-    _session.add_step(a["dataset"], a["op"], a["params"], position=pos)
+    _session.add_step(a["dataset"], a["op"], _params(a), position=pos)
     return {}
 
 
 def edit_step(a):
-    _session.edit_step(a["dataset"], a["index"], a["params"])
+    _session.edit_step(a["dataset"], a["index"], _params(a))
     return {}
 
 
 def add_derived(a):
-    name = _session.add_derived(a["name"], a["op"], a["inputs"], a["params"])
+    name = _session.add_derived(a["name"], a["op"], a["inputs"], _params(a))
     return {"focus": name}
 
 
