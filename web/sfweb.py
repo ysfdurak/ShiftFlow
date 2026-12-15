@@ -196,8 +196,9 @@ def build_demo_flow(_=None):
     p = s.add_derived("Bölge özeti", "pivot", [d], {
         "rows": ["Bölge"], "columns": ["Vardiya"],
         "values": [{"column": "Toplanan Adet", "func": "sum"}], "totals": True})
+    # Kimlik anahtarda: listede olmayan kişiler aynı "Listede yok" adı altında birleşmesin.
     s.add_derived("Personel performansı", "group", [d], {
-        "by": ["Ad Soyad", "Ekip"],
+        "by": ["Personel ID", "Ad Soyad", "Ekip"],
         "values": [{"column": "Toplanan Adet", "func": "sum", "name": "Toplam Adet"},
                    {"column": "Adet/Saat", "func": "mean", "name": "Ort. Adet/Saat"},
                    {"column": "Hatalı Adet", "func": "sum", "name": "Hatalı"}]})

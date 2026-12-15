@@ -137,3 +137,14 @@ def test_build_package_imports_without_windows_modules(tmp_path):
     out = subprocess.run([sys.executable, "-I", "-c", code, str(z)], capture_output=True, text=True,
                          cwd=str(tmp_path), env={**os.environ, "SFWEB_DIR": str(tmp_path)})
     assert out.stdout.strip() == "ok", out.stderr
+
+
+def test_demo_listede_olmayan_kisiler_ayri_kalir(sf):
+    """Çok gözlü tarama M10: listede olmayan P019 ve P020 tek 'Listede yok' satırında birleşmemeli."""
+    sf("build_demo_flow")
+    st = sf("state", {"dataset": "Personel performansı"})
+    cols = [c["name"] for c in st["preview"]["columns"]]
+    assert "Personel ID" in cols
+    i_id, i_ad = cols.index("Personel ID"), cols.index("Ad Soyad")
+    eksik = sorted(r[i_id] for r in st["preview"]["rows"] if r[i_ad] == "Listede yok")
+    assert eksik == ["P019", "P020"]
