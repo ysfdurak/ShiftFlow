@@ -104,3 +104,34 @@ def test_tarih_saat_sutununda_gece_yarisi_saatiyle_gosterilir(sf, tmp_path):
     p2.write_text("Tarih;Adet\n02.11.2026;1\n03.11.2026;2\n", encoding="utf-8")
     sf("load_file", {"path": str(p2), "name": "gun"})
     assert [r[0] for r in sf("state", {"dataset": "gun"})["preview"]["rows"]] == ["02.11.2026", "03.11.2026"]
+
+
+# ---------------------------------------------------------------- Sıralama ve gösterim
+def _run(key, dfs, params):
+    from shiftflow.engine import operations as ops
+    return ops.get(key).run(dfs if isinstance(dfs, list) else [dfs], params, "test")
+
+
+def test_pivot_vardiya_sirasi_ve_turkce_alfabe():
+    """M41: vardiya sütunları Sabah, Akşam, Gece (alfabetik değil). M42: satırlar Türkçe alfabe, harf
+    ayrımsız ('a blok' 'Yüksek Raf'tan önce, 'Çeki' 'Depo'dan önce). Grupla da aynı sırada."""
+    df = pd.DataFrame({"Bölge": ["Yüksek Raf", "a blok", "B Blok", "Çeki", "Depo", "A Blok"],
+                       "Vardiya": ["Gece", "Akşam", "Sabah", "Gece", "Sabah", "Akşam"], "Adet": [1, 2, 3, 4, 5, 6]})
+    r = _run("pivot", df, {"rows": ["Bölge"], "columns": ["Vardiya"], "values": [{"column": "Adet", "func": "sum"}],
+                           "totals": True})
+    assert list(r.df.columns) == ["Bölge", "Sabah", "Akşam", "Gece", "Genel Toplam"]
+    assert r.df["Bölge"].tolist() == ["A Blok", "a blok", "B Blok", "Çeki", "Depo", "Yüksek Raf", "Genel Toplam"]
+    g = _run("group", df, {"by": ["Vardiya"], "values": [{"column": "Adet", "func": "sum"}]})
+    assert g.df["Vardiya"].tolist() == ["Sabah", "Akşam", "Gece"]
+    # Metin olmayan alan (tarih) kronolojik kalır
+    t = pd.DataFrame({"Gün": pd.to_datetime(["2026-11-03", "2026-11-01"]), "Adet": [1, 2]})
+    assert _run("group", t, {"by": ["Gün"], "values": [{"column": "Adet", "func": "sum"}]}).df.iloc[:, -1].tolist() == [2, 1]
+
+
+def test_pivot_sutun_alani_yoksa_etikette_bos_sutun_yok():
+    """M79: sütun alanı seçilmeyen pivotun etiketi 'sütun []' yazmaz."""
+    from shiftflow.engine import operations as ops
+    lab = ops.get("pivot").describe({"rows": ["Personel ID"], "columns": [], "values": [{"column": "Adet", "func": "sum"}]})
+    assert "sütun" not in lab and lab.startswith("Pivot: satır [Personel ID], değer [")
+    lab = ops.get("pivot").describe({"rows": ["A"], "columns": ["B"], "values": [{"column": "Adet", "func": "sum"}]})
+    assert "], sütun [B], değer [" in lab

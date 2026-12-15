@@ -169,3 +169,27 @@ def test_arka_planda_yukleme_karsilamayi_kapatmaz(tarayici, adres):  # noqa: F81
     pg.wait_for_function("() => window.__sfReady === true", timeout=15000)
     assert pg.evaluate("() => window.__loaderGoruldu") is False
     assert pg.is_visible("#welcome h2")
+
+
+# ---------------------------------------------------------------- Sıralama ve gösterim
+def test_onizleme_basligi_adim_sayisi_ve_yeni_adim_gorunur(tarayici, adres):  # noqa: F811
+    """M68: pivot veri kümesinde başlık 'başlangıç' değil 'pivot sonucu'. M69: 'Kaynak · 6 adım'.
+    M66: eklenen 7. adım kaydırılan adım listesinin görünen kısmına getirilir. M41: Sabah, Akşam, Gece."""
+    pg = _ac(tarayici, adres, h=900)
+    _demo(pg)
+    assert pg.inner_text("#preview-title") == "Önizleme — pivot sonucu"
+    basliklar = pg.eval_on_selector_all("#grid thead th", "els => els.map(e => e.firstChild.textContent)")
+    assert basliklar[1:] == ["Bölge", "Sabah", "Akşam", "Gece", "Genel Toplam"]
+    turler = pg.eval_on_selector_all("#ds-list .ds-kind", "els => els.map(e => e.textContent)")
+    assert turler[0] == "Kaynak · 6 adım", turler
+    _kume(pg, "Vardiya verisi")
+    assert pg.inner_text("#preview-title") == "Önizleme — 6. adımdan sonra"
+    pg.click("[data-act=add-menu]")
+    pg.click("#add-menu button:has-text('Tekrarları kaldır')")
+    pg.wait_for_selector("#modal:not([hidden])")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#step-list .step-pick[data-i='6']")
+    olcu = pg.evaluate("""() => { const ol = document.querySelector('#step-list'), li = ol.querySelector('.step.active');
+        const a = ol.getBoundingClientRect(), b = li.getBoundingClientRect();
+        return [ol.scrollHeight > ol.clientHeight, b.top >= a.top - 1 && b.bottom <= a.bottom + 1, li.querySelector('.step-pick').dataset.i]; }""")
+    assert olcu == [True, True, "6"], olcu  # liste taşıyor ve yeni adım görünür

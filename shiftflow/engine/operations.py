@@ -1166,6 +1166,49 @@ def _prep_group(df, by, values, label, date_group=None):
     return work, empty_groups
 
 
+# Türkçe alfabe sırası (büyük/küçük harf ayrımsız): "a blok" "Yüksek Raf"tan sonra gelmesin (M42).
+_TR_ALPHABET = "0123456789aâbcçdefgğhıiîjklmnoöprsştuûüvwxyz"
+_TR_RANK = {ch: i for i, ch in enumerate(_TR_ALPHABET)}
+# Bilinen vardiya sırası: pivotta Sabah, Akşam, Gece (alfabetik Akşam, Gece, Sabah değil: M41).
+_SHIFT_ORDERS = (("sabah", "öğle", "öğlen", "akşam", "gece"), ("morning", "day", "afternoon", "evening", "night"))
+
+
+def tr_collate_key(text: str):
+    t = tr_lower(str(text).strip())
+    return tuple(_TR_RANK.get(ch, 1000 + ord(ch)) for ch in t), str(text)
+
+
+def ordered_labels(values) -> list:
+    """Grup/pivot değerlerinin gösterim sırası. Hepsi metinse: bilinen vardiya adlarıysa vardiya
+    sırası, değilse Türkçe alfabe (harf ayrımsız). Değilse (sayı, tarih) gelen sıra korunur."""
+    vals = list(dict.fromkeys(values))
+    if not vals or not all(isinstance(v, str) for v in vals):
+        return vals
+    low = [tr_lower(v.strip()) for v in vals]
+    for order in _SHIFT_ORDERS:
+        if all(x in order for x in low):
+            return sorted(vals, key=lambda v: order.index(tr_lower(v.strip())))
+    return sorted(vals, key=lambda v: (v == EMPTY_LABEL, tr_collate_key(v)))
+
+
+def _order_rows(out, fields):
+    """Satırları alanların gösterim sırasına dizer (kararlı); Genel Toplam en altta kalır."""
+    fields = [f for f in fields if f in out.columns]
+    if not fields or len(out) < 2:
+        return out
+    first = fields[0]
+    is_total = out[first].astype(str) == TOTAL_LABEL
+    body, total = out[~is_total], out[is_total]
+    ranks = []
+    for f in fields:
+        rank = {v: i for i, v in enumerate(ordered_labels(body[f].tolist()))}
+        ranks.append(body[f].map(lambda v, r=rank: r.get(v, len(r))))
+    key = pd.concat(ranks, axis=1)
+    key.columns = range(len(fields))
+    idx = key.sort_values(list(range(len(fields))), kind="stable").index
+    return pd.concat([body.loc[idx], total]).reset_index(drop=True)
+
+
 def _value_name(v):
     return v.get("name") or f"{v['column']} ({AGG_FUNCS.get(v['func'], v['func'])})"
 
@@ -1185,6 +1228,7 @@ def _run_group(inputs, p, label):
             raise ShiftFlowError(f"Aynı hesaplama iki kez eklenmiş: {name}")
         named[name] = pd.NamedAgg(column=v["column"], aggfunc=v["func"])
     out = work.groupby(by, sort=True, dropna=False).agg(**named).reset_index()
+    out = _order_rows(out, by)
     r = OpResult(out)
     r.messages.append(f"{_fmt_n(len(df))} satır {_fmt_n(len(out))} gruba indirildi.")
     out = _sort_top(out, [c for c in out.columns if c not in by][:1], p, r, None)
@@ -1249,6 +1293,16 @@ def _run_pivot(inputs, p, label):
         out = out.reset_index()
     else:
         out = out.reset_index(drop=True)
+    if len(cols) == 1 and len(values) == 1:
+        # Sütun alanı değerleri de aynı sırada: Sabah, Akşam, Gece; Genel Toplam en sağda (M41).
+        src = {_hdr(x): x for x in work[cols[0]].dropna().unique()}
+        heads = [c for c in out.columns if c not in rows and c != TOTAL_LABEL and c in src]
+        order = ordered_labels([src[h] for h in heads])
+        new = {_hdr(x) for x in order}
+        if new == set(heads):
+            rest = [c for c in out.columns if c not in rows and c not in new]
+            out = out[list(rows) + [_hdr(x) for x in order] + rest]
+    out = _order_rows(out, rows)
     # Pivot hücrelerinde değer yoksa adet = 0, diğerleri boş kalır.
     for v in values:
         if v["func"] in ("count", "nunique"):
@@ -1333,8 +1387,12 @@ def _sort_top(out, key_cols, p, r, first_row_field, recompute=False):
 
 register(Operation(
     "pivot", "Pivot", _run_pivot,
-    lambda p: "Pivot: satır [" + ", ".join(p.get("rows", [])) + "], sütun [" + ", ".join(p.get("columns", []))
-              + "], değer [" + ", ".join(_value_name(v) for v in p.get("values", [])) + "]",
+    # Sütun alanı yoksa "sütun []" yazılmaz (M79).
+    lambda p: "Pivot: satır [" + ", ".join(p.get("rows", []))
+              + ("], sütun [" + ", ".join(p.get("columns", [])) if p.get("columns") else "")
+              + "], değer [" + ", ".join(_value_name(v) for v in p.get("values", [])) + "]"
+              + (f" · tarih: {DATE_GROUPS.get(p['date_group'], p['date_group']).lower()}"
+                 if p.get("date_group") not in (None, "", "none") else ""),
     new_dataset=True,
 ))
 

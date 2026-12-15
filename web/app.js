@@ -124,6 +124,7 @@ window.addEventListener("beforeunload", (e) => {
 
 // ================================================================ çizim
 const KIND = { source: "Kaynak", pivot: "Pivot", group: "Grupla", join: "Birleştir", append: "Alt alta", copy: "Kopya" };
+const START_TITLE = { pivot: "pivot sonucu", group: "gruplama sonucu", join: "birleştirme sonucu", append: "alt alta ekleme sonucu" };
 
 // Yeniden çizimde klavye odağı kaybolmasın: seçilen veri kümesi/adım düğmesine geri konur.
 function focusKey() {
@@ -170,7 +171,7 @@ function renderDatasets() {
     li.className = on ? "active" : "";
     li.innerHTML = `<button type="button" class="ds-pick"${on ? ' aria-current="true"' : ""}>
       <span class="ds-name" translate="no" title="${esc(d.name)}">${esc(d.name)}</span>
-      <span class="ds-kind">${esc(KIND[d.origin] || d.origin)}${d.steps ? " · " + d.steps : ""}</span></button>
+      <span class="ds-kind">${esc(KIND[d.origin] || d.origin)}${d.steps ? ` · ${d.steps} adım` : ""}</span></button>
       ${d.origin !== "source" ? `<button class="link-btn del-ds" data-del="${esc(d.name)}" title="Veri kümesini sil" aria-label="'${esc(d.name)}' veri kümesini sil">✕</button>` : ""}`;
     li.querySelector(".ds-pick").onclick = () => {
       pendingError = null;
@@ -239,6 +240,18 @@ function renderSteps() {
   }
 }
 
+// Seçili adım listenin görünen kısmında olsun: eklenen 7. adım kaydırılan listenin altında kalıyordu (M66).
+// Yalnız liste kendi içinde kayar; sayfa kaydırılmaz.
+function revealActiveStep() {
+  const ol = $("#step-list");
+  const li = ol.querySelector(".step.active");
+  if (!li || ol.scrollHeight <= ol.clientHeight) return;
+  const top = li.getBoundingClientRect().top - ol.getBoundingClientRect().top + ol.scrollTop;
+  const bottom = top + li.offsetHeight;
+  if (top < ol.scrollTop) ol.scrollTop = top;
+  else if (bottom > ol.scrollTop + ol.clientHeight) ol.scrollTop = bottom - ol.clientHeight;
+}
+
 async function stepTool(t, index) {
   const ds = ui.focus;
   let r;
@@ -275,7 +288,10 @@ function renderPreview() {
   const grid = $("#grid");
   const p = ui.st.preview;
   const cur = (ui.st.steps || []).find((s) => s.index === ui.upto);
-  $("#preview-title").textContent = cur ? `Önizleme — ${cur.index < 0 ? "başlangıç" : cur.index + 1 + ". adımdan sonra"}` : "Önizleme";
+  // Özet veri kümesinde başlangıç bitmiş özettir: "başlangıç" yazmak yanıltıyordu (M68).
+  const origin = (ui.st.datasets.find((d) => d.name === ui.focus) || {}).origin;
+  const start = START_TITLE[origin] || "başlangıç";
+  $("#preview-title").textContent = cur ? `Önizleme — ${cur.index < 0 ? start : cur.index + 1 + ". adımdan sonra"}` : "Önizleme";
   if (!p) {
     grid.innerHTML = `<tr><td class="empty-state">${esc(ui.st.preview_error || "Bu adımda önizleme yok.")}</td></tr>`;
     $("#preview-count").textContent = "";
@@ -643,6 +659,7 @@ async function submitForm(e) {
   else {
     const atEnd = ui.upto == null || ui.upto >= (ui.st.steps || []).length - 2;
     await refresh({ upto: atEnd ? null : ui.upto + 1 });
+    revealActiveStep();
   }
 }
 
