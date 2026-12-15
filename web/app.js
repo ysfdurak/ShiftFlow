@@ -307,7 +307,7 @@ function renderNotice() {
 // Her işlem: hangi alanları sorduğu + bu alanlardan motor parametresini nasıl kurduğu.
 const OPS = [
   { group: "Temizle ve düzenle" },
-  { op: "filter", title: "Filtre", help: "Koşulu sağlayan satırları tutar.",
+  { op: "filter", title: "Filtre", help: "Koşulu sağlayan satırları tutar. Metinde büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Eşleştir ile aynı kural). Saatli tarih sütununda 'eşittir 03.11.2026' günün tamamını tutar.",
     fields: [{ k: "cond", type: "cond" }],
     build: (v) => ({ conditions: [v.cond], mode: "and" }) },
   { op: "sort", title: "Sırala",
@@ -337,7 +337,7 @@ const OPS = [
       { k: "else", type: "text", label: "Değilse", placeholder: '"Hedef altı"', optional: true }],
     build: (v) => ({ name: v.name, conditions: [v.cond], mode: "and", then: quoteText(v.then), else: quoteText(v.else) }) },
   { group: "Eşleştir ve kontrol et" },
-  { op: "lookup", title: "Eşleştir (DÜŞEYARA)", help: "Başka bir tablodan sütun getirir. Satır sayısı değişmez; bulunamayanlar uyarı olarak gösterilir.",
+  { op: "lookup", title: "Eşleştir (DÜŞEYARA)", help: "Başka bir tablodan sütun getirir. Satır sayısı değişmez; bulunamayanlar uyarı olarak gösterilir. Anahtarda büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Filtre ile aynı kural).",
     fields: [{ k: "table", type: "dataset", label: "Arama tablosu" },
       { k: "key", type: "column", label: "Bu tablodaki anahtar" },
       { k: "key2", type: "tcolumn", label: "Arama tablosundaki anahtar" },
@@ -356,7 +356,7 @@ const OPS = [
     build: (v) => ({ checks: [{ check: v.check, column: v.check === "formula" ? undefined : v.column, min: v.min, max: v.max,
       formula: v.formula, on_fail: v.on_fail }] }) },
   { group: "Özetle (yeni veri kümesi)" },
-  { op: "group", title: "Grupla", derived: true, help: "Seçilen sütunlara göre gruplar ve toplam/adet/ortalama hesaplar.",
+  { op: "group", title: "Grupla", derived: true, help: "Seçilen sütunlara göre gruplar ve toplam/adet/ortalama hesaplar. Değerler yazıldığı gibi gruplanır; farklı yazılışlar uyarıyla gösterilir.",
     fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", default: () => `${ui.focus} grup` },
       { k: "by", type: "columns", label: "Gruplanacak sütunlar" },
       { k: "vcol", type: "column", label: "Hesaplanacak sütun" },

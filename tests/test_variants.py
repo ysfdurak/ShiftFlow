@@ -60,7 +60,10 @@ def test_fix_before_step_and_merge():
     s = Session()
     s.add_source("T", DF)
     s.add_step("T", "filter", {"conditions": [{"column": "Bölge", "op": "eq", "value": "Ege"}]})
-    assert len(s.result("T")) == 2
+    # 'eşittir' harf ve baş/son boşluğu yok sayar (Eşleştir ile aynı kural, M21): Ege, 'Ege ', ' ege', Ege
+    assert len(s.result("T")) == 4
+    # Uyarı yalnız bu kuralın da ayıramadığı iç boşluk farkı için kalır
+    assert list(s.variants_at("T", 0)["Bölge"].values()) == [["Soğuk  Oda", "soğuk oda"]]
     s.fix_variants("T", 0, ["Bölge"])
     steps = s.workflow.dataset("T").steps
     assert [x.op for x in steps] == ["unify", "filter"]
@@ -125,8 +128,9 @@ def _window(qtbot, tmp_path):  # no_modal gerekir
     return win
 
 
-@pytest.mark.parametrize("choice,ops,rows", [("fix", ["unify", "filter"], 4), ("later", ["filter"], 2),
-                                             ("never", ["filter"], 2)])
+# 'eşittir' harf ve baş/son boşluğu yok sayar (M21): üç seçimde de 4 satır; soru iç boşluk farkı (Soğuk  Oda) için gelir.
+@pytest.mark.parametrize("choice,ops,rows", [("fix", ["unify", "filter"], 4), ("later", ["filter"], 4),
+                                             ("never", ["filter"], 4)])
 def test_ui_asks_and_applies_choice(qtbot, tmp_path, monkeypatch, no_modal, choice, ops, rows):
     from shiftflow.ui.main_window import MainWindow
     asked = []

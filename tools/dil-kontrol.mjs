@@ -39,6 +39,9 @@ const ornek = [
   ["Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Uyarıya bakın ↑", "Sample flow set up: 6 steps on 'Vardiya verisi' and two summary tables. See the warning ↑"],
   ["Dil değişince sayfa yeniden yüklenir; yüklediğiniz veri ve akış adımları silinir. Gerekirse önce Excel'e aktarın. Devam edilsin mi?", "Changing the language reloads the page; your uploaded data and flow steps will be deleted. Export to Excel first if needed. Continue?"],
   ["Bu değişiklik 'Personel performansı' veri kümesini bozuyor", "This change breaks dataset 'Personel performansı'"],
+  // Çok gözlü tarama (15 Aralık 2026) ile gelen motor iletileri
+  ["'Tarih' sütununda saat de var; '03.11.2026' günün tamamıyla (00:00–23:59) karşılaştırıldı.",
+   "Column 'Tarih' also has times; '03.11.2026' was compared with the whole day (00:00–23:59)."],
   // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır
   ["Vardiya verisi", "Vardiya verisi"],
   ["Toplanan Adet", "Toplanan Adet"],

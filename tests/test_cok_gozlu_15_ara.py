@@ -85,3 +85,43 @@ def test_adim_kapatilinca_bagli_ozet_eski_sonucu_gostermez():
         s.set_step_enabled("Veri", 1, False)  # Eşleştir kapanırsa 'Ad' kalkar
     assert s.workflow.dataset("Veri").steps[1].enabled
     assert s.result("Özet").set_index("Ad").iloc[:, 0].to_dict() == {"Ayşe": 8, "Mehmet": 7}
+
+
+# ================================================================ ikinci tur (ciddiyet 2)
+def _sample():
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web"))
+    import sfweb
+    return sfweb.sample_frames(0)[0]
+
+
+# ---------------------------------------------------------------- M17
+def test_tarih_saat_sutununda_esittir_gunun_tamamini_eslestirir():
+    """M17: 'Tarih eşittir 03.11.2026' saatli sütunda o günün bütün kayıtlarını tutar ve bunu söyler."""
+    df = _sample()
+    gun = int((df["Tarih"].dt.normalize() == pd.Timestamp("2026-11-03")).sum())
+    assert gun > 0
+    for v in ("03.11.2026", "2026-11-03"):
+        r = run("filter", df, {"conditions": [{"column": "Tarih", "op": "eq", "value": v}]})
+        assert len(r.df) == gun
+        assert any("günün tamamıyla" in m for m in r.messages)
+    ne = run("filter", df, {"conditions": [{"column": "Tarih", "op": "ne", "value": "03.11.2026"}]})
+    assert len(ne.df) == len(df) - gun
+    # Saat yazılırsa tam an aranır
+    an = df["Tarih"].iloc[0].strftime("%d.%m.%Y %H:%M")
+    r = run("filter", df, {"conditions": [{"column": "Tarih", "op": "eq", "value": an}]})
+    assert len(r.df) == int((df["Tarih"] == df["Tarih"].iloc[0]).sum())
+
+
+# ---------------------------------------------------------------- M21
+def test_filtre_esittir_ve_eslestir_ayni_metin_kurali():
+    """M21: Filtre 'eşittir' Eşleştir ile aynı kural: harf ve baştaki/sondaki boşluk fark etmez."""
+    df = pd.DataFrame({"Bölge": ["A Blok", "A Blok ", "a blok", " A BLOK", "B Blok"], "n": range(5)})
+    r = run("filter", df, {"conditions": [{"column": "Bölge", "op": "eq", "value": "A Blok"}]})
+    assert r.df["n"].tolist() == [0, 1, 2, 3]
+    r = run("filter", df, {"conditions": [{"column": "Bölge", "op": "ne", "value": "a blok "}]})
+    assert r.df["n"].tolist() == [4]
+    ref = pd.DataFrame({"Bölge": ["a blok"], "Kat": [1]})
+    lk = run("lookup", [df, ref], {"table": "R", "keys": [["Bölge", "Bölge"]], "columns": [{"column": "Kat"}]})
+    assert lk.df["Kat"].notna().tolist() == [True, True, True, True, False]

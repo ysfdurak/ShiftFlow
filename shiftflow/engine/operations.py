@@ -110,6 +110,11 @@ def _text(series: pd.Series) -> pd.Series:
     return series.map(f)
 
 
+def _has_time_text(text: str) -> bool:
+    """Filtre değerinde saat yazılmış mı ("03.11.2026 08:00")?"""
+    return bool(re.search(r"\d{1,2}:\d{2}", str(text)))
+
+
 def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
     col, op, value = cond.get("column"), cond.get("op"), cond.get("value")
     _need(df, [col], label)
@@ -149,11 +154,17 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
         if pd.isna(target):
             raise TypeMismatchError(f"'{col}' bir tarih sütunu; '{sval}' tarih olarak anlaşılamadı (örn. 31.12.2026).")
         left = s
+        if op in ("eq", "ne") and not _has_time_text(sval):
+            # "Tarih eşittir 03.11.2026": saatli sütunda günün tamamı (00:00–23:59) eşleşir;
+            # yoksa saat 00:00 aranır ve 08:15'teki kayıt hiç tutmaz (çok gözlü tarama M17).
+            left, target = s.dt.normalize(), target.normalize()
     else:
         num_val = _parse_number_text(sval)
         numeric_col = pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)
         if op in ("eq", "ne") and (num_val is None or not numeric_col):
-            t = _text(s)
+            # Metin eşitliği Eşleştir (DÜŞEYARA) ile aynı kural: büyük/küçük harf ve baştaki/sondaki
+            # boşluk fark etmez ('A Blok ' = 'A Blok' = 'a blok'); çok gözlü tarama M21.
+            t = _text(s).str.strip()
             m = t == tr_lower(sval.strip())
             return m if op == "eq" else ~m
         if num_val is None:
@@ -203,6 +214,12 @@ def _run_filter(inputs, p, label):
     r = OpResult(out)
     removed = len(df) - len(out)
     r.messages.append(f"{_fmt_n(removed)} satır elendi, {_fmt_n(len(out))} satır kaldı.")
+    for c in p.get("conditions", []):
+        col = c.get("column")
+        if (c.get("op") in ("eq", "ne") and col in df.columns and pd.api.types.is_datetime64_any_dtype(df[col])
+                and not _has_time_text(c.get("value", "")) and (df[col].dropna().dt.normalize() != df[col].dropna()).any()):
+            r.messages.append(f"'{col}' sütununda saat de var; '{c.get('value')}' günün tamamıyla (00:00–23:59) "
+                              "karşılaştırıldı.")
     if len(out) == 0:
         r.warnings.append("Filtre sonucunda hiç satır kalmadı. Koşulları kontrol edin.")
     return r

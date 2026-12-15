@@ -1745,3 +1745,4 @@ Adres kopyalandı	Address copied
 E-posta programınız açılmazsa adres:	If your email program does not open, the address is:
 Bağlantı açılamadı. Adresi kopyalayıp e-postanıza yapıştırın.	The link could not be opened. Copy the address and paste it into your email.
 ShiftFlow geri bildirimi	ShiftFlow feedback
+{q} sütununda saat de var; {q} günün tamamıyla ({n}:{n}–{n}:{n}) karşılaştırıldı.	Column {q} also has times; {q} was compared with the whole day ({n}:{n}–{n}:{n}).
