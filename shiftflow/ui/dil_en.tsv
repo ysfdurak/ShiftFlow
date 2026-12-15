@@ -1410,6 +1410,18 @@ Excel (.xlsx) veya CSV seçin.	Choose Excel (.xlsx) or CSV.
 Seçilen kaynakta veri bulunamadı (tablo boş).	No data found in the chosen source (the table is empty).
 CSV dosyasının karakter kodlaması tanınamadı.	The character encoding of the CSV file was not recognised.
 Yapıştırılan içerik boş.	The pasted content is empty.
+Bu değişiklik {q} veri kümesini bozuyor: özet {q} sütununu kullanıyor; değişiklikten sonra bu sütun yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: the summary uses column {q}, which no longer exists after the change. Change or delete dataset {q} first.
+Bu değişiklik {q} veri kümesini bozuyor: özet {q} sütunlarını kullanıyor; değişiklikten sonra bu sütunlar yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: the summary uses columns {q}, which no longer exist after the change. Change or delete dataset {q} first.
+Sütun bulunamadı (özet): {q}. Bunu mu demek istediniz: {q}?	Column not found (the summary): {q}. Did you mean {q}?
+Sütun bulunamadı (özet): {q}. Bu noktada böyle bir sütun yok: sütunu üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.	Column not found (the summary): {q}. There is no such column at this point: the step that creates it may come later, or be deleted or turned off.
+Bu değişiklik {q} veri kümesini bozuyor: {n}. adım {q} sütununu kullanıyor; değişiklikten sonra bu sütun yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: step {n} uses column {q}, which no longer exists after the change. Change or delete dataset {q} first.
+Bu değişiklik {q} veri kümesini bozuyor: {n}. adım {q} sütunlarını kullanıyor; değişiklikten sonra bu sütunlar yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: step {n} uses columns {q}, which no longer exist after the change. Change or delete dataset {q} first.
+Sütun bulunamadı ({n}. adım): {q}. Bunu mu demek istediniz: {q}?	Column not found (step {n}): {q}. Did you mean {q}?
+Sütun bulunamadı ({n}. adım): {q}. Bu noktada böyle bir sütun yok: sütunu üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.	Column not found (step {n}): {q}. There is no such column at this point: the step that creates it may come later, or be deleted or turned off.
+Sütun bulunamadı: {q}. Bunu mu demek istediniz: {q}?	Column not found: {q}. Did you mean {q}?
+Sütun bulunamadı: {q}. Bu noktada böyle bir sütun yok: sütunu üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.	Column not found: {q}. There is no such column at this point: the step that creates it may come later, or be deleted or turned off.
+Dosya boş: {q}. İçinde okunacak satır yok.	The file is empty: {q}. There are no rows to read.
+Dosyada başlık satırından başka satır yok: {n} veri satırı okundu.	The file has no rows besides the header: {n} data rows were read.
 Dosya bulunamadı	File not found
 Excel dosyası açılamadı	Could not open the Excel file
 Dosya bozuk, parola korumalı veya başka bir programda kilitli olabilir.	The file may be damaged, password protected or locked by another program.

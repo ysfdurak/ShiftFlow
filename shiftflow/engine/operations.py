@@ -1433,7 +1433,12 @@ def _run_lookup(inputs, p, label):
     dup = rk2.duplicated(keep=False)
     if dup.any():
         n_keys = rk2[dup].nunique()
-        examples = ", ".join(map(str, list(dict.fromkeys(rk2[dup]))[:3]))
+        # Örnek anahtar tablodaki yazılışıyla (P004), karşılaştırma için küçültülmüş hâli (p004) değil (M46).
+        shown = tab[[b for _, b in keys]].apply(lambda row: " + ".join(str(x).strip() for x in row), axis=1)
+        first_spelling = {}
+        for k, o in zip(rk2[dup], shown[dup]):
+            first_spelling.setdefault(k, o)
+        examples = ", ".join(list(first_spelling.values())[:3])
         if p.get("on_duplicate", "first") == "error":
             raise ShiftFlowError(f"Arama tablosunda {n_keys} anahtar birden çok kez geçiyor (örn. {examples}). "
                                  "Hangi satırın kullanılacağı belirsiz.")

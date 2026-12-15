@@ -135,3 +135,72 @@ def test_pivot_sutun_alani_yoksa_etikette_bos_sutun_yok():
     assert "sütun" not in lab and lab.startswith("Pivot: satır [Personel ID], değer [")
     lab = ops.get("pivot").describe({"rows": ["A"], "columns": ["B"], "values": [{"column": "Adet", "func": "sum"}]})
     assert "], sütun [B], değer [" in lab
+
+
+# ---------------------------------------------------------------- Metinler ve iletiler
+def test_bos_ve_yalniz_baslikli_dosya_aciklanir(sf, tmp_path):
+    """M5: boş CSV 'Yapıştırılan içerik boş' değil 'Dosya boş'; yalnız başlıklı dosya kaynak adımında uyarır."""
+    bos = tmp_path / "empty.csv"
+    bos.write_text("", encoding="utf-8")
+    r = sf("load_file", {"path": str(bos), "name": "empty"})
+    assert not r["ok"] and r["error"].startswith("Dosya boş: 'empty.csv'") and "Yapıştırılan" not in r["error"]
+    bas = tmp_path / "headeronly.csv"
+    bas.write_text("Tarih;Adet;Bölge\n", encoding="utf-8")
+    assert sf("load_file", {"path": str(bas), "name": "headeronly"})["ok"]
+    st = sf("state", {"dataset": "headeronly"})
+    assert any("0 veri satırı" in w for w in st["steps"][0]["warnings"]), st["steps"][0]
+
+
+def test_eslestir_tekrar_eden_anahtar_ozgun_yazilisla(sf):
+    """M46: 'birden çok kez geçiyor (örn. P004)': karşılaştırma için küçültülmüş 'p004' değil."""
+    df = pd.DataFrame({"Personel ID": ["P004", "P001"], "n": [1, 2]})
+    ref = pd.DataFrame({"Personel ID": ["P004", "P004 ", "P001"], "Ad": ["a", "b", "c"]})
+    r = _run("lookup", [df, ref], {"table": "R", "keys": [["Personel ID", "Personel ID"]], "columns": [{"column": "Ad"}]})
+    assert any("(örn. P004)" in w for w in r.warnings), r.warnings
+
+
+def test_adim_silme_ve_formul_hatasi_baglamina_gore_anlatilir(sf):
+    """M65: düzenlemede 'Rapor biçimi değişmiş olabilir… yeni dosyada' denmez, adım açıklaması iki kez yazılmaz."""
+    sf("build_demo_flow")
+    r = sf("delete_step", {"dataset": "Vardiya verisi", "index": 1})
+    assert not r["ok"] and "Rapor biçimi" not in r["error"]
+    assert r["error"].count("Grupla:") == 0 and "'Ad Soyad', 'Ekip' sütunlarını kullanıyor" in r["error"]
+    r = sf("move_step", {"dataset": "Vardiya verisi", "index": 2, "delta": 2})
+    assert not r["ok"] and "Rapor biçimi" not in r["error"] and "sütunu üreten adım bundan sonra" in r["error"]
+    r = sf("add_step", {"dataset": "Vardiya verisi", "op": "calc", "params": {"name": "x", "formula": "[toplanan adet]*2"}})
+    assert not r["ok"] and r["error"] == "Sütun bulunamadı (7. adım): 'toplanan adet'. Bunu mu demek istediniz: 'Toplanan Adet'?"
+
+
+def test_yazim_duzeltme_adimin_yerini_soyler(sf):
+    """M71: 'Düzelt' adımın hangi veri kümesine kaçıncı adım olarak eklendiğini döner."""
+    sf("build_demo_flow")
+    r = sf("fix_variants", {"dataset": "Bölge özeti", "index": -1, "columns": ["Bölge"]})
+    assert r["ok"] and (r["dataset"], r["step"], r["merged"]) == ("Vardiya verisi", 7, False)
+    st = sf("state", {"dataset": "Vardiya verisi"})
+    assert st["steps"][7]["op"] == "unify"
+
+
+def test_ornek_gun_bastan_yazilir_ve_kendi_dosyaya_dokunmaz(sf, tmp_path):
+    """M52, M53: örnek verinin vardiya günü baştan bilinir. M34: kişinin dosyası bağlanınca 'ertesi gün' onu
+    örnek veriyle ezmez. M51: önceki güne dönülebilir, ilk günden geriye gidilmez."""
+    sf("build_demo_flow")
+    assert sf("state", {"dataset": "Bölge özeti"})["sample_day"] == "02.11.2026"
+    r = sf("next_day")
+    assert r["date"] == "03.11.2026" and r["changed"] == ["Vardiya verisi", "Personel listesi"]
+    assert sf("next_day", {"delta": -1})["date"] == "02.11.2026"
+    assert not sf("next_day", {"delta": -1})["ok"]
+    p = tmp_path / "personel.csv"
+    p.write_text("Personel ID;Ad Soyad;Ekip\nP001;Deneme Kişi;Toplama 1\n", encoding="utf-8")
+    assert sf("bind_file", {"source": "Personel listesi", "path": str(p)})["ok"]
+    assert sf("next_day")["changed"] == ["Vardiya verisi"]  # kişinin listesi yerinde
+    st = sf("state", {"dataset": "Personel listesi"})
+    assert st["preview"]["rows"] == [["P001", "Deneme Kişi", "Toplama 1"]]
+    sf("reset")
+    sf("load_sample")
+    v = tmp_path / "vardiya.csv"
+    v.write_text("Tarih;Vardiya;Personel ID;Bölge;Sipariş No;Toplanan Adet;Hatalı Adet;Süre (dk)\n"
+                 "09.11.2026 08:00;Sabah;P001;A Blok;SP-1;10;0;5\n", encoding="utf-8")
+    assert sf("bind_file", {"source": "Vardiya verisi", "path": str(v)})["ok"]
+    assert sf("state", {})["sample_day"] is None
+    r = sf("next_day")
+    assert not r["ok"] and "örnek veri" in r["error"]

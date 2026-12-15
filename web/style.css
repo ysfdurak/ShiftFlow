@@ -104,6 +104,9 @@ a { color: var(--accent); }
 .ds-list .ds-kind { font-size: 11px; color: var(--muted); }
 .ds-list .ds-err { color: var(--bad); font-weight: 700; }
 .repeat { padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+.repeat .day-nav { display: flex; gap: 6px; margin: 6px 0; }
+.repeat .day-nav .btn { flex: 1; white-space: normal; }
+.panel-foot { flex-wrap: wrap; }
 
 .step-list { list-style: none; margin: 0; padding: 6px; max-height: calc(100vh - 260px); overflow: auto; }
 .step { border: 1px solid transparent; border-radius: 6px; padding: 8px 8px 8px 10px; cursor: pointer; position: relative; }

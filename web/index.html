@@ -50,6 +50,7 @@
         <button type="button" class="btn" data-act="flow-load" title="'Akışı indir' ile kaydedilen JSON dosyasını açar">Akışı yükle (.json)</button>
         <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
       </div>
+      <div id="welcome-error" class="notice err" role="alert" hidden></div>
       <p id="lazy-note" class="muted small" hidden>İlk işlemde hesaplama motoru (Python, yaklaşık 20 MB) indirilir; Wi-Fi'de açmanız önerilir. Sonraki açılışlar önbellekten gelir.</p>
       <p class="muted small">Örnek veri sentetiktir (gerçek kişi veya şirket verisi değildir). Kendi dosyanızı yüklerseniz dosya bilgisayarınızdan çıkmaz.</p>
     </div>
@@ -62,13 +63,17 @@
       <div class="panel-foot">
         <button type="button" class="btn small" data-act="pick-file" data-input="file2">+ Dosya</button>
         <input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
-        <button class="btn small" data-act="sample-add">+ Örnek veri</button>
+        <button class="btn small" data-act="sample-add" title="Mevcut veri ve adımlar silinir; örnek veriyle boş başlanır">Örnek veriyle yeniden başla</button>
       </div>
       <div class="repeat">
         <h4>Tekrarlanabilirlik</h4>
         <p class="muted small">Ertesi günün verisi gelir, aynı adımlar yeniden çalışır.</p>
-        <button class="btn small wide" data-act="nextday">Yeni günün verisiyle çalıştır</button>
         <p id="day-info" class="muted small"></p>
+        <div class="day-nav">
+          <button class="btn small" data-act="prevday" title="Örnek verinin bir önceki vardiya günü">← Önceki gün</button>
+          <button class="btn small" data-act="nextday" title="Örnek verinin ertesi vardiya günü; kendi dosyanız değişmez">Örnek veri: ertesi gün →</button>
+        </div>
+        <button class="btn small wide" data-act="rebind" title="Seçili kaynak veri kümesine yeni tarihli dosyayı bağlar; adımlar aynı kalır">Seçili kaynağı yeni dosyayla değiştir</button>
       </div>
     </aside>
 

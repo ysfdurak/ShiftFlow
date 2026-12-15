@@ -186,7 +186,16 @@ function renderDatasets() {
   }));
   $("[data-act=undo]").disabled = !ui.st.undo;
   $("[data-act=redo]").disabled = !ui.st.redo;
+  // Örnek verinin günü baştan yazılır (M52) ve vardiya günü olarak (gece vardiyası ertesi sabaha uzanır: M53).
+  const day = ui.st.sample_day;
+  $("#day-info").textContent = day ? `Şu an: ${day} vardiya günü (07:00 → ertesi gün 07:00), örnek veri` : "";
+  $("[data-act=nextday]").disabled = !day || dayBusy;
+  $("[data-act=prevday]").disabled = !day || dayBusy || day === FIRST_DAY;
+  const cur = ui.st.datasets.find((d) => d.name === ui.focus);
+  $("[data-act=rebind]").disabled = !(cur && cur.origin === "source");
 }
+const FIRST_DAY = "02.11.2026";
+let dayBusy = false;
 
 // Üçüncü öğe ekran okuyucu metni: simge aria-hidden, durum yalnız renkte/işarette kalmasın (M59).
 function stepIcon(s) {
@@ -375,15 +384,25 @@ function buildNotice(box) {
     const g = s.variants[c][0];
     return `<b>${esc(c)}</b> sütununda ${g.forms.map((f) => `'${esc(f)}'`).join(", ")}`;
   });
+  // Sonuç cümlesi adımın türüne göre: filtre gruplamaz, yazılışlardan birini kaçırır (M43).
   const where = s.index < 0 ? "Bu özet" : `${s.index + 1}. adım`;
+  const effect = ["filter", "conditional"].includes(s.op)
+    ? `${where} (${s.op === "filter" ? "filtre" : "koşullu sütun"}) bu yazılışları aynı değer saymaz; koşul bazı satırları kaçırabilir.`
+    : ["group", "pivot"].includes(s.op) || s.index < 0 ? `${where} bunları ayrı gruplar olarak hesaplar.`
+    : `${where} bunları ayrı değer olarak işler.`;
   const d = document.createElement("div");
   d.className = "notice warn";
-  d.innerHTML = `<strong>Aynı değerin farklı yazılışları var.</strong> ${parts.join("; ")} ayrı değer sayılıyor. ${where} bunları ayrı gruplar olarak hesaplar.
+  d.innerHTML = `<strong>Aynı değerin farklı yazılışları var.</strong> ${parts.join("; ")} ayrı değer sayılıyor. ${effect}
     <div class="actions"><button class="btn small primary" data-x="fix">Düzelt (yazımı birleştir)</button>
     <button class="btn small" data-x="ignore">Bu adım için sorma</button></div>`;
   d.querySelector("[data-x=fix]").onclick = async () => {
     const r = await cmd("fix_variants", { dataset: ui.focus, index: s.index, columns: cols });
-    if (r.ok) { toast("Önüne 'Yazımı birleştir' adımı eklendi. Geri almak için ↶."); refresh({ upto: null }); }
+    // Adımın gittiği yer söylenir: özetteyken adım girdi veri kümesine eklenir (M71).
+    if (r.ok) {
+      toast(r.merged ? `'${r.dataset}' akışındaki ${r.step}. adıma ('Yazımı birleştir') sütun eklendi. Geri almak için ↶.`
+        : `'${r.dataset}' akışına ${r.step}. adım olarak 'Yazımı birleştir' eklendi. Geri almak için ↶.`, 6000);
+      refresh({ upto: null });
+    }
   };
   d.querySelector("[data-x=ignore]").onclick = async () => {
     const r = await cmd("ignore_variants", { dataset: ui.focus, index: s.index });
@@ -698,13 +717,14 @@ async function loadFlow(input) {
   if (hasWork() && !confirm("Akış yüklenirse mevcut veri ve adımlar silinir. Devam edilsin mi?")) return;
   const text = await file.text();
   const r = await cmd("load_workflow", { json: text }, { quiet: true });
-  if (!r.ok) return showErrorTop(r.error, r.detail);
+  if (!r.ok) return showErrorTop(r.error, r.detail, "Akış yüklenmedi.");
   pendingError = null;
   await refresh({ focus: r.focus });
   toast(r.unbound.length ? "Akış yüklendi. Kaynaklar için önizlemedeki uyarıdan dosya seçin." : "Akış yüklendi.", 6000);
 }
 
 async function uploadFile(input) {
+  $("#welcome-error").hidden = true;
   const file = input.files[0];
   const bind = bindTarget;
   bindTarget = null;
@@ -717,8 +737,8 @@ async function uploadFile(input) {
   const path = await backend.putFile(file.name, bytes);
   let sheet = null;
   if (/\.xls[xm]$/i.test(file.name)) {
-    const sh = await cmd("sheets", { path });
-    if (!sh.ok) return showErrorTop(sh.error);
+    const sh = await cmd("sheets", { path }, { quiet: true });
+    if (!sh.ok) return showErrorTop(sh.error, sh.detail);
     if (sh.sheets.length > 1) {
       const pick = prompt(`Hangi sayfa okunsun?\n${sh.sheets.map((s, i) => `${i + 1}. ${s}`).join("\n")}`, "1");
       if (pick === null) return;
@@ -740,9 +760,13 @@ async function uploadFile(input) {
   await refresh({ focus: r.focus });
 }
 
-function showErrorTop(msg, detail) {
-  if ($("#work").hidden) { alert(msg + (detail ? "\n\n" + detail : "")); return; }
-  showError(msg, detail);
+// Dosya/akış yükleme hatası. Karşılama ekranında (çalışma alanı yokken) sayfa içinde gösterilir: önceden alert()
+// kullanılıyordu, boş ya da bozuk dosya bazı tarayıcılarda ve otomasyonda iz bırakmadan geçiyordu (M5).
+function showErrorTop(msg, detail, title = "Dosya yüklenmedi.") {
+  if (!$("#work").hidden) return showError(msg, detail, title);
+  const box = $("#welcome-error");
+  box.innerHTML = `<strong>${esc(title)}</strong> ${esc(msg)}${detail ? `<span class="detail">${esc(detail)}</span>` : ""}`;
+  box.hidden = false;
 }
 
 function download(bytes, name, type) {
@@ -773,13 +797,25 @@ const ACTIONS = {
     if (r.ok) { pendingError = null; await refresh({ focus: r.focus }); }
   },
   async "sample-add"() { await ACTIONS.sample(); },
-  async nextday() {
-    const r = await cmd("next_day");
-    if (!r.ok) return;
-    $("#day-info").textContent = `Şu an: ${r.date} verisi`;
-    await refresh({ upto: null });
-    toast(`${r.date} günün verisi yüklendi; aynı adımlar yeni veriyle yeniden çalıştı.`, 5000);
+  // Çalışırken düğmeler kapalı: çift tıklama iki gün atlatıyordu (M51). Yalnız örnek veri değişir (M34).
+  async nextday(b, delta = 1) {
+    if (dayBusy) return;
+    dayBusy = true;
+    $("[data-act=nextday]").disabled = $("[data-act=prevday]").disabled = true;
+    try {
+      const r = await cmd("next_day", { delta });
+      if (!r.ok) return;
+      await refresh({ upto: null });
+      const own = ui.st.datasets.find((d) => d.name === ui.focus && d.origin === "source" && !r.changed.includes(d.name));
+      toast([`Örnek veri ${r.date} vardiya gününe geçti (${r.changed.map((n) => `'${n}'`).join(", ")}); aynı adımlar yeniden çalıştı.`,
+        ...(own ? [`'${own.name}' sizin dosyanız, değişmedi; yenilemek için 'Seçili kaynağı yeni dosyayla değiştir'.`] : [])], 6000);
+    } finally {
+      dayBusy = false;
+      if (ui.st) renderDatasets();
+    }
   },
+  async prevday(b) { await ACTIONS.nextday(b, -1); },
+  rebind() { pickFile("bindfile", ui.focus); },
   async undo() { const r = await cmd("undo"); if (r.ok) refresh({ upto: null }); },
   async redo() { const r = await cmd("redo"); if (r.ok) refresh({ upto: null }); },
   "add-menu"() { toggleMenu($("#add-menu").hidden); },

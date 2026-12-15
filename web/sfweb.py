@@ -37,6 +37,7 @@ MAX_UPLOAD_ROWS = 200_000
 
 _session = Session()
 _day = 0  # örnek verinin kaçıncı günü (Yeni günün verisi düğmesi artırır)
+_sample_bound: set[str] = set()  # örnek veriyle dolu kaynaklar (kişinin dosyası bağlanınca çıkar: M34)
 
 
 # ================================================================ örnek veri
@@ -185,6 +186,7 @@ def reset(_=None):
     global _session, _day
     _session = Session()
     _day = 0
+    _sample_bound.clear()
     return {}
 
 
@@ -193,6 +195,7 @@ def load_sample(_=None):
     data, staff = sample_frames(0)
     _session.add_source("Vardiya verisi", data, kind="paste")
     _session.add_source("Personel listesi", staff, kind="paste")
+    _sample_bound.update(_SAMPLE_SOURCES)
     return {"focus": "Vardiya verisi"}
 
 
@@ -202,6 +205,10 @@ def _read_upload(path, sheet):
         df = sio.read_excel_find_header(path, sheet)
     else:
         df = sio.read_source(path, sheet)
+    if len(df) == 0:
+        # Yalnız başlık satırı olan dosya sessizce "0 satır ✓" yükleniyordu (M5): kaynak adımı uyarır.
+        df.attrs["read_warnings"] = list(df.attrs.get("read_warnings", [])) + [
+            "Dosyada başlık satırından başka satır yok: 0 veri satırı okundu."]
     if len(df) > MAX_UPLOAD_ROWS:
         raise ShiftFlowError(f"Demo en fazla {MAX_UPLOAD_ROWS:,} satır kabul eder; dosyada {len(df):,} satır var."
                              .replace(",", "."))
@@ -240,6 +247,7 @@ def bind_file(a):
     """Yüklenen akıştaki bir kaynağa dosya bağlar."""
     df = _read_upload(a["path"], a.get("sheet"))
     _session.bind_source(a["source"], df)
+    _sample_bound.discard(a["source"])
     return {"notes": _read_notes(df)}
 
 
@@ -250,6 +258,7 @@ def bind_sample(_=None):
     for name, df in zip(_SAMPLE_SOURCES, (data, staff)):
         if name in _session.workflow.sources:
             _session.bind_source(name, df)
+            _sample_bound.add(name)
             done.append(name)
     if not done:
         raise ShiftFlowError("Bu akışta örnek veri kaynağı yok; kaynaklar için dosya seçin.")
@@ -292,17 +301,30 @@ def build_demo_flow(a=None):
     return {"focus": p}
 
 
-def next_day(_=None):
-    """Aynı akışı ertesi günün (yeni) örnek verisiyle tekrar çalıştırır."""
+def _day_label(day: int) -> str:
+    return (datetime(2026, 11, 2) + timedelta(days=day)).strftime("%d.%m.%Y")
+
+
+def next_day(a=None):
+    """Aynı akışı ertesi (delta=-1: önceki) günün örnek verisiyle tekrar çalıştırır.
+
+    Yalnız örnek veriyle dolu kaynakları değiştirir; kişinin kendi dosyası değişmez (M34). Örnek
+    veri vardiya günüdür: 07:00'de başlar, gece vardiyası ertesi gün 07:00'ye kadar sürer (M53)."""
     global _day
-    if "Vardiya verisi" not in _session.workflow.sources:
-        raise ShiftFlowError("Bu düğme örnek veriyle çalışır. Önce 'Örnek veriyi yükle' veya 'Örnek akışı kur'.")
-    _day += 1
+    if "Vardiya verisi" not in _sample_bound:
+        raise ShiftFlowError("Bu düğme örnek veriyle çalışır; 'Vardiya verisi' örnek verisi yüklü değil. Kendi "
+                             "kaynağınızı yenilemek için kaynağı seçip 'Seçili kaynağı yeni dosyayla değiştir'i kullanın.")
+    delta = int((a or {}).get("delta", 1))
+    if _day + delta < 0:
+        raise ShiftFlowError(f"Örnek veri {_day_label(0)} vardiya gününden başlar; daha önceki gün yok.")
+    _day += delta
     data, staff = sample_frames(_day)
     _session.bind_source("Vardiya verisi", data)
-    if "Personel listesi" in _session.workflow.sources:
+    changed = ["Vardiya verisi"]
+    if "Personel listesi" in _sample_bound:
         _session.bind_source("Personel listesi", staff)
-    return {"day": _day, "date": (datetime(2026, 11, 2) + timedelta(days=_day)).strftime("%d.%m.%Y")}
+        changed.append("Personel listesi")
+    return {"day": _day, "date": _day_label(_day), "changed": changed}
 
 
 def state(a):
@@ -310,6 +332,8 @@ def state(a):
     names = list(s.workflow.datasets)
     out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None,
            "unbound": s.unbound_sources(),
+           # Örnek verinin vardiya günü baştan yazılır (önceden ilk tıklamaya kadar boştu: M52).
+           "sample_day": _day_label(_day) if "Vardiya verisi" in _sample_bound else None,
            "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources]}
     for n in names:
         ds = s.workflow.datasets[n]
@@ -442,8 +466,7 @@ def delete_dataset(a):
 
 
 def fix_variants(a):
-    _session.fix_variants(a["dataset"], a["index"], a["columns"])
-    return {}
+    return _session.fix_variants(a["dataset"], a["index"], a["columns"]) or {}
 
 
 def ignore_variants(a):

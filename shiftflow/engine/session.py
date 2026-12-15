@@ -25,7 +25,7 @@ import pandas as pd
 from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
-from .errors import Cancelled, JoinConfirmationRequired, ShiftFlowError, WorkflowError
+from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
 from .values import type_kind
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
@@ -71,6 +71,38 @@ class StepFailure(ShiftFlowError):
 
 class UpstreamFailure(ShiftFlowError):
     pass
+
+
+def _edit_error(exc: ShiftFlowError, target: str, focus: str | None) -> ShiftFlowError:
+    """Düzenleme sırasında eksik sütun hatasını bağlamına göre anlatır (çok gözlü tarama M65).
+
+    MissingColumnError "Rapor biçimi değişmiş olabilir…" der: yeni dosyayla çalışırken doğru, ama
+    adım silme/taşıma ya da formül yazımı sırasında yeni dosya yoktur. Adım açıklaması da iki kez
+    yazılıyordu (StepFailure öneki + hata içindeki etiket)."""
+    cause = exc.cause if isinstance(exc, StepFailure) else exc
+    if not isinstance(cause, MissingColumnError):
+        if target != focus and focus:
+            return ShiftFlowError(f"Bu değişiklik '{target}' veri kümesini bozuyor: {exc.message}", detail=exc.detail)
+        return exc
+    cols = ", ".join(f"'{c}'" for c in cause.columns)
+    many = len(cause.columns) > 1
+    hints = [f"'{x}'" for x in cause.suggestions.values() if x]
+    ref, detail = "", cause.detail
+    if isinstance(exc, StepFailure):
+        ref = "özet" if exc.index < 0 else f"{exc.index + 1}. adım"
+        detail = f"{target if exc.index < 0 else ref}: {exc.label}\n{cause.detail}"
+    if target != focus and focus:
+        msg = (f"Bu değişiklik '{target}' veri kümesini bozuyor: {ref or 'özet'} {cols} "
+               f"{'sütunlarını' if many else 'sütununu'} kullanıyor; değişiklikten sonra "
+               f"{'bu sütunlar' if many else 'bu sütun'} yok. Önce '{target}' veri kümesini değiştirin ya da silin.")
+    elif hints:
+        msg = f"Sütun bulunamadı{f' ({ref})' if ref else ''}: {cols}. Bunu mu demek istediniz: {', '.join(hints)}?"
+    else:
+        msg = (f"Sütun bulunamadı{f' ({ref})' if ref else ''}: {cols}. Bu noktada böyle bir sütun yok: sütunu "
+               "üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.")
+    err = ShiftFlowError(msg, detail=detail)
+    err.cause = None
+    return err
 
 
 def _h(*parts) -> str:
@@ -449,11 +481,10 @@ class Session:
                 raise
             except ShiftFlowError as exc:
                 self.workflow = old
-                if t != focus and focus:
-                    raise ShiftFlowError(
-                        f"Bu değişiklik '{t}' veri kümesini bozuyor: {exc.message}", detail=exc.detail
-                    ) from exc
-                raise
+                new = _edit_error(exc, t, focus)
+                if new is exc:
+                    raise
+                raise new from exc
         if self.cancel_event is not None and self.cancel_event.is_set():
             self.workflow = old
             raise Cancelled()
@@ -622,6 +653,7 @@ class Session:
             target, pos = dataset, index
         tds = self.workflow.dataset(target)
         prev_i = (len(tds.steps) if pos is None else pos) - 1
+        merged = prev_i >= 0 and tds.steps[prev_i].op == "unify"
 
         def mut(wf):
             steps = wf.dataset(target).steps
@@ -632,6 +664,9 @@ class Session:
             else:
                 steps.insert(len(steps) if pos is None else pos, Step(op="unify", params={"columns": list(columns)}))
         self._commit(mut, focus=dataset)
+        # Arayüz adımın nereye eklendiğini söyler (M71): kullanıcı Bölge özeti'ndeyken adım Vardiya verisi'ne gider.
+        return {"dataset": target, "step": prev_i + 1 if merged else (len(tds.steps) + 1 if pos is None else pos + 1),
+                "merged": merged}
 
     def ignore_variants(self, dataset: str, index: int):
         """Bu adım için farklı yazılış uyarısını kapatır."""

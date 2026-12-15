@@ -179,6 +179,8 @@ def read_csv(path: str, header: bool = True, delimiter: str | None = None) -> pd
             continue
     if data is None:  # pragma: no cover
         raise DataImportError("CSV dosyasının karakter kodlaması tanınamadı.")
+    if not data.strip():  # "Yapıştırılan içerik boş" dosya için yanlış iletiydi (M5)
+        raise DataImportError(f"Dosya boş: '{os.path.basename(path)}'. İçinde okunacak satır yok.")
     return parse_text_table(data, header=header, delimiter=delimiter)
 
 

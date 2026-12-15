@@ -67,21 +67,23 @@
     return tokens.length && has(key) ? fill(D[key], tokens) : null;
   }
 
+  // Cümle sınırı; kısaltmadan sonra bölünmez: "örn. P020", "Ort. Adet"
+  const SENTENCE = /(?<=(?<![Öö]rn|Ort|vb)\.)\s+(?=\p{Lu}|\d)/u;
   function core(t, depth) {
     if (has(t)) return D[t];
     if (SKIP.test(t) || depth > 4) return t;
     const tpl = template(t);
     if (tpl !== null) return tpl;
     if (/ ·$/.test(t)) return core(t.slice(0, -2), depth + 1) + " ·";
-    if (/[.:]$/.test(t)) {
+    // Birden çok cümlede sondaki nokta atılmaz: yoksa son cümle noktasız aranıyor, sözlükte bulunmuyordu.
+    const sentences = t.split(SENTENCE);
+    if (/[.:]$/.test(t) && sentences.length < 2) {
       const inner = core(t.slice(0, -1), depth + 1);
       if (inner !== t.slice(0, -1)) return inner + t.slice(-1);
     }
     for (const sep of [" · ", " — "]) {
       if (t.includes(sep)) return t.split(sep).map((p) => (p.trim() ? core(p.trim(), depth + 1) : p)).join(sep);
     }
-    // Kısaltmadan sonra bölme: "örn. P020", "Ort. Adet"
-    const sentences = t.split(/(?<=(?<![Öö]rn|Ort|vb)\.)\s+(?=\p{Lu}|\d)/u);
     if (sentences.length > 1) return sentences.map((p) => core(p, depth + 1)).join(" ");
     const i = t.indexOf(": ");
     if (i > 0) return core(t.slice(0, i), depth + 1) + ": " + core(t.slice(i + 2), depth + 1);

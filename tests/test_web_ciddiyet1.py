@@ -193,3 +193,54 @@ def test_onizleme_basligi_adim_sayisi_ve_yeni_adim_gorunur(tarayici, adres):  # 
         const a = ol.getBoundingClientRect(), b = li.getBoundingClientRect();
         return [ol.scrollHeight > ol.clientHeight, b.top >= a.top - 1 && b.bottom <= a.bottom + 1, li.querySelector('.step-pick').dataset.i]; }""")
     assert olcu == [True, True, "6"], olcu  # liste taşıyor ve yeni adım görünür
+
+
+# ---------------------------------------------------------------- Metinler, düğmeler, iletiler
+def test_bos_dosya_karsilamada_ileti_verir(tarayici, adres, tmp_path):  # noqa: F811
+    """M5: karşılamadan yüklenen boş dosya sessizce geçmez; sayfada 'Dosya boş' görünür."""
+    pg = _ac(tarayici, adres)
+    p = tmp_path / "empty.csv"
+    p.write_text("", encoding="utf-8")
+    with pg.expect_file_chooser() as fc:
+        pg.click("[data-act=pick-file][data-input=file]")
+    fc.value.set_files(str(p))
+    pg.wait_for_selector("#welcome-error:not([hidden])")
+    assert "Dosya yüklenmedi." in pg.inner_text("#welcome-error") and "Dosya boş" in pg.inner_text("#welcome-error")
+
+
+def test_ornek_gun_dugmeleri_ve_ileti_metinleri(tarayici, adres):  # noqa: F811
+    """M52/M53: gün baştan, vardiya günü olarak yazılır. M51: çift tıklama bir gün ilerletir.
+    M54: 'Örnek veriyle yeniden başla'. M71: Düzelt bildirimi adımın yerini söyler."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    assert pg.inner_text("#day-info").startswith("Şu an: 02.11.2026 vardiya günü (07:00 → ertesi gün 07:00)")
+    assert pg.inner_text("[data-act=sample-add]") == "Örnek veriyle yeniden başla"
+    assert pg.is_disabled("[data-act=prevday]")
+    pg.dblclick("[data-act=nextday]")
+    pg.wait_for_selector("#day-info:has-text('03.11.2026')")
+    pg.wait_for_timeout(400)
+    assert "03.11.2026" in pg.inner_text("#day-info")
+    pg.click("[data-act=prevday]")
+    pg.wait_for_selector("#day-info:has-text('02.11.2026')")
+    pg.click("#notice [data-x=fix]")
+    pg.wait_for_selector("#toast:has-text('7. adım olarak')")
+    assert "'Vardiya verisi' akışına 7. adım olarak 'Yazımı birleştir' eklendi" in pg.inner_text("#toast")
+
+
+def test_filtre_yazim_uyarisi_filtreye_gore_yazilir(tarayici, adres, tmp_path):  # noqa: F811
+    """M43: filtre adımındaki yazım uyarısı 'ayrı gruplar olarak hesaplar' demez (filtre gruplamaz)."""
+    pg = _ac(tarayici, adres)
+    p = tmp_path / "bolge.csv"
+    p.write_text("Bölge;Adet\nSoğuk Oda;1\nSoğuk  Oda;2\nA Blok;3\n", encoding="utf-8")
+    with pg.expect_file_chooser() as fc:
+        pg.click("[data-act=pick-file][data-input=file]")
+    fc.value.set_files(str(p))
+    pg.wait_for_selector("#ds-list .ds-pick:has-text('bolge')")
+    pg.click("[data-act=add-menu]")
+    pg.click("#add-menu button:has-text('Filtre')")
+    pg.wait_for_selector("#modal:not([hidden])")
+    pg.fill("[data-cond=cond][data-part=value]", "Soğuk Oda")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#notice .notice.warn")
+    metin = pg.inner_text("#notice")
+    assert "(filtre)" in metin and "ayrı gruplar" not in metin, metin
