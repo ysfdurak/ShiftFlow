@@ -124,7 +124,23 @@ window.addEventListener("beforeunload", (e) => {
 // ================================================================ çizim
 const KIND = { source: "Kaynak", pivot: "Pivot", group: "Grupla", join: "Birleştir", append: "Alt alta", copy: "Kopya" };
 
+// Yeniden çizimde klavye odağı kaybolmasın: seçilen veri kümesi/adım düğmesine geri konur.
+function focusKey() {
+  const a = document.activeElement;
+  if (a && a.classList.contains("ds-pick")) return ["ds", a.closest("li").querySelector(".ds-name").textContent];
+  if (a && a.classList.contains("step-pick")) return ["step", a.dataset.i];
+  return null;
+}
+function restoreFocus(k) {
+  if (!k) return;
+  const el = k[0] === "ds"
+    ? [...document.querySelectorAll("#ds-list .ds-pick")].find((b) => b.querySelector(".ds-name").textContent === k[1])
+    : document.querySelector(`#step-list .step-pick[data-i="${k[1]}"]`);
+  if (el) el.focus();
+}
+
 async function refresh(extra = {}) {
+  const fk = focusKey();
   if (extra.focus !== undefined) { ui.focus = extra.focus; ui.upto = null; }
   if (extra.upto !== undefined) ui.upto = extra.upto;
   const st = await cmd("state", { dataset: ui.focus, upto: ui.upto });
@@ -139,24 +155,26 @@ async function refresh(extra = {}) {
   renderSteps();
   renderPreview();
   renderNotice();
+  restoreFocus(fk);
 }
 
 function renderDatasets() {
   const ul = $("#ds-list");
   ul.innerHTML = "";
+  // Her satır bir <button>: Tab sıradakine geçer, Enter/Boşluk seçer. (Önceden li.onkeydown bir ok fonksiyonuyla
+  // `e.key === "Enter" && …` döndürüyordu; Tab'da dönen false olayı iptal ediyor, odak satırda kilitleniyordu: M1.)
   for (const d of ui.st.datasets) {
     const li = document.createElement("li");
-    li.className = d.name === ui.focus ? "active" : "";
-    li.tabIndex = 0;
-    li.innerHTML = `<span class="ds-name" translate="no" title="${esc(d.name)}">${esc(d.name)}</span>
-      <span class="ds-kind">${esc(KIND[d.origin] || d.origin)}${d.steps ? " · " + d.steps : ""}</span>
+    const on = d.name === ui.focus;
+    li.className = on ? "active" : "";
+    li.innerHTML = `<button type="button" class="ds-pick"${on ? ' aria-current="true"' : ""}>
+      <span class="ds-name" translate="no" title="${esc(d.name)}">${esc(d.name)}</span>
+      <span class="ds-kind">${esc(KIND[d.origin] || d.origin)}${d.steps ? " · " + d.steps : ""}</span></button>
       ${d.origin !== "source" ? `<button class="link-btn" data-del="${esc(d.name)}" title="Veri kümesini sil" aria-label="Sil">✕</button>` : ""}`;
-    li.onclick = (e) => {
-      if (e.target.dataset.del) return;
+    li.querySelector(".ds-pick").onclick = () => {
       pendingError = null;
       refresh({ focus: d.name });
     };
-    li.onkeydown = (e) => e.key === "Enter" && li.click();
     ul.appendChild(li);
   }
   ul.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
@@ -199,9 +217,11 @@ function renderSteps() {
     if (s.error) msgs.push(`<div class="step-msg err">${esc(s.error)}</div>`);
     else for (const w of s.warnings.slice(0, 2)) msgs.push(`<div class="step-msg warn">${esc(w)}</div>`);
     if (!s.error && !s.warnings.length) for (const w of (s.ignored || []).slice(0, 2)) msgs.push(`<div class="step-msg ignored">${esc(w)}</div>`);
-    li.innerHTML = `<div class="step-row"><span class="step-icon ${cls}" aria-hidden="true">${ic}</span>
-        <span class="step-label">${num}${esc(s.label)}</span></div>
-      <div class="step-meta">${esc(rowsText(s))}</div>${msgs.join("")}
+    // Adım seçimi bir düğme: klavyeyle Tab ile gelinir, Enter/Boşluk ile önizlenir (M36).
+    li.innerHTML = `<button type="button" class="step-pick" data-i="${s.index}"${s.index === ui.upto ? ' aria-current="step"' : ""}>
+        <span class="step-row"><span class="step-icon ${cls}" aria-hidden="true">${ic}</span>
+        <span class="step-label">${num}${esc(s.label)}</span></span>
+        <span class="step-meta">${esc(rowsText(s))}</span></button>${msgs.join("")}
       ${s.index >= 0 ? `<div class="step-tools">
         <button class="link-btn" data-t="toggle" title="Adımı silmeden kapat/aç">${s.enabled ? "Kapat" : "Aç"}</button>
         <button class="link-btn" data-t="up" ${s.index === 0 ? "disabled" : ""} title="Yukarı taşı">↑</button>
@@ -386,15 +406,37 @@ function buildMenu() {
   const m = $("#add-menu");
   m.innerHTML = OPS.map((o, i) => o.group ? `<h5>${esc(o.group)}</h5>`
     : `<button type="button" data-i="${i}">${esc(o.title)}${o.help ? `<small>${esc(o.help.split(".")[0])}.</small>` : ""}</button>`).join("");
-  m.querySelectorAll("button").forEach((b) => (b.onclick = () => { m.hidden = true; openForm(OPS[+b.dataset.i]); }));
+  m.querySelectorAll("button").forEach((b) => (b.onclick = () => { m.hidden = true; openForm(OPS[+b.dataset.i], $("[data-act=add-menu]")); }));
+}
+
+// "+ Adım ekle" menüsü yukarı açılır; üstte yer yoksa aşağı açılır, ikisine de sığmazsa kendi içinde kayar.
+// Önceden 1366x800'de menünün üstü −265 px'e taşıyor, Filtre ve Sırala ekran dışında kalıyordu (M35).
+function placeMenu(m) {
+  const btn = $("[data-act=add-menu]").getBoundingClientRect();
+  const gap = 8;
+  m.style.maxHeight = "";
+  m.classList.remove("down");
+  const above = btn.top - gap;
+  const below = window.innerHeight - btn.bottom - gap;
+  const need = m.scrollHeight;
+  if (need > above && below > above) m.classList.add("down");
+  m.style.maxHeight = Math.max(120, Math.min(need, m.classList.contains("down") ? below : above)) + "px";
+}
+
+function toggleMenu(open) {
+  const m = $("#add-menu");
+  const b = $("[data-act=add-menu]");
+  m.hidden = !open;
+  b.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) { placeMenu(m); m.querySelector("button")?.focus(); }
 }
 
 let form = null; // {def, cols, tcols, values}
 
-async function openForm(def) {
+async function openForm(def, opener) {
   const res = await cmd("columns", { dataset: ui.focus, upto: ui.upto });
   if (!res.ok) return;
-  form = { def, cols: res.columns, tcols: [], values: {} };
+  form = { def, cols: res.columns, tcols: [], values: {}, opener: opener || document.activeElement };
   for (const f of def.fields) {
     if (f.default) form.values[f.k] = f.default();
   }
@@ -545,11 +587,31 @@ async function submitForm(e) {
 }
 
 function closeForm() {
+  const opener = form && form.opener;
   $("#modal").hidden = true;
   form = null;
+  // Odak diyaloğu açan düğmeye döner (önceden <body>'ye düşüyordu: M37).
+  if (opener && opener.isConnected) opener.focus();
+}
+
+// Diyalog açıkken Tab/Shift+Tab diyaloğun içinde döner (aria-modal tek başına odağı tutmaz: M37).
+function trapFocus(e) {
+  if (e.key !== "Tab" || $("#modal").hidden) return;
+  const items = [...$("#modal-form").querySelectorAll("button, input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+    .filter((el) => !el.disabled && el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  const inside = $("#modal-form").contains(document.activeElement);
+  if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
 }
 
 // ================================================================ dosya
+// Gizli dosya seçiciler görünür düğmelerden açılır: <label> + hidden input klavyeyle açılamıyordu (M4).
+function pickFile(id) {
+  $("#" + id).click();
+}
+
 async function uploadFile(input) {
   const file = input.files[0];
   input.value = "";
@@ -618,7 +680,8 @@ const ACTIONS = {
   },
   async undo() { const r = await cmd("undo"); if (r.ok) refresh({ upto: null }); },
   async redo() { const r = await cmd("redo"); if (r.ok) refresh({ upto: null }); },
-  "add-menu"() { const m = $("#add-menu"); m.hidden = !m.hidden; },
+  "add-menu"() { toggleMenu($("#add-menu").hidden); },
+  "pick-file"(b) { pickFile(b.dataset.input); },
   "modal-cancel"() { closeForm(); },
   async export() {
     const r = await cmd("export", null, { quiet: true });
@@ -635,12 +698,17 @@ const ACTIONS = {
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
-  if (b && ACTIONS[b.dataset.act]) { e.preventDefault(); ACTIONS[b.dataset.act](); return; }
+  if (b && ACTIONS[b.dataset.act]) { e.preventDefault(); ACTIONS[b.dataset.act](b); return; }
   const m = $("#add-menu");
-  if (!m.hidden && !e.target.closest(".add-step")) m.hidden = true;
+  if (!m.hidden && !e.target.closest(".add-step")) toggleMenu(false);
 });
+window.addEventListener("resize", () => { const m = $("#add-menu"); if (!m.hidden) placeMenu(m); });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("#modal").hidden) closeForm(); $("#add-menu").hidden = true; }
+  trapFocus(e);
+  if (e.key === "Escape") {
+    if (!$("#modal").hidden) closeForm();
+    else if (!$("#add-menu").hidden) { toggleMenu(false); $("[data-act=add-menu]").focus(); }
+  }
   if ((e.ctrlKey || e.metaKey) && !$("#work").hidden && $("#modal").hidden && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
     if (e.key === "z") { e.preventDefault(); ACTIONS.undo(); }
     if (e.key === "y") { e.preventDefault(); ACTIONS.redo(); }

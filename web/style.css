@@ -92,6 +92,8 @@ a { color: var(--accent); }
 .ds-list li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
 .ds-list li:hover { background: #f2f4f7; }
 .ds-list li.active { background: var(--accent-soft); }
+.ds-list .ds-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font: inherit; color: inherit;
+  text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
 .ds-list .ds-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-list .ds-kind { font-size: 11px; color: var(--muted); }
 .ds-list .ds-err { color: var(--bad); font-weight: 700; }
@@ -116,14 +118,20 @@ a { color: var(--accent); }
 .step-msg { font-size: 12px; margin: 3px 0 0 26px; }
 .step-msg.warn { color: var(--warn); }
 .step-msg.err { color: var(--bad); }
+.step-pick { display: block; width: 100%; font: inherit; color: inherit; text-align: left; background: none; border: 0;
+  padding: 0; cursor: pointer; }
+.step-pick .step-row { display: flex; }
+.step-pick .step-meta { display: block; }
 .step-msg.ignored { color: var(--muted); font-style: italic; }
 .step-icon.st-ignored { background: #eceef1; color: var(--muted); }
+.step:focus-within .step-tools { display: flex; }
 .step-tools { display: none; gap: 2px; margin: 4px 0 0 22px; }
 .step:hover .step-tools, .step.active .step-tools { display: flex; }
 
 .add-step { position: relative; padding: 10px; border-top: 1px solid var(--line); }
 .menu { position: absolute; left: 10px; right: 10px; bottom: calc(100% - 4px); background: var(--panel); border: 1px solid var(--line);
         border-radius: var(--radius); box-shadow: 0 8px 24px rgba(20, 30, 50, .12); padding: 6px; z-index: 20; max-height: 70vh; overflow: auto; }
+.menu.down { bottom: auto; top: calc(100% - 4px); }
 .menu h5 { margin: 8px 8px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; }
 .menu button { display: block; width: 100%; text-align: left; font: inherit; border: 0; background: none; padding: 6px 8px;
                border-radius: 5px; cursor: pointer; color: var(--ink); }

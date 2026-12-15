@@ -45,7 +45,8 @@
       <div class="actions">
         <button class="btn primary" data-act="demo">Örnek akışı kur</button>
         <button class="btn" data-act="sample">Örnek veriyle boş başla</button>
-        <label class="btn">Kendi dosyanı yükle<input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm" hidden></label>
+        <button type="button" class="btn" data-act="pick-file" data-input="file">Kendi dosyanı yükle</button>
+        <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm" hidden>
       </div>
       <p id="lazy-note" class="muted small" hidden>İlk işlemde hesaplama motoru (Python, yaklaşık 20 MB) indirilir; Wi-Fi'de açmanız önerilir. Sonraki açılışlar önbellekten gelir.</p>
       <p class="muted small">Örnek veri sentetiktir (gerçek kişi veya şirket verisi değildir). Kendi dosyanızı yüklerseniz dosya bilgisayarınızdan çıkmaz.</p>
@@ -57,7 +58,8 @@
       <div class="panel-head"><h3>Veri kümeleri</h3></div>
       <ul id="ds-list" class="ds-list"></ul>
       <div class="panel-foot">
-        <label class="btn small">+ Dosya<input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm" hidden></label>
+        <button type="button" class="btn small" data-act="pick-file" data-input="file2">+ Dosya</button>
+        <input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm" hidden>
         <button class="btn small" data-act="sample-add">+ Örnek veri</button>
       </div>
       <div class="repeat">
@@ -78,7 +80,7 @@
       </div>
       <ol id="step-list" class="step-list"></ol>
       <div class="add-step">
-        <button class="btn primary wide" data-act="add-menu" aria-haspopup="true">+ Adım ekle</button>
+        <button class="btn primary wide" data-act="add-menu" aria-haspopup="true" aria-expanded="false" aria-controls="add-menu">+ Adım ekle</button>
         <div id="add-menu" class="menu" hidden></div>
       </div>
     </section>

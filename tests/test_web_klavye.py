@@ -43,6 +43,88 @@ def _kume(pg, ad):
     pg.wait_for_selector(f"#steps-title:has-text('{ad}')")
 
 
+# ---------------------------------------------------------------- M1
+def test_veri_kumesi_listesinde_tab_ilerler(tarayici, adres):  # noqa: F811
+    """M1: Tab veri kümesi satırında kilitlenmez; listeden çıkıp sonraki denetimlere gider."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    pg.focus("#ds-list .ds-pick")
+    gorulen = [_odak(pg)]
+    for _ in range(8):
+        pg.keyboard.press("Tab")
+        gorulen.append(_odak(pg))
+    assert len(set(gorulen)) >= 6, gorulen
+    assert any("+ Dosya" in g for g in gorulen), gorulen
+    # Enter seçer, odak seçilen satırda kalır
+    pg.focus("#ds-list li:nth-child(2) .ds-pick")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#steps-title:has-text('Personel listesi')")
+    assert "Personel listesi" in _odak(pg)
+
+
+# ---------------------------------------------------------------- M4
+def test_dosya_yukleme_klavyeyle_acilir(tarayici, adres, tmp_path):  # noqa: F811
+    """M4: 'Kendi dosyanı yükle' klavyeyle odaklanır ve Enter dosya seçiciyi açar."""
+    pg = _ac(tarayici, adres)
+    pg.focus("[data-act=sample]")
+    pg.keyboard.press("Tab")
+    assert "Kendi dosyanı yükle" in _odak(pg)
+    p = tmp_path / "k.csv"
+    p.write_text("Ürün;Adet\nKalem;10\n", encoding="utf-8")
+    with pg.expect_file_chooser() as fc:
+        pg.keyboard.press("Enter")
+    fc.value.set_files(str(p))
+    pg.wait_for_selector("#ds-list .ds-pick:has-text('k')")
+
+
+# ---------------------------------------------------------------- M35
+def test_adim_menusu_ekrana_sigar(tarayici, adres):  # noqa: F811
+    """M35: 1366x800'de yalnız kaynak adımıyla '+ Adım ekle' menüsü ekran dışına taşmaz."""
+    pg = _ac(tarayici, adres, 1366, 800)
+    pg.click("[data-act=sample]")
+    pg.wait_for_selector(".step")
+    pg.click("[data-act=add-menu]")
+    r = pg.evaluate("""() => { const b = document.querySelector('#add-menu').getBoundingClientRect();
+                              return [b.top, b.bottom, innerHeight]; }""")
+    assert r[0] >= 0 and r[1] <= r[2], r
+    pg.click("#add-menu button:has-text('Filtre')", timeout=3000)
+    pg.wait_for_selector("#modal:not([hidden])")
+
+
+# ---------------------------------------------------------------- M36
+def test_adimlar_klavyeyle_secilir(tarayici, adres):  # noqa: F811
+    """M36: adımlara Tab ile gelinir, Enter ara adımı önizler."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    _kume(pg, "Vardiya verisi")
+    pg.focus("#step-list .step-pick[data-i='-1']")
+    pg.keyboard.press("Tab")
+    while "step-pick" not in _odak(pg):
+        pg.keyboard.press("Tab")
+    assert "2." in _odak(pg) or "1." in _odak(pg)
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#preview-title:has-text('adımdan sonra')")
+    assert pg.locator("#step-list .step-pick[aria-current]").count() == 1
+
+
+# ---------------------------------------------------------------- M37
+def test_diyalog_odagi_icinde_tutar_ve_escape_ile_geri_verir(tarayici, adres):  # noqa: F811
+    """M37: adım diyaloğunda Tab dışarı çıkmaz; Escape odağı '+ Adım ekle'ye geri verir."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    _kume(pg, "Vardiya verisi")
+    pg.focus("[data-act=add-menu]")
+    pg.keyboard.press("Enter")
+    pg.click("#add-menu button:has-text('Hesaplanan sütun')")
+    pg.wait_for_selector("#modal:not([hidden])")
+    for i in range(25):
+        pg.keyboard.press("Shift+Tab" if i % 7 == 6 else "Tab")
+        assert pg.evaluate("() => document.querySelector('#modal-form').contains(document.activeElement)"), _odak(pg)
+    pg.keyboard.press("Escape")
+    assert pg.locator("#modal").is_hidden()
+    assert "+ Adım ekle" in _odak(pg)
+
+
 # ---------------------------------------------------------------- M14 (ekran)
 def test_sorma_denince_adim_temiz_gorunmez(tarayici, adres):  # noqa: F811
     """M14: 'Bu adım için sorma' sonrası pivot adımı ✓ değil; 'uyarı yok sayıldı' görünür."""
