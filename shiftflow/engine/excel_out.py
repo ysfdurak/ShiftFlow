@@ -34,6 +34,11 @@ import pandas as pd
 from .errors import ExportError, ShiftFlowError
 
 TOTAL_LABEL = "Genel Toplam"
+# Çıktıya yazılan sistem etiketleri; tarayıcı demosu İngilizcede bunları değiştirir (çok gözlü tarama M31).
+LABELS = {"total": "Toplam", "grand_total": TOTAL_LABEL, "notes_sheet": "Uyarılar",
+          "notes_head": ("Veri kümesi", "Adım", "Uyarı")}
+LABELS_EN = {"total": "Total", "grand_total": "Grand Total", "notes_sheet": "Warnings",
+             "notes_head": ("Dataset", "Step", "Warning")}
 CHART_TYPES = {"col": "Sütun", "bar": "Yatay çubuk", "line": "Çizgi", "pie": "Pasta"}
 MAX_CHART_POINTS = 200
 _BAD_SHEET = re.compile(r"[\[\]\:\*\?\/\\]")
@@ -158,7 +163,28 @@ def _summable(name) -> bool:
     return not any(low == s.strip() or low.endswith(s) for s in _ID_SUFFIX)
 
 
-def _add_totals(ws, df, row0, col0):
+_YEAR_NAMES = {"yıl", "yil", "year"}
+
+
+def year_columns(df: pd.DataFrame, extra=()) -> set[str]:
+    """Binlik ayırıcısız yazılacak yıl sütunları: '2.026' değil 2026 (çok gözlü tarama M44).
+
+    Yalnız adı yıl olan ya da YIL()/YEAR() formülüyle üretilen (extra) tam sayı sütunları; değerler
+    1000–9999 arasında olmalı. Adet gibi sayılar binlik ayırıcıyla kalır."""
+    out = set()
+    for c in df.columns:
+        s = df[c]
+        if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
+            continue
+        if str(c) not in extra and str(c).strip().lower() not in _YEAR_NAMES:
+            continue
+        v = s.dropna()
+        if len(v) and (v % 1 == 0).all() and v.between(1000, 9999).all():
+            out.add(str(c))
+    return out
+
+
+def _add_totals(ws, df, row0, col0, label: str = "Toplam", skip=()):
     """Tablonun altına toplam satırı: ALTTOPLAM(109; …) — Excel'de filtrelenince yalnız görünenleri toplar."""
     from openpyxl.styles import Border, Font, Side
     from openpyxl.utils import get_column_letter
@@ -172,14 +198,14 @@ def _add_totals(ws, df, row0, col0):
         cell = ws.cell(row=r, column=col0 + j)
         s = df[c]
         if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
-            if not _summable(c):
+            if not _summable(c) or str(c) in skip:
                 cell.border = top
                 continue
             L = get_column_letter(col0 + j)
             cell.value = f"=SUBTOTAL(109,{L}{first}:{L}{last})"
             cell.number_format = "#,##0" if (s.dropna() % 1 == 0).all() else "#,##0.00"
         elif not label_done:
-            cell.value = "Toplam"
+            cell.value = label
             label_done = True
         cell.font, cell.border = bold, top
 
@@ -200,7 +226,8 @@ def _write_formulas(ws, df: pd.DataFrame, row0: int, col0: int, formulas: dict):
             c.number_format = "General"
 
 
-def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear: bool):
+def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear: bool,
+                 plain=(), grand_total: str = TOTAL_LABEL):
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
 
@@ -212,7 +239,10 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
                     c.value = None
     fill = PatternFill("solid", fgColor="DDE7F0")
     for j, name in enumerate(df.columns):
-        c = ws.cell(row=row0, column=col0 + j, value=str(name))
+        head = str(name)
+        if grand_total != TOTAL_LABEL and (head == TOTAL_LABEL or head.endswith(" | " + TOTAL_LABEL)):
+            head = head[: -len(TOTAL_LABEL)] + grand_total
+        c = ws.cell(row=row0, column=col0 + j, value=head)
         if styled:
             c.font = Font(bold=True)
             c.fill = fill
@@ -223,7 +253,8 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
         s = df.iloc[:, j]
         if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
             vals = s.dropna()
-            num_fmt[j] = "#,##0" if len(vals) == 0 or (vals % 1 == 0).all() else "#,##0.00"
+            num_fmt[j] = "0" if str(c) in plain else (
+                "#,##0" if len(vals) == 0 or (vals % 1 == 0).all() else "#,##0.00")
     for i, row in enumerate(df.itertuples(index=False), start=1):
         for j, v in enumerate(row):
             c = ws.cell(row=row0 + i, column=col0 + j, value=_py(v))
@@ -242,6 +273,8 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
             last = row0 + len(df) - (1 if total and len(df) > 1 else 0)
             ws.auto_filter.ref = f"{get_column_letter(col0)}{row0}:{get_column_letter(col0 + ncols - 1)}{last}"
             if total:
+                if grand_total != TOTAL_LABEL:
+                    ws.cell(row=row0 + len(df), column=col0).value = grand_total
                 for j in range(ncols):
                     ws.cell(row=row0 + len(df), column=col0 + j).font = Font(bold=True)
         filt = 3 if len(df) else 0  # filtre oku başlık hücresinde ~3 karakter yer kaplar
@@ -325,12 +358,12 @@ def _add_chart(ws, df: pd.DataFrame, row0: int, col0: int, spec: dict, sheet_lab
 NOTES_SHEET = "Uyarılar"
 
 
-def _add_notes_sheet(wb, used: set, notes: list, warnings: list):
+def _add_notes_sheet(wb, used: set, notes: list, warnings: list, labels: dict = LABELS):
     """Açık kalan veri uyarılarını (farklı yazılışlar) ayrı sayfaya yazar: okuyan kişi Excel'de de görsün."""
     from openpyxl.styles import Font, PatternFill
-    ws = wb.create_sheet(safe_sheet_name(NOTES_SHEET, used))
+    ws = wb.create_sheet(safe_sheet_name(labels["notes_sheet"], used))
     fill = PatternFill("solid", fgColor="FCE9C8")
-    for j, h in enumerate(("Veri kümesi", "Adım", "Uyarı"), start=1):
+    for j, h in enumerate(labels["notes_head"], start=1):
         c = ws.cell(row=1, column=j, value=h)
         c.font, c.fill = Font(bold=True), fill
     for i, (ds, step, text) in enumerate(notes, start=2):
@@ -344,12 +377,15 @@ def _add_notes_sheet(wb, used: set, notes: list, warnings: list):
 
 
 def write_excel(path: str, sheets: list, protected_paths=(), template: dict | None = None,
-                context: dict | None = None, warnings: list | None = None, notes: list | None = None) -> list[str]:
+                context: dict | None = None, warnings: list | None = None, notes: list | None = None,
+                labels: dict | None = None) -> list[str]:
     """Veri kümelerini sayfalara yazar. Yazılan sayfa adlarını döner.
 
     sheets: [(sayfa adı, tablo)] veya [(sayfa adı, tablo, seçenekler)].
     notes: [(veri kümesi, adım, uyarı)] — varsa ayrı "Uyarılar" sayfasına yazılır.
+    labels: sistem etiketleri (Toplam, Genel Toplam, Uyarılar); varsayılan Türkçe (LABELS).
     """
+    labels = {**LABELS, **(labels or {})}
     from openpyxl import Workbook, load_workbook
 
     warnings = warnings if warnings is not None else []
@@ -398,18 +434,20 @@ def write_excel(path: str, sheets: list, protected_paths=(), template: dict | No
         for c in out.columns:
             if isinstance(out[c].dtype, pd.DatetimeTZDtype):
                 out[c] = out[c].dt.tz_localize(None)
-        _write_table(ws, out, row0, col0, styled=not in_template, clear=in_template)
+        plain = year_columns(out, opts.get("year_columns", ()))
+        _write_table(ws, out, row0, col0, styled=not in_template, clear=in_template, plain=plain,
+                     grand_total=labels["grand_total"])
         if opts.get("formulas"):
             _write_formulas(ws, out, row0, col0, opts["formulas"])
         if opts.get("rules"):
             _add_rules(ws, out, row0, col0, opts["rules"], warnings)
         if opts.get("totals"):
-            _add_totals(ws, out, row0, col0)
+            _add_totals(ws, out, row0, col0, labels["total"], skip=plain)
         if opts.get("chart"):
             _add_chart(ws, out, row0, col0, opts["chart"], sname, warnings)
         written.append(sname)
     if notes:
-        _add_notes_sheet(wb, used, notes, warnings)
+        _add_notes_sheet(wb, used, notes, warnings, labels)
     for cell in (template or {}).get("cells", []) if tpath else []:
         sh = cell.get("sheet")
         if sh not in wb.sheetnames:

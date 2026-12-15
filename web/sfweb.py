@@ -113,6 +113,36 @@ def _cell(v):
     return str(v)
 
 
+def _date_has_time(series) -> bool:
+    v = series.dropna()
+    return bool(len(v)) and bool((v.dt.floor("D") != v).any())
+
+
+def _col_cell(series):
+    """Sütun başına hücre çevirici: tarih-saat sütununda gece yarısı da saatiyle yazılır.
+
+    Önceden her hücre ayrı biçimleniyordu; 00:00'daki değer '03.11.2026' görünüyor, komşuları
+    '02.11.2026 23:00' gibi saatliydi (çok gözlü tarama M76)."""
+    if pd.api.types.is_datetime64_any_dtype(series) and _date_has_time(series):
+        def f(v):
+            if v is None or v is pd.NaT or (isinstance(v, (pd.Timestamp, datetime)) and pd.isna(v)):
+                return None
+            return v.strftime("%d.%m.%Y %H:%M") if isinstance(v, (pd.Timestamp, datetime)) else _cell(v)
+        return f
+    return _cell
+
+
+_YEAR_FORMULA = re.compile(r"^\s*=?\s*(YIL|YEAR)\s*\(", re.IGNORECASE)
+
+
+def _year_columns(dataset, df) -> set:
+    """YIL()/YEAR() ile üretilen ya da adı 'Yıl' olan sütunlar binlik ayırıcısız gösterilir (M44)."""
+    ds = _session.workflow.datasets.get(dataset)
+    made = {str(st.params.get("name")) for st in (ds.steps if ds else [])
+            if st.op == "calc" and _YEAR_FORMULA.match(str(st.params.get("formula", "")))}
+    return excel_out.year_columns(df, made)
+
+
 def _err(exc: Exception) -> dict:
     if isinstance(exc, ShiftFlowError):
         cause = getattr(exc, "cause", None)
@@ -230,16 +260,20 @@ def sheets(a):
     return {"sheets": sio.list_sheets(a["path"])}
 
 
-def build_demo_flow(_=None):
-    """Tek tıkla örnek iş akışı: eşleştir, hesapla, doğrula, pivot."""
+def build_demo_flow(a=None):
+    """Tek tıkla örnek iş akışı: eşleştir, hesapla, doğrula, pivot.
+
+    İngilizce arayüzde formüller İngilizce Excel adlarıyla (ROUND) kurulur; motor iki adı da tanır.
+    Önceden İngilizce demoda adımlar "YUVARLA(…)" gösteriyor, yardım ise ROUND diyordu (M49)."""
+    rnd = "ROUND" if (a or {}).get("lang") == "en" else "YUVARLA"
     load_sample()
     s, d = _session, "Vardiya verisi"
     s.add_step(d, "filter", {"conditions": [{"column": "Toplanan Adet", "op": "gt", "value": "0"}], "mode": "and"})
     s.add_step(d, "lookup", {"table": "Personel listesi", "keys": [["Personel ID", "Personel ID"]],
                              "columns": [{"column": "Ad Soyad", "as": "Ad Soyad"}, {"column": "Ekip", "as": "Ekip"}],
                              "if_missing": "Listede yok", "on_duplicate": "first"})
-    s.add_step(d, "calc", {"name": "Adet/Saat", "formula": "YUVARLA([Toplanan Adet] / [Süre (dk)] * 60; 1)"})
-    s.add_step(d, "calc", {"name": "Hata %", "formula": "YUVARLA([Hatalı Adet] / [Toplanan Adet] * 100; 2)"})
+    s.add_step(d, "calc", {"name": "Adet/Saat", "formula": f"{rnd}([Toplanan Adet] / [Süre (dk)] * 60; 1)"})
+    s.add_step(d, "calc", {"name": "Hata %", "formula": f"{rnd}([Hatalı Adet] / [Toplanan Adet] * 100; 2)"})
     s.add_step(d, "conditional", {"name": "Durum", "conditions": [{"column": "Adet/Saat", "op": "ge", "value": "90"}],
                                   "mode": "and", "then": "\"Hedefte\"", "else": "\"Hedef altı\""})
     s.add_step(d, "validate", {"checks": [{"check": "not_empty", "column": "Personel ID", "on_fail": "stop"},
@@ -305,9 +339,13 @@ def state(a):
     out["upto"] = upto
     try:
         df = s.result(focus, upto)
+        conv = [_col_cell(df[c]) for c in df.columns]
+        years = _year_columns(focus, df)
         out["preview"] = {
-            "columns": [{"name": str(c), "type": type_kind(df[c])} for c in df.columns],
-            "rows": [[_cell(v) for v in row] for row in df.head(PREVIEW_ROWS).itertuples(index=False, name=None)],
+            "columns": [{"name": str(c), "type": type_kind(df[c]), **({"plain": True} if str(c) in years else {})}
+                        for c in df.columns],
+            "rows": [[f(v) for f, v in zip(conv, row)]
+                     for row in df.head(PREVIEW_ROWS).itertuples(index=False, name=None)],
             "total": len(df),
         }
     except ShiftFlowError as exc:
@@ -424,27 +462,55 @@ def step_params(a):
     return {"op": st.op, "params": st.params}
 
 
+def _notes_en(notes):
+    """Uyarılar sayfasının 'Adım' sütunu İngilizcede: başlangıç → start, 3. adım → step 3."""
+    out = []
+    for ds, where, text in notes:
+        where = "start" if where == "başlangıç" else re.sub(r"^(\d+)\. adım$", r"step \1", where)
+        out.append((ds, where, text))
+    return out
+
+
 def export(a):
-    """Seçili veri kümelerini biçimli bir Excel dosyasına yazar (doğrulamalar katı modda)."""
+    """Seçili veri kümelerini biçimli bir Excel dosyasına yazar (doğrulamalar katı modda).
+
+    İngilizce arayüzde (lang=en) sistem etiketleri (Toplam, Genel Toplam, Uyarılar) ve dosya adı
+    İngilizce yazılır (M31); veri ve sütun adları kullanıcınındır, değişmez."""
     a = a or {}
+    en = a.get("lang") == "en"
     names = a.get("datasets") or list(_session.workflow.datasets)
     os.makedirs(WORK_DIR, exist_ok=True)
-    path = os.path.join(WORK_DIR, "ShiftFlow_rapor.xlsx")
+    fname = "ShiftFlow_report.xlsx" if en else "ShiftFlow_rapor.xlsx"
+    path = os.path.join(WORK_DIR, fname)
     _session.strict_validation = True
     try:
         sheets_ = []
         for n in names:
             df = _session.result(n)
-            sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source"}))
+            sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source",
+                                    "year_columns": _year_columns(n, df)}))
         warnings: list[str] = []
-        excel_out.write_excel(path, sheets_, warnings=warnings, notes=_session.export_notes(names))
+        notes = _session.export_notes(names)
+        excel_out.write_excel(path, sheets_, warnings=warnings, notes=_notes_en(notes) if en else notes,
+                              labels=excel_out.LABELS_EN if en else None)
     finally:
         _session.strict_validation = False
-    return {"path": path, "file": "ShiftFlow_rapor.xlsx", "warnings": warnings}
+    return {"path": path, "file": fname, "warnings": warnings}
 
 
-def workflow_json(_=None):
-    return {"json": _session.workflow.to_json()}
+_DEFAULT_FLOW_NAME = "Yeni iş akışı"
+
+
+def workflow_json(a=None):
+    """Akışı JSON olarak verir. İngilizcede varsayılan ad ve dosya adı İngilizce (M31)."""
+    text = _session.workflow.to_json()
+    if (a or {}).get("lang") == "en":
+        if _session.workflow.name == _DEFAULT_FLOW_NAME:
+            d = json.loads(text)
+            d["name"] = "New workflow"
+            text = json.dumps(d, ensure_ascii=False, indent=2)
+        return {"json": text, "file": "ShiftFlow_flow.json"}
+    return {"json": text, "file": "ShiftFlow_akis.json"}
 
 
 COMMANDS = {f.__name__: f for f in (

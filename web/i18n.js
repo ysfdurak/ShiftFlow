@@ -24,7 +24,8 @@
   window.SF_LOCALE = lang === "en" ? "en-US" : "tr-TR";
   document.documentElement.lang = lang;
 
-  const D = lang === "en" ? window.SF_EN || {} : {};
+  // Motor iletileri masaüstü sözlüğünden (i18n-motor-en.js, build_web.py üretir); demonun kendi sözlüğü önceliklidir.
+  const D = lang === "en" ? Object.assign({}, window.SF_EN_MOTOR || {}, window.SF_EN || {}) : {};
   const has = (k) => Object.prototype.hasOwnProperty.call(D, k);
   const PHRASES = Object.keys(D)
     .filter((k) => k.startsWith("@"))
@@ -96,12 +97,16 @@
     return out;
   }
 
+  // Tekil: Türkçe "1 satır" şablondan "1 rows" çıkıyordu (M48). Sayı tam olarak 1 ise isim tekile döner.
+  const PLURAL = /(^|[^\d.,])1 (data warnings|rows|cells|columns|values|steps|warnings|keys|groups|files|errors|records|days|items|times)\b/g;
+  const singular = (t) => t.replace(PLURAL, (all, pre, w) => pre + "1 " + w.slice(0, -1));
+
   /** Metni seçili dile çevirir; Türkçede ya da karşılığı yoksa olduğu gibi döner. */
   function T(s) {
     if (lang !== "en" || typeof s !== "string") return s;
     const t = s.trim();
     if (!t || !/\p{L}/u.test(t)) return s;
-    const r = core(t, 0);
+    const r = singular(core(t, 0));
     return r === t ? s : s.slice(0, s.indexOf(t)) + r + s.slice(s.indexOf(t) + t.length);
   }
   window.SF_T = T;

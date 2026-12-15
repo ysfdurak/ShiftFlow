@@ -6,7 +6,8 @@
 Cloudflare Pages'e (veya herhangi bir statik barındırmaya) yüklenir.
 
 Yapılanlar:
-1. index.html, style.css, app.js, i18n.js, i18n-en.js (İngilizce arayüz) kopyalanır.
+1. index.html, style.css, app.js, i18n.js, i18n-en.js (İngilizce arayüz) kopyalanır;
+   motor iletilerinin İngilizcesi masaüstü sözlüğünden (shiftflow/ui/dil_en.tsv) i18n-motor-en.js olarak üretilir.
 2. Motor (shiftflow/__init__.py + shiftflow/engine/*.py) ve sfweb.py tek bir
    zip'e konur. Windows'a özgü modüller (WMS taraması, açık Excel, e-posta)
    tarayıcıda kullanılmadığı için dahil edilmez.
@@ -44,6 +45,35 @@ WHEELS = ["openpyxl==3.1.5", "et_xmlfile==2.0.0"]
 SKIP = {"wms_probe.py", "excel_live.py", "mailer.py", "library.py", "archive.py", "recovery.py",
         "autorun.py", "package.py"}
 STATIC = ["index.html", "style.css", "app.js", "i18n.js", "i18n-en.js", "_headers"]
+
+
+MOTOR_SOZLUGU = os.path.join(ROOT, "shiftflow", "ui", "dil_en.tsv")
+
+
+def _motor_iletisi(tr: str) -> bool:
+    return not tr.startswith("@") and ("{" in tr or (len(tr) >= 30 and " " in tr))
+
+
+def motor_sozlugu_js(tsv: str = MOTOR_SOZLUGU) -> str:
+    """Masaüstü sözlüğünü (motor iletileri dahil) demonun i18n.js'i için `window.SF_EN_MOTOR` yapar.
+
+    Motorun hata ve uyarı iletileri (Formül anlaşılamadı…, Sütun bulunamadı…) İngilizce demoda Türkçe
+    kalıyordu (çok gözlü tarama M24): demonun sözlüğü yalnız arayüz metnini taşıyordu. Tek kaynak
+    dil_en.tsv; demonun kendi sözlüğü (i18n-en.js) aynı anahtarda önceliklidir. Yalnız ileti
+    (yer tutuculu şablon ya da en az 30 karakterlik cümle) alınır: "Tarih", "Adet" gibi kısa
+    girdiler kullanıcının sütun adlarını da çevirirdi. "@" kalıpları da alınmaz.
+    """
+    d = {}
+    with open(tsv, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            if not line.strip() or line.startswith("#") or "\t" not in line:
+                continue
+            tr, en = line.split("\t", 1)
+            if not _motor_iletisi(tr):
+                continue
+            d[tr.replace("\\n", "\n")] = en.replace("\\n", "\n")
+    return ("/* Üretilen dosya (web/build_web.py → motor_sozlugu_js): kaynak shiftflow/ui/dil_en.tsv. Elle düzenlemeyin. */\n"
+            "window.SF_EN_MOTOR = " + json.dumps(d, ensure_ascii=False, indent=0) + ";\n")
 
 
 def engine_zip(path: str):
@@ -119,6 +149,8 @@ def main(offline_dir: str | None = None):
         src = os.path.join(HERE, f)
         if os.path.exists(src):
             shutil.copy(src, DIST)
+    with open(os.path.join(DIST, "i18n-motor-en.js"), "w", encoding="utf-8") as f:
+        f.write(motor_sozlugu_js())
     engine_zip(os.path.join(DIST, "shiftflow_engine.zip"))
     pyodide(os.path.join(DIST, "pyodide"))
     whl = wheels(os.path.join(DIST, "wheels"), offline_dir)

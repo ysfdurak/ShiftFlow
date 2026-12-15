@@ -247,9 +247,12 @@ async function stepTool(t, index) {
   if (r && r.ok) { pendingError = null; refresh({ upto: null }); }
 }
 
-function fmt(v, type) {
+// Sayılar arayüz dilinin yazımıyla: İngilizcede 1,035 ve 122.7 (önceden her dilde 1.035 ve 122,7: M47).
+// Yıl sütunu (YIL/YEAR ya da adı Yıl) binlik ayırıcısız: 2026, '2.026' değil (M44).
+function fmt(v, type, col = {}) {
   if (v === null || v === undefined || v === "") return null;
-  if (typeof v === "number") return v.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  if (typeof v === "number" && col.plain) return String(v);
+  if (typeof v === "number") return v.toLocaleString(window.SF_LOCALE || "tr-TR", { maximumFractionDigits: 2 });
   if (typeof v === "boolean") return v ? "DOĞRU" : "YANLIŞ";
   return String(v);
 }
@@ -262,6 +265,7 @@ function showSpaces(t) {
 }
 
 const TYPE_LABEL = { number: "123", date: "tarih", text: "abc" };
+const TOTAL = "Genel Toplam";
 
 function renderPreview() {
   const grid = $("#grid");
@@ -276,12 +280,15 @@ function renderPreview() {
   $("#preview-count").textContent = p.total > p.rows.length
     ? `${p.total.toLocaleString(window.SF_LOCALE || "tr-TR")} satırın ilk ${p.rows.length} satırı`
     : `${p.total.toLocaleString(window.SF_LOCALE || "tr-TR")} satır`;
+  // "Genel Toplam" motorun ürettiği etikettir (veri değil): tablo çevrilmediği için burada arayüz diline çevrilir.
+  const T = window.SF_T || ((x) => x);
+  const sys = (name) => (name === TOTAL ? T(TOTAL) : name.endsWith(" | " + TOTAL) ? name.slice(0, -TOTAL.length) + T(TOTAL) : name);
   const head = `<thead><tr><th class="rownum">#</th>${p.columns.map((c) =>
-    `<th>${esc(c.name)}<span class="type">${TYPE_LABEL[c.type] || ""}</span></th>`).join("")}</tr></thead>`;
+    `<th>${esc(sys(c.name))}<span class="type">${TYPE_LABEL[c.type] || ""}</span></th>`).join("")}</tr></thead>`;
   const body = p.rows.map((r, i) => {
-    const total = typeof r[0] === "string" && r[0] === "Genel Toplam";
+    const total = typeof r[0] === "string" && r[0] === TOTAL;
     return `<tr${total ? ' class="total"' : ""}><td class="rownum">${i + 1}</td>${r.map((v, j) => {
-      const t = fmt(v, p.columns[j].type);
+      const t = total && j === 0 ? T(TOTAL) : fmt(v, p.columns[j].type, p.columns[j]);
       const num = typeof v === "number";
       return t === null ? `<td class="empty">—</td>` : `<td${num ? ' class="num"' : ""}>${num ? esc(t) : showSpaces(t)}</td>`;
     }).join("")}</tr>`;
@@ -365,7 +372,7 @@ const OPS = [
     fields: [{ k: "columns", type: "columns", label: "Karşılaştırılacak sütunlar", optional: true }],
     build: (v) => ({ columns: v.columns, keep: "first" }) },
   { group: "Hesapla" },
-  { op: "calc", title: "Hesaplanan sütun", help: "Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * 60; 1)",
+  { op: "calc", title: "Hesaplanan sütun", help: "Excel'e benzer formül: [Sütun] başvurusu; fonksiyonun bağımsız değişkenleri ; ile ayrılır (virgül ondalıktır). Türkçe (YUVARLA, EĞER) ve İngilizce (ROUND, IF) Excel adları çalışır. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * 60; 1)",
     fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "formula", type: "formula", label: "Formül" },
       { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
     build: (v) => ({ name: v.name, formula: v.formula, replace: !!v.replace }) },
@@ -507,7 +514,7 @@ async function renderForm() {
     } else if (f.type === "formula") {
       html.push(`<div class="field">${lab}<textarea id="${id}" data-k="${f.k}" spellcheck="false">${esc(v ?? "")}</textarea>
         <div class="chips" translate="no">${cols.map((c) => `<button type="button" class="chip" data-ins="${esc(c.name)}">${esc(c.name)}</button>`).join("")}</div>
-        <div class="hint">Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN…</div></div>`);
+        <div class="hint">Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN… İngilizce adlar (ROUND, IF, AND, OR) da çalışır.</div></div>`);
     } else if (f.type === "select") {
       const map = typeof f.options === "function" ? f.options() : f.options;
       if (v === undefined) values[f.k] = Object.keys(map)[0];
@@ -705,7 +712,7 @@ function download(bytes, name, type) {
 const ACTIONS = {
   async demo() {
     if (hasWork() && !confirm("Örnek akış kurulursa mevcut veri ve adımlar silinir. Devam edilsin mi?")) return;
-    const r = await cmd("build_demo_flow");
+    const r = await cmd("build_demo_flow", { lang: window.SF_LANG === "en" ? "en" : "tr" });
     if (r.ok) {
       pendingError = null;
       await refresh({ focus: r.focus });
@@ -732,15 +739,15 @@ const ACTIONS = {
   "flow-load"() { pickFile("flowfile"); },
   "modal-cancel"() { closeForm(); },
   async export() {
-    const r = await cmd("export", null, { quiet: true });
+    const r = await cmd("export", { lang: window.SF_LANG === "en" ? "en" : "tr" }, { quiet: true });
     if (!r.ok) return showError(r.error, r.detail, "Excel dosyası oluşturulmadı.");
     const bytes = await backend.getFile(r.path);
     download(bytes, r.file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     toast(r.warnings.length ? "Excel indirildi. Uyarılar: " + r.warnings.join(" ") : "Excel dosyası indirildi (her veri kümesi ayrı sayfada).");
   },
   async "flow-json"() {
-    const r = await cmd("workflow_json");
-    if (r.ok) download(new TextEncoder().encode(r.json), "ShiftFlow_akis.json", "application/json");
+    const r = await cmd("workflow_json", { lang: window.SF_LANG === "en" ? "en" : "tr" });
+    if (r.ok) download(new TextEncoder().encode(r.json), r.file, "application/json");
   },
 };
 

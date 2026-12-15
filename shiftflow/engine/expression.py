@@ -80,6 +80,11 @@ def tokenize(expr: str) -> list[Tok]:
                 hint = " Tırnak kapanmamış olabilir."
             elif rest.startswith("["):
                 hint = " Köşeli parantez kapanmamış olabilir."
+            elif rest.startswith(","):
+                # İngilizce Excel alışkanlığı: ROUND(x, 1). Virgül ondalık ayırıcı olduğu için ';' gerekir (M23).
+                hint = " Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır)."
+            elif rest.startswith("%"):
+                hint = " Yüzde işareti (%) formülde kullanılmaz; /100 yazın, örn. [Toplanan Adet] * 10 / 100."
             raise formula_error(
                 f"Formül anlaşılamadı, şu kısımda sorun var: '{rest[:20]}'.{hint} "
                 "Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; "
