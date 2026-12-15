@@ -9,6 +9,31 @@ import pandas as pd
 
 _DATE_RE = r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}(\s+\d{1,2}:\d{2}(:\d{2})?)?$"
 _NUM_RE = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
+# Yıl başta (ISO 2026-11-02, 2026/11/02): her zaman yıl-ay-gün okunur.
+_YEAR_FIRST_RE = r"^\d{4}[./-]\d{1,2}[./-]\d{1,2}(?:[ T]|$)"
+
+
+def parse_dates(values):
+    """Tarih metnini tarihe çevirir: gg.aa.yyyy gün başta, yyyy-aa-gg (ISO) yıl başta.
+
+    pandas'ın ``dayfirst=True`` seçeneği ISO metne de uygulanır ve
+    "2026-11-02"yi 11 Şubat okur; bu yüzden yıl başta olan değerler ayrıca
+    ``dayfirst=False`` ile çözülür. Tek değer verilirse tek Timestamp (ya da NaT) döner.
+    Çevrilemeyen değer NaT olur.
+    """
+    scalar = not isinstance(values, pd.Series)
+    s = pd.Series([values]) if scalar else values
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return s.iloc[0] if scalar else s
+    txt = s.astype("string").str.strip()
+    txt = txt.mask(txt.eq(""))
+    ymd = txt.str.match(_YEAR_FIRST_RE).fillna(False).astype(bool)
+    out = pd.to_datetime(txt.mask(ymd), dayfirst=True, errors="coerce", format="mixed")
+    if ymd.any():
+        iso = pd.to_datetime(txt[ymd], dayfirst=False, yearfirst=True, errors="coerce", format="mixed")
+        out[ymd] = iso
+    out.index = s.index
+    return out.iloc[0] if scalar else out
 
 
 def _parse_number_text(text: str):
@@ -121,7 +146,7 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0) -> pd.DataFrame:
         sample = filled.head(2000)
         stxt = sample.astype(str).str.strip()
         if stxt.str.match(_DATE_RE).all():
-            parsed = pd.to_datetime(s.astype("string").str.strip(), dayfirst=True, errors="coerce", format="mixed")
+            parsed = parse_dates(s)
             if parsed[~is_empty(s)].notna().all():
                 out[col] = parsed
                 continue
@@ -145,9 +170,9 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0) -> pd.DataFrame:
             out[col] = full
             continue
         if txt.str.match(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}").all():
-            parsed = pd.to_datetime(txt, dayfirst=True, errors="coerce")
+            parsed = parse_dates(txt)
             if parsed.notna().all():
-                out[col] = pd.to_datetime(s.astype("string").str.strip(), dayfirst=True, errors="coerce")
+                out[col] = parse_dates(s)
     return out
 
 

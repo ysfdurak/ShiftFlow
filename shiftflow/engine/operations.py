@@ -20,6 +20,7 @@ from .errors import JoinConfirmationRequired, MissingColumnError, ShiftFlowError
 from .values import (
     _parse_number_text,
     is_empty,
+    parse_dates,
     normalize_key,
     to_number,
     tr_lower,
@@ -144,7 +145,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
 
     # eşitlik ve büyüklük karşılaştırmaları
     if pd.api.types.is_datetime64_any_dtype(s):
-        target = pd.to_datetime(sval, dayfirst=True, errors="coerce")
+        target = parse_dates(sval.strip())
         if pd.isna(target):
             raise TypeMismatchError(f"'{col}' bir tarih sütunu; '{sval}' tarih olarak anlaşılamadı (örn. 31.12.2026).")
         left = s
@@ -413,7 +414,7 @@ def _run_convert(inputs, p, label):
         elif pd.api.types.is_numeric_dtype(s):
             conv = pd.to_datetime(s, unit="D", origin="1899-12-30", errors="coerce")  # Excel seri tarihi
         else:
-            conv = pd.to_datetime(s.astype("string").str.strip(), dayfirst=True, errors="coerce", format="mixed")
+            conv = parse_dates(s)
         bad = int((conv.isna() & ~is_empty(s)).sum())
         out[col] = conv
     else:
@@ -1086,7 +1087,7 @@ _WEEKDAYS = ["1 Pzt", "2 Sal", "3 Çar", "4 Per", "5 Cum", "6 Cmt", "7 Paz"]
 
 def _date_group(s: pd.Series, how: str) -> pd.Series:
     """Tarih/saat sütununu Excel pivotundaki gibi gruplar (metin etiketler, doğal sırada)."""
-    d = s if pd.api.types.is_datetime64_any_dtype(s) else pd.to_datetime(s, errors="coerce", dayfirst=True)
+    d = s if pd.api.types.is_datetime64_any_dtype(s) else parse_dates(s)
     if how == "hour":
         out = d.dt.hour.map(lambda h: None if pd.isna(h) else f"{int(h):02d}:00")
     elif how == "day":
@@ -1116,8 +1117,7 @@ def _apply_date_groups(df, fields, how):
         is_date = pd.api.types.is_datetime64_any_dtype(s)
         if not is_date and not pd.api.types.is_numeric_dtype(s):
             sample = s.dropna().astype(str).head(50)
-            is_date = len(sample) > 0 and pd.to_datetime(sample, errors="coerce", dayfirst=True,
-                                                         format="mixed").notna().mean() >= 0.9
+            is_date = len(sample) > 0 and parse_dates(sample).notna().mean() >= 0.9
         if is_date:
             out[c] = _date_group(s, how)
             done.append(c)
@@ -1463,7 +1463,7 @@ def _run_period_filter(inputs, p, label):
     _need(df, [col], label)
     s = df[col]
     if not pd.api.types.is_datetime64_any_dtype(s):
-        conv = pd.to_datetime(s.astype("string").str.strip(), dayfirst=True, errors="coerce", format="mixed")
+        conv = parse_dates(s)
         if conv.isna().all() and (~is_empty(s)).any():
             raise TypeMismatchError(f"'{col}' sütunu tarih/saat içermiyor; dönem filtresi uygulanamaz.")
         s = conv

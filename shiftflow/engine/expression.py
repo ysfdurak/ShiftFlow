@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import to_number, tr_lower, tr_title, tr_upper
+from .values import parse_dates, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -513,9 +513,9 @@ def _compare(a, b, op, ctx):
     if _is_datelike(a) or _is_datelike(b):
         x, y = a, b
         if isinstance(x, str):
-            x = pd.to_datetime(x, dayfirst=True, errors="coerce")
+            x = parse_dates(x)
         if isinstance(y, str):
-            y = pd.to_datetime(y, dayfirst=True, errors="coerce")
+            y = parse_dates(y)
         x, y = ctx.series(x), ctx.series(y)
     elif _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
         x, y = ctx.series(ctx.num(a)), ctx.series(ctx.num(b))
@@ -564,7 +564,7 @@ def _dt(v, ctx, fname):
     s = ctx.series(v)
     if pd.api.types.is_datetime64_any_dtype(s):
         return s
-    conv = pd.to_datetime(_text_series(s, ctx.index).replace("", None), dayfirst=True, errors="coerce", format="mixed")
+    conv = parse_dates(_text_series(s, ctx.index))
     if conv.isna().all() and s.notna().any():
         raise TypeMismatchError(f"{fname}: tarih bekleniyor.")
     return conv
