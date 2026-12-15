@@ -43,6 +43,21 @@ class StepStatus:
     warnings: list[str] = field(default_factory=list)
     error: ShiftFlowError | None = None
     variants: dict = field(default_factory=dict)  # {sütun: {en_sık: [yazılışlar]}}
+    # "Bu adım için sorma" ile gizlenen yazım uyarıları: adım temiz (✓) sayılmasın, çıktıya da gitsin.
+    ignored: list[str] = field(default_factory=list)
+
+
+IGNORED_PREFIX = "Uyarı yok sayıldı ('Bu adım için sorma'): "
+
+
+def _variant_status(df, op: str, params: dict):
+    """(bulunan yazılışlar, uyarı satırları, yok sayılan uyarı satırları)."""
+    found = variants.check(df, op, params)
+    ignored = []
+    if params.get("ignore_variants"):
+        hidden = variants.check(df, op, {k: v for k, v in params.items() if k != "ignore_variants"})
+        ignored = [IGNORED_PREFIX + x for x in variants.describe(hidden)]
+    return found, variants.describe(found), ignored
 
 
 class StepFailure(ShiftFlowError):
@@ -316,8 +331,9 @@ class Session:
                 st.rows_before = sum(len(x) for x in inputs) if o.type == "append" else len(inputs[0])
                 st.messages, st.warnings = res.messages, list(res.warnings)
                 if inputs:
-                    st.variants = variants.check(inputs[0], o.type, o.params)
-                    st.warnings += variants.describe(st.variants)
+                    st.variants, vwarn, st.ignored = _variant_status(inputs[0], o.type, o.params)
+                    st.warnings += vwarn
+                    st.messages = list(st.messages) + st.ignored
             st.rows_after, st.cols_after = len(df), df.shape[1]
             self._cache_put(sig, (df, st))
         statuses.append(st)
@@ -359,10 +375,10 @@ class Session:
                     res = op.run([df] + extra, params, label)
                 except ShiftFlowError as exc:
                     raise StepFailure(name, idx, label, exc) from exc
-                found = variants.check(df, step.op, step.params)
+                found, vwarn, ignored = _variant_status(df, step.op, step.params)
                 st = StepStatus(label=label, rows_before=len(df), rows_after=len(res.df),
-                                cols_after=res.df.shape[1], messages=res.messages,
-                                warnings=list(res.warnings) + variants.describe(found), variants=found)
+                                cols_after=res.df.shape[1], messages=list(res.messages) + ignored,
+                                warnings=list(res.warnings) + vwarn, variants=found, ignored=ignored)
                 df = res.df
                 self._cache_put(sig, (df, st))
             statuses.append(st)
@@ -861,4 +877,21 @@ class Session:
         rs = self.workflow.run_settings
         protected = self.source_paths() + ([rs["template"]["path"]] if rs.get("template", {}).get("path") else [])
         return sio.write_excel(path, sheets, protected_paths=protected, template=rs.get("template"),
-                               context=context, warnings=warnings)
+                               context=context, warnings=warnings, notes=self.export_notes([it[0] for it in items]))
+
+    def export_notes(self, datasets: list[str]) -> list[tuple[str, str, str]]:
+        """Çıktıya taşınacak yazım uyarıları: (veri kümesi, adım, uyarı).
+
+        Ekranda "Aynı değerin farklı yazılışları var" denen tablo Excel'de notsuz çıkıyordu;
+        "Bu adım için sorma" ile gizlenen uyarı da burada "yok sayıldı" diye yazılır (M13, M14)."""
+        out = []
+        for ds in dict.fromkeys(datasets):
+            try:
+                sts = self._compute(ds, None)[1]
+            except ShiftFlowError:
+                continue
+            for i, st in enumerate(sts):
+                where = "başlangıç" if i == 0 else f"{i}. adım"
+                for w in variants.describe(st.variants) + list(st.ignored):
+                    out.append((ds, where, w))
+        return out

@@ -236,7 +236,14 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
     if styled:
         ws.freeze_panes = ws.cell(row=row0 + 1, column=col0)
         if len(df):
-            ws.auto_filter.ref = f"{get_column_letter(col0)}{row0}:{get_column_letter(col0 + ncols - 1)}{row0 + len(df)}"
+            # Pivot/grup "Genel Toplam" satırı filtre aralığına girmez: Excel'de sıralanınca
+            # toplam verinin arasına karışıyordu (çok gözlü tarama M12). Satır kalın yazılır.
+            total = str(df.iloc[-1, 0]) == TOTAL_LABEL
+            last = row0 + len(df) - (1 if total and len(df) > 1 else 0)
+            ws.auto_filter.ref = f"{get_column_letter(col0)}{row0}:{get_column_letter(col0 + ncols - 1)}{last}"
+            if total:
+                for j in range(ncols):
+                    ws.cell(row=row0 + len(df), column=col0 + j).font = Font(bold=True)
         filt = 3 if len(df) else 0  # filtre oku başlık hücresinde ~3 karakter yer kaplar
         for j, col in enumerate(df.columns):
             sample = [_shown_len(v, num_fmt.get(j)) for v in df[col].head(200) if not pd.isna(v)]
@@ -315,11 +322,33 @@ def _add_chart(ws, df: pd.DataFrame, row0: int, col0: int, spec: dict, sheet_lab
     ws.add_chart(ch, anchor)
 
 
+NOTES_SHEET = "Uyarılar"
+
+
+def _add_notes_sheet(wb, used: set, notes: list, warnings: list):
+    """Açık kalan veri uyarılarını (farklı yazılışlar) ayrı sayfaya yazar: okuyan kişi Excel'de de görsün."""
+    from openpyxl.styles import Font, PatternFill
+    ws = wb.create_sheet(safe_sheet_name(NOTES_SHEET, used))
+    fill = PatternFill("solid", fgColor="FCE9C8")
+    for j, h in enumerate(("Veri kümesi", "Adım", "Uyarı"), start=1):
+        c = ws.cell(row=1, column=j, value=h)
+        c.font, c.fill = Font(bold=True), fill
+    for i, (ds, step, text) in enumerate(notes, start=2):
+        ws.cell(row=i, column=1, value=str(ds))
+        ws.cell(row=i, column=2, value=str(step))
+        ws.cell(row=i, column=3, value=str(text))
+    ws.column_dimensions["A"].width = 24
+    ws.column_dimensions["B"].width = 12
+    ws.column_dimensions["C"].width = 110
+    warnings.append(f"{len(notes)} veri uyarısı '{ws.title}' sayfasına yazıldı (farklı yazılışlar ayrı gruplanmış olabilir).")
+
+
 def write_excel(path: str, sheets: list, protected_paths=(), template: dict | None = None,
-                context: dict | None = None, warnings: list | None = None) -> list[str]:
+                context: dict | None = None, warnings: list | None = None, notes: list | None = None) -> list[str]:
     """Veri kümelerini sayfalara yazar. Yazılan sayfa adlarını döner.
 
     sheets: [(sayfa adı, tablo)] veya [(sayfa adı, tablo, seçenekler)].
+    notes: [(veri kümesi, adım, uyarı)] — varsa ayrı "Uyarılar" sayfasına yazılır.
     """
     from openpyxl import Workbook, load_workbook
 
@@ -379,6 +408,8 @@ def write_excel(path: str, sheets: list, protected_paths=(), template: dict | No
         if opts.get("chart"):
             _add_chart(ws, out, row0, col0, opts["chart"], sname, warnings)
         written.append(sname)
+    if notes:
+        _add_notes_sheet(wb, used, notes, warnings)
     for cell in (template or {}).get("cells", []) if tpath else []:
         sh = cell.get("sheet")
         if sh not in wb.sheetnames:

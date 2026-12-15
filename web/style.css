@@ -116,6 +116,8 @@ a { color: var(--accent); }
 .step-msg { font-size: 12px; margin: 3px 0 0 26px; }
 .step-msg.warn { color: var(--warn); }
 .step-msg.err { color: var(--bad); }
+.step-msg.ignored { color: var(--muted); font-style: italic; }
+.step-icon.st-ignored { background: #eceef1; color: var(--muted); }
 .step-tools { display: none; gap: 2px; margin: 4px 0 0 22px; }
 .step:hover .step-tools, .step.active .step-tools { display: flex; }
 

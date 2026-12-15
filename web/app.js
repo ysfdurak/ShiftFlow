@@ -172,6 +172,8 @@ function stepIcon(s) {
   if (s.error) return ["st-err", "✕"];
   if (!s.enabled) return ["st-off", "–"];
   if (s.warnings.length) return ["st-warn", "!"];
+  // "Bu adım için sorma" uyarıyı gizler ama sorun yerinde durur: adım temiz (✓) görünmez (M14).
+  if ((s.ignored || []).length) return ["st-ignored", "!"];
   return ["st-ok", "✓"];
 }
 
@@ -196,6 +198,7 @@ function renderSteps() {
     const msgs = [];
     if (s.error) msgs.push(`<div class="step-msg err">${esc(s.error)}</div>`);
     else for (const w of s.warnings.slice(0, 2)) msgs.push(`<div class="step-msg warn">${esc(w)}</div>`);
+    if (!s.error && !s.warnings.length) for (const w of (s.ignored || []).slice(0, 2)) msgs.push(`<div class="step-msg ignored">${esc(w)}</div>`);
     li.innerHTML = `<div class="step-row"><span class="step-icon ${cls}" aria-hidden="true">${ic}</span>
         <span class="step-label">${num}${esc(s.label)}</span></div>
       <div class="step-meta">${esc(rowsText(s))}</div>${msgs.join("")}

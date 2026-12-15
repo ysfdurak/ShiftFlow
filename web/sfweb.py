@@ -134,6 +134,7 @@ def _status(st, index: int) -> dict:
         "warnings": list(st.warnings or []),
         "error": None if st.error is None else (st.error.message if isinstance(st.error, ShiftFlowError) else str(st.error)),
         "variants": {c: [{"keep": k, "forms": forms} for k, forms in g.items()] for c, g in found.items()},
+        "ignored": list(getattr(st, "ignored", []) or []),
     }
 
 
@@ -397,7 +398,7 @@ def export(a):
             df = _session.result(n)
             sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source"}))
         warnings: list[str] = []
-        excel_out.write_excel(path, sheets_, warnings=warnings)
+        excel_out.write_excel(path, sheets_, warnings=warnings, notes=_session.export_notes(names))
     finally:
         _session.strict_validation = False
     return {"path": path, "file": "ShiftFlow_rapor.xlsx", "warnings": warnings}

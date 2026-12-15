@@ -229,6 +229,8 @@ window.SF_EN = {
 "{q} sütununda {n} hücre tarih olarak okunamadı ve boş bırakıldı: satır {n} ({q}). Sütun tarih olarak kaldı.": "{n} cells in column {q} could not be read as dates and were left empty: row {n} ({q}). The column stays a date column.",
 "{q} sütununda {n} hücre tarih olarak okunamadı ve boş bırakıldı: satır {n} … ({q}). Sütun tarih olarak kaldı.": "{n} cells in column {q} could not be read as dates and were left empty: row {n} … ({q}). The column stays a date column.",
 "{q} sütununda saat de var; {q} günün tamamıyla ({n}:{n}–{n}:{n}) karşılaştırıldı.": "Column {q} also has times; {q} was compared with the whole day ({n}:{n}–{n}:{n}).",
+"Uyarı yok sayıldı ({q})": "Warning ignored ({q})",
+"{n} veri uyarısı {q} sayfasına yazıldı (farklı yazılışlar ayrı gruplanmış olabilir).": "{n} data warnings were written to the {q} sheet (different spellings may be grouped separately).",
 "Filtre sonucunda hiç satır kalmadı. Koşulları kontrol edin.": "No rows are left after the filter. Check the conditions.",
 "Rapor biçimi değişmiş olabilir; sütun adının yeni dosyada farklı yazılıp yazılmadığını kontrol edin.": "The report layout may have changed; check whether the column name is spelled differently in the new file.",
 "Bu düğme örnek veriyle çalışır. Önce 'Örnek veriyi yükle' veya 'Örnek akışı kur'.": "This button works with the sample data. First choose 'Start empty with sample data' or 'Set up the sample flow'.",

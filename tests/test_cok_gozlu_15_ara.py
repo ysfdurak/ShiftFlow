@@ -137,6 +137,61 @@ def test_tarih_sutununda_tek_metin_hucre_sutunu_metne_cevirmez(tmp_path):
     # Çoğu metin olan sütun metin kalır
     notlar = sio.parse_text_table("Not\nx\ny\n03.11.2026\n")
     assert not pd.api.types.is_datetime64_any_dtype(notlar["Not"])
+
+
+# ---------------------------------------------------------------- M12
+def test_pivot_genel_toplam_satiri_otomatik_filtre_disinda(tmp_path):
+    """M12: pivot sayfasında otomatik filtre 'Genel Toplam' satırını kapsamaz."""
+    from openpyxl import load_workbook
+
+    from shiftflow.engine import excel_out
+    df = pd.DataFrame({"Bölge": ["A", "B", "Genel Toplam"], "Adet": [1, 2, 3]})
+    p = tmp_path / "p.xlsx"
+    excel_out.write_excel(str(p), [("Özet", df)])
+    ws = load_workbook(p)["Özet"]
+    assert ws.auto_filter.ref == "A1:B3"
+    assert ws["A4"].value == "Genel Toplam" and ws["A4"].font.bold
+
+
+# ---------------------------------------------------------------- M13 + M14
+def _demo_pivot():
+    from shiftflow.engine.session import Session
+    s = Session()
+    s.add_source("V", _sample())
+    s.add_derived("Özet", "pivot", ["V"], {"rows": ["Bölge"], "columns": ["Vardiya"],
+                                          "values": [{"column": "Toplanan Adet", "func": "sum"}], "totals": True})
+    return s
+
+
+def test_yazim_uyarisi_excel_uyarilar_sayfasina_yazilir(tmp_path):
+    """M13: ekrandaki 'farklı yazılış' uyarısı Excel çıktısında da 'Uyarılar' sayfasında yer alır."""
+    from openpyxl import load_workbook
+    s = _demo_pivot()
+    p = tmp_path / "o.xlsx"
+    warnings = []
+    s.export(str(p), [("Özet", "Özet")], warnings=warnings)
+    wb = load_workbook(p)
+    assert "Uyarılar" in wb.sheetnames
+    rows = list(wb["Uyarılar"].values)
+    assert rows[0] == ("Veri kümesi", "Adım", "Uyarı")
+    assert rows[1][0] == "Özet" and "'A Blok', 'A Blok ', 'a blok'" in rows[1][2]
+    assert any("Uyarılar" in w for w in warnings)
+
+
+def test_bu_adim_icin_sorma_uyariyi_yok_sayildi_diye_tasir(tmp_path):
+    """M14: 'Bu adım için sorma' uyarıyı gizler ama adım temiz görünmez; çıktıya 'yok sayıldı' yazılır."""
+    from openpyxl import load_workbook
+    s = _demo_pivot()
+    s.ignore_variants("Özet", -1)
+    st = s.step_statuses("Özet")[0]
+    assert st.warnings == [] and st.variants == {}
+    assert st.ignored and "yok sayıldı" in st.ignored[0] and "a blok" in st.ignored[0]
+    p = tmp_path / "o.xlsx"
+    s.export(str(p), [("Özet", "Özet")])
+    rows = list(load_workbook(p)["Uyarılar"].values)
+    assert "yok sayıldı" in rows[1][2]
+
+
 # ---------------------------------------------------------------- M17
 def test_tarih_saat_sutununda_esittir_gunun_tamamini_eslestirir():
     """M17: 'Tarih eşittir 03.11.2026' saatli sütunda o günün bütün kayıtlarını tutar ve bunu söyler."""
