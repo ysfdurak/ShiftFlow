@@ -43,3 +43,15 @@ Bu dosya, ShiftFlow'da kullanıcının verdiği kararları gerekçeleri ve değe
   - GitHub'dan indirilebilir .exe: görüşmeci indirip çalıştırmaz.
   - Motoru JavaScript'e yeniden yazmak: iki motorun bakımı.
 - **Sonuç:** 3.10'da `web/` klasörü. Motor kodunda değişiklik gerekmedi. Demo sonradan shiftflow.ysfdurak.com'da yayına alındı.
+
+## 2026-12-15 — Çok gözlü tarama soruları
+
+- **Adet/Saat ağırlıklı (M9):** Toplam adet ÷ toplam saat. Düz ortalama kısa işleri şişiriyordu (Ayşe 121,76 yerine 110,77).
+- **Vardiya günü (M19, M20):** Dönem ve tarih filtresinde seçenek; varsayılan başlangıç 07:00. Varsayılan davranış takvim günü olarak kaldı: kayıtlı akışların sonucu değişmez.
+- **TOPLAM satırı (M7):** Sessizce atılmaz; uyarıda tek tıkla adım eklenir. Yalnız tablonun dibine bakılır, ortadaki "Toplam" değeri veri sayılır.
+- **Oran sütunu (M11):** Bir sütuna bölünen değer orandır, sabite bölmek birim çevirmektir. Formülü bilinmeyen kaynak sütununda "Adet/Saat" gibi birim adları oran sayılmaya devam eder.
+- **Uyarılar sayfası:** Varsayılan açık; şablon kullanan kurum Rapor ayarları'ndan kapatır.
+- **Demo akışı (M30):** Adımlar localStorage'da saklanır, yüklenen veri saklanmaz.
+- **M38:** Bağlı özeti bozan adımı kapatma engeli kalır (adım silmeyle aynı kural).
+- **M33:** Filtrede 'bugün' ve 'dün'; çalıştırıldığı güne göre.
+- **Sonraya bırakılan:** tarayıcı demosunda çok koşullu (ve/veya) filtre (M72), formülde `%` işleci (M74).

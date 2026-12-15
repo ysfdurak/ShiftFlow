@@ -82,6 +82,53 @@ def _parse_number_text(text: str):
     return v / 100 if percent else v
 
 
+# İngilizce yazımda binlik ayırıcılı sayı: 1,000 / 12,500 / 1,000.5 (baştaki sıfır olamaz).
+_EN_THOUSANDS = re.compile(r"[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?")
+
+
+def en_number(value):
+    """İngilizce arayüzde yazılan '1,000'i '1000' yapar; başka değeri olduğu gibi döner.
+
+    Motor ve kayıtlı akış dilden bağımsızdır (Türkçe: virgül ondalık); arayüz değeri motora vermeden
+    önce çevirir. Tarayıcı demosu ve masaüstü aynı kuralı kullanır (çok gözlü tarama M22)."""
+    if isinstance(value, str) and _EN_THOUSANDS.fullmatch(value.strip()):
+        return value.strip().replace(",", "")
+    return value
+
+
+RELATIVE_DAYS = {"bugün": 0, "bugun": 0, "today": 0, "dün": -1, "dun": -1, "yesterday": -1}
+
+
+def relative_date(text, now=None):
+    """Filtrede 'bugün' / 'dün' (today / yesterday): çalıştırıldığı güne göre tarih; değilse None."""
+    k = RELATIVE_DAYS.get(tr_lower(str(text).strip()), RELATIVE_DAYS.get(str(text).strip().lower()))
+    if k is None:
+        return None
+    return pd.Timestamp(now if now is not None else pd.Timestamp.now()).normalize() + pd.Timedelta(days=k)
+
+
+# Dosyanın dibindeki toplam satırı: WMS ve Excel çıktılarında veri gibi okunur, toplamlar iki katına çıkar.
+_TOTAL_CELL = re.compile(r"(genel |ara |alt )?toplam(lar)?|(grand |sub ?)?totals?")
+
+
+def is_total_cell(v) -> bool:
+    if not isinstance(v, str):
+        return False
+    t = " ".join(v.split()).strip(" :.")
+    return bool(_TOTAL_CELL.fullmatch(tr_lower(t)) or _TOTAL_CELL.fullmatch(t.lower()))
+
+
+def total_rows(df: pd.DataFrame, tail: int = 3) -> list[int]:
+    """Son dolu satırlardaki toplam satırlarının sırası (0'dan). Yalnız tablonun dibine bakılır:
+    ortadaki 'Toplam' adlı bir ürün ya da bölge veri sayılır."""
+    out = []
+    for i in range(len(df) - 1, max(len(df) - 1 - tail, 0), -1):
+        if not any(is_total_cell(v) for v in df.iloc[i].tolist()):
+            break
+        out.append(i)
+    return sorted(out)
+
+
 def to_number(series: pd.Series) -> tuple[pd.Series, int]:
     """Seriyi sayıya çevirir. (sonuç, çevrilemeyen dolu hücre sayısı) döner."""
     if pd.api.types.is_bool_dtype(series):

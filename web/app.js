@@ -158,6 +158,41 @@ async function refresh(extra = {}) {
   renderPreview();
   renderNotice();
   restoreFocus(fk);
+  saveFlow();
+}
+
+// ================================================================ akışın saklanması
+// Yalnız akış (adımlar, formüller, sütun adları) bu tarayıcıda saklanır; yüklenen veri hiçbir zaman yazılmaz
+// (M30, kullanıcı kararı 15 Aralık 2026). Depolama kapalıysa sessizce vazgeçilir.
+const FLOW_KEY = "shiftflow.akis";
+function readFlow() { try { const v = JSON.parse(localStorage.getItem(FLOW_KEY)); return v && v.json ? v : null; } catch { return null; } }
+function dropFlow() { try { localStorage.removeItem(FLOW_KEY); } catch { /* depolama kapalı */ } }
+async function saveFlow() {
+  if (!ui.st || !ui.st.datasets.some((d) => d.steps || d.origin !== "source")) return;
+  const r = await backend.call("workflow_json", {});
+  if (!r.ok) return;
+  try { localStorage.setItem(FLOW_KEY, JSON.stringify({ json: r.json, at: new Date().toISOString(), names: ui.st.datasets.map((d) => d.name) })); } catch { /* dolu ya da kapalı */ }
+}
+function renderResume() {
+  const box = $("#resume"), f = readFlow();
+  box.hidden = !f;
+  if (!f) return;
+  box.innerHTML = `<strong>Son akışınız bu tarayıcıda duruyor.</strong> <span translate="no">${esc(f.names.join(", "))}</span>
+    <div class="muted small">Yalnız adımlar saklandı; verinizi yeniden seçmeniz gerekir.</div>
+    <div class="actions"><button class="btn small primary" data-x="go">Kaldığım yerden devam et</button><button class="btn small" data-x="del">Sil</button></div>`;
+  box.querySelector("[data-x=del]").onclick = () => { dropFlow(); renderResume(); };
+  box.querySelector("[data-x=go]").onclick = async () => {
+    const r = await cmd("load_workflow", { json: f.json }, { quiet: true });
+    if (!r.ok) { dropFlow(); renderResume(); return showErrorTop(r.error, r.detail, "Akış yüklenmedi."); }
+    pendingError = null;
+    await refresh({ focus: r.focus });
+    // Örnek akışta veri sentetiktir: kaynakları sormadan bağlanır.
+    if (r.unbound.length && r.unbound.every((n) => ui.st.sample_sources.includes(n))) {
+      const b = await cmd("bind_sample");
+      if (b.ok) return refresh({});
+    }
+    toast("Akış yüklendi. Kaynaklar için önizlemedeki uyarıdan dosya seçin.", 6000);
+  };
 }
 
 function renderDatasets() {
@@ -392,6 +427,18 @@ function buildNotice(box) {
     box.appendChild(d);
   }
   if (!ui.st || !ui.st.steps) return;
+  if (ui.st.total_rows) {
+    // Dosyanın dibindeki TOPLAM satırı: karar kullanıcının, tek tıkla adım olarak eklenir.
+    const d = document.createElement("div");
+    d.className = "notice warn";
+    d.innerHTML = `<strong>Dosyanın dibinde toplam satırı var.</strong> Veri gibi sayılırsa toplamlar iki katına çıkar.
+      <div class="actions"><button class="btn small primary" data-x="drop-totals">Toplam satırını çıkar</button></div>`;
+    d.querySelector("[data-x=drop-totals]").onclick = async () => {
+      const r = await cmd("drop_totals", { dataset: ui.focus });
+      if (r.ok) { toast("'Toplam satırını çıkar' 1. adım olarak eklendi; yeni dosyada da çalışır. Geri almak için ↶.", 6000); refresh({ upto: null }); }
+    };
+    box.appendChild(d);
+  }
   // Farklı yazılış uyarısı: kullanıcıya sorulur, sessizce düzeltilmez.
   const s = ui.st.steps.find((x) => x.enabled && Object.keys(x.variants || {}).length);
   if (!s) return;
@@ -436,16 +483,23 @@ function firstNumber() { return (form.cols.find((c) => c.type === "number") || f
 // "Adet" bir sütun adı da olabilir ("Toplanan Adet"); hesaplamanın satır saydığı yazılır (M45).
 function aggOptions() { return { ...ui.meta.aggs, count: `${ui.meta.aggs.count} (satır sayısı)` }; }
 // Excel'den kopyalanan formülün baştaki "=" işareti atılır (M80).
+const isDateCol = (name) => form.cols.find((c) => c.name === name)?.type === "date";
+// Vardiya günü yalnız tarih sütununda ve gün karşılaştırmasında anlamlı; sütun değişince koşulda kalmaz.
+const DAY_OPS = ["eq", "ne", "gt", "ge", "lt", "le"];
+const dayStartOk = (c) => isDateCol(c.column) && DAY_OPS.includes(c.op);
+function cleanCond(c) { const { day_start, ...rest } = c; return day_start && dayStartOk(c) ? { ...rest, day_start } : rest; }
 const bareFormula = (f) => String(f ?? "").trim().replace(/^=\s*/, "");
 const unquote = (t) => (/^"(?:[^"]|"")*"$/.test(String(t ?? "")) ? String(t).slice(1, -1).replace(/""/g, '"') : String(t ?? ""));
 
 // Her işlem: hangi alanları sorduğu + bu alanlardan motor parametresini nasıl kurduğu.
 const OPS = [
   { group: "Temizle ve düzenle" },
-  { op: "filter", title: "Filtre", help: "Koşulu sağlayan satırları tutar. Metinde büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Eşleştir ile aynı kural). Saatli tarih sütununda 'eşittir 03.11.2026' günün tamamını tutar.",
+  { op: "filter", title: "Filtre", help: "Koşulu sağlayan satırları tutar. Metinde büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Eşleştir ile aynı kural). Saatli tarih sütununda 'eşittir 03.11.2026' günün tamamını tutar; değere 'bugün' ya da 'dün' de yazabilirsiniz.",
     fields: [{ k: "cond", type: "cond" }],
-    build: (v) => ({ conditions: [v.cond], mode: "and" }),
+    build: (v) => ({ conditions: [cleanCond(v.cond)], mode: "and" }),
     load: (p) => ((p.conditions || []).length === 1 ? { cond: { ...p.conditions[0] } } : null) },
+  { op: "drop_totals", title: "Toplam satırını çıkar", help: "Dosyanın dibindeki TOPLAM satırını çıkarır; toplam satırı yoksa veri değişmez.",
+    fields: [], build: () => ({}), load: () => ({}) },
   { op: "sort", title: "Sırala",
     fields: [{ k: "column", type: "column", label: "Sütun" },
       { k: "dir", type: "select", label: "Yön", options: { asc: "Artan (A→Z, küçükten büyüğe)", desc: "Azalan (Z→A, büyükten küçüğe)" } }],
@@ -664,7 +718,9 @@ async function renderForm() {
       html.push(`<div class="field"><span class="flabel">${esc(f.label || "Koşul")}</span><div class="row">
         <select data-cond="${f.k}" data-part="column" aria-label="Sütun">${colOpts(cols, c.column)}</select>
         <select data-cond="${f.k}" data-part="op" aria-label="Koşul">${opts(Object.fromEntries(Object.entries(ui.meta.conditions).filter(([k]) => k !== "in_list")), c.op)}</select>
-        ${noVal ? "" : `<input type="text" data-cond="${f.k}" data-part="value" aria-label="Değer" value="${esc(c.value ?? "")}" placeholder="değer">`}</div></div>`);
+        ${noVal ? "" : `<input type="text" data-cond="${f.k}" data-part="value" aria-label="Değer" value="${esc(c.value ?? "")}" placeholder="${isDateCol(c.column) ? "31.12.2026, bugün ya da dün" : "değer"}">`}</div>
+        ${dayStartOk(c) ? `<div class="row day-start"><label><input type="checkbox" data-daystart="${f.k}"${c.day_start ? " checked" : ""}> Vardiya gününe göre (gece vardiyası bölünmez)</label>
+          ${c.day_start ? `<label>Gün başlangıcı <input type="time" data-daytime="${f.k}" value="${esc(c.day_start)}"></label>` : ""}</div>` : ""}</div>`);
     }
   }
   const body = $("#modal-body");
@@ -682,9 +738,14 @@ async function renderForm() {
   body.querySelectorAll("[data-cond]").forEach((el) => {
     el.oninput = el.onchange = () => {
       values[el.dataset.cond][el.dataset.part] = el.value;
-      if (el.dataset.part === "op") renderForm();
+      if (el.dataset.part !== "value") renderForm();
     };
   });
+  body.querySelectorAll("[data-daystart]").forEach((el) => (el.onchange = () => {
+    values[el.dataset.daystart].day_start = el.checked ? "07:00" : undefined;
+    renderForm();
+  }));
+  body.querySelectorAll("[data-daytime]").forEach((el) => (el.onchange = () => { values[el.dataset.daytime].day_start = el.value || "07:00"; }));
   body.querySelectorAll("[data-agg]").forEach((el) => (el.oninput = el.onchange = () => {
     values.aggs[+el.dataset.agg][el.dataset.part] = el.value;
   }));
@@ -984,6 +1045,7 @@ function startEngine({ background = false } = {}) {
   return enginePromise;
 }
 window.__sfStart = startEngine;
+renderResume();
 
 const otomatik = matchMedia("(pointer: fine) and (min-width: 900px)").matches && !navigator.connection?.saveData;
 if (otomatik) {

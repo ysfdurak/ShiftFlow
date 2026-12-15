@@ -30,7 +30,7 @@ from shiftflow.engine import Session, ShiftFlowError, operations, variants
 from shiftflow.engine import excel_out
 from shiftflow.engine import io as sio
 from shiftflow.engine.session import data_period
-from shiftflow.engine.values import type_kind
+from shiftflow.engine.values import en_number, type_kind
 
 WORK_DIR = os.environ.get("SFWEB_DIR", "/tmp/sfweb")
 PREVIEW_ROWS = 200
@@ -297,8 +297,12 @@ def build_demo_flow(a=None):
     s.add_derived("Personel performansı", "group", [d], {
         "by": ["Personel ID", "Ad Soyad", "Ekip"],
         "values": [{"column": "Toplanan Adet", "func": "sum", "name": "Toplam Adet"},
-                   {"column": "Adet/Saat", "func": "mean", "name": "Ort. Adet/Saat"},
+                   {"column": "Süre (dk)", "func": "sum", "name": "Toplam Süre (dk)"},
                    {"column": "Hatalı Adet", "func": "sum", "name": "Hatalı"}]})
+    # Ağırlıklı oran: toplam adet ÷ toplam saat. Satır oranlarının düz ortalaması kısa işleri şişiriyordu
+    # (Ayşe 121,76 yerine 110,77): çok gözlü tarama M9, kullanıcı kararı 15 Aralık 2026.
+    s.add_step("Personel performansı", "calc", {
+        "name": "Adet/Saat", "formula": f"{rnd}([Toplam Adet] / [Toplam Süre (dk)] * 60; 2)"})
     s.workflow.outputs = []
     return {"focus": p}
 
@@ -348,6 +352,7 @@ def state(a):
     if not focus:
         return out
     ds = s.workflow.datasets[focus]
+    out["total_rows"] = s.has_total_rows(focus)
     sts = s.step_statuses(focus)
     steps = []
     for i, st in enumerate(sts):
@@ -390,8 +395,6 @@ def columns(a):
     return {"columns": [{"name": str(c), "type": type_kind(df[c])} for c in df.columns]}
 
 
-# İngilizce yazımda binlik ayırıcılı sayı: 1,000 / 12,500 / 1,000.5 (baştaki sıfır olamaz).
-_EN_THOUSANDS = re.compile(r"[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?")
 _COMPARE_OPS = {"eq", "ne", "gt", "ge", "lt", "le"}
 
 
@@ -403,10 +406,7 @@ def _en_numbers(params):
     ve filtre uyarısız bütün satırları geçirirdi. Yalnız koşul değeri (sayı
     karşılaştırması) ve aralık sınırları (min/max) değişir; formül ve metin değil.
     """
-    def fix(v):
-        if isinstance(v, str) and _EN_THOUSANDS.fullmatch(v.strip()):
-            return v.strip().replace(",", "")
-        return v
+    fix = en_number  # masaüstüyle ortak kural (shiftflow/engine/values.py)
 
     def walk(x):
         if isinstance(x, list):
@@ -479,6 +479,12 @@ def delete_dataset(a):
 
 def fix_variants(a):
     return _session.fix_variants(a["dataset"], a["index"], a["columns"]) or {}
+
+
+def drop_totals(a):
+    """'Toplam satırını çıkar' tek tıkla: adım akışın başına eklenir, ertesi dosyada da çalışır."""
+    _session.drop_totals(a["dataset"])
+    return {}
 
 
 def ignore_variants(a):
@@ -562,7 +568,8 @@ def export(a):
             df = _session.result(n)
             rules = [r for r in _session.validation_rules(n, df) if not r["value"].startswith("{")]
             sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source",
-                                    "year_columns": _year_columns(n, df), "rules": rules}))
+                                    "year_columns": _year_columns(n, df), "rules": rules,
+                                    "sums": _session.column_sums(n)}))
         warnings: list[str] = []
         notes = _session.export_notes(names, all_warnings=True)
         info = _session.export_info(names)
@@ -597,7 +604,7 @@ COMMANDS = {f.__name__: f for f in (
     meta, reset, load_sample, load_file, load_workflow, bind_file, bind_sample, sheets, build_demo_flow, next_day,
     state, columns, add_step,
     edit_step, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
-    ignore_variants, undo, redo, step_params, export, workflow_json)}
+    ignore_variants, drop_totals, undo, redo, step_params, export, workflow_json)}
 
 
 def dispatch(name: str, args_json: str = "null") -> str:

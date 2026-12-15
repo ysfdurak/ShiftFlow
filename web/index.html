@@ -50,6 +50,7 @@
         <button type="button" class="btn" data-act="flow-load" title="'Akışı indir' ile kaydedilen JSON dosyasını açar">Akışı yükle (.json)</button>
         <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
       </div>
+      <div id="resume" class="notice info" role="status" hidden></div>
       <div id="welcome-error" class="notice err" role="alert" hidden></div>
       <p id="lazy-note" class="muted small" hidden>İlk işlemde hesaplama motoru (Python, yaklaşık 20 MB) indirilir; Wi-Fi'de açmanız önerilir. Sonraki açılışlar önbellekten gelir.</p>
       <p class="muted small">Örnek veri sentetiktir (gerçek kişi veya şirket verisi değildir). Kendi dosyanızı yüklerseniz dosya bilgisayarınızdan çıkmaz.</p>
@@ -117,7 +118,7 @@
       </div>
       <div>
         <h4>Veri nerede işleniyor</h4>
-        <p>Tüm hesaplama tarayıcınızda Pyodide (WebAssembly üzerinde Python) ile yapılır. Sayfa açılırken yalnızca kod indirilir; yüklediğiniz dosya ve sonuçlar hiçbir sunucuya gönderilmez. Sayfayı kapattığınızda silinir.</p>
+        <p>Tüm hesaplama tarayıcınızda Pyodide (WebAssembly üzerinde Python) ile yapılır. Sayfa açılırken yalnızca kod indirilir; yüklediğiniz dosya ve sonuçlar hiçbir sunucuya gönderilmez. Sayfayı kapattığınızda veri silinir. Yalnız akışın adımları (sütun adları, formüller, filtre değerleri) bu tarayıcıda saklanır; açılışta devam edebilir ya da silebilirsiniz.</p>
       </div>
       <div>
         <h4>Masaüstü sürümünde ayrıca</h4>

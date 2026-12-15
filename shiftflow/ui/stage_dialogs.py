@@ -581,6 +581,10 @@ class ReportSettingsDialog(QDialog):
         self.open_after = QCheckBox("Rapor oluşunca dosyayı aç")
         self.open_after.setChecked(rs.get("open_after", True))
         f.addRow("", self.open_after)
+        self.notes_sheet = QCheckBox("Veri uyarısı varsa Excel'e 'Uyarılar' sayfası ekle")
+        self.notes_sheet.setChecked(rs.get("notes_sheet", True))
+        self.notes_sheet.setToolTip("Şablonunuzun sayfa listesi değişmemeliyse kapatın; uyarılar ekranda görünmeye devam eder.")
+        f.addRow("", self.notes_sheet)
         self.period_mode = QComboBox()
         self.period_mode.addItem("Vardiya", "shift")
         self.period_mode.addItem("Gün", "day")
@@ -774,7 +778,8 @@ class ReportSettingsDialog(QDialog):
     def settings_dict(self) -> dict:
         rs = dict(self.wf.run_settings)
         rs.update({"output_dir": self.dir.text().strip(), "file_name": self.name.text().strip() or DEFAULT_FILE_NAME,
-                   "open_after": self.open_after.isChecked(), "period_mode": self.period_mode.currentData()})
+                   "open_after": self.open_after.isChecked(), "notes_sheet": self.notes_sheet.isChecked(),
+                   "period_mode": self.period_mode.currentData()})
         sets = {}
         for i in range(self.arc_table.rowCount()):
             if self.arc_table.item(i, 0).checkState() == Qt.Checked:

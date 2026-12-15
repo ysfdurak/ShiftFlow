@@ -48,6 +48,7 @@ from .common import (
     fmt_n,
     set_status,
     status_label,
+    typed_number,
 )
 
 
@@ -762,6 +763,18 @@ class UnifyDialog(OpDialog):
         return {"columns": self.list.checked()}
 
 
+class DropTotalsDialog(OpDialog):
+    op_key = "drop_totals"
+    title = "Toplam satırını çıkar"
+    help_text = "Dosyanın dibindeki TOPLAM satırını çıkarır; toplam satırı yoksa veri değişmez."
+
+    def build(self):
+        pass
+
+    def params(self):
+        return {}
+
+
 class DropEmptyRowsDialog(OpDialog):
     op_key = "drop_empty_rows"
     title = "Boş satırları kaldır"
@@ -855,7 +868,7 @@ class ValidateDialog(OpDialog):
             if k == "min_rows":
                 c["value"] = v
             elif k == "range":
-                c["min"], c["max"] = v, self.table.cellWidget(r, 3).text().strip()
+                c["min"], c["max"] = typed_number(v), typed_number(self.table.cellWidget(r, 3).text().strip())
             elif k == "formula":
                 c["formula"] = v
             checks.append(c)
@@ -1827,6 +1840,16 @@ class PeriodFilterDialog(OpDialog):
         self.scope.setCurrentIndex(0 if self.p.get("scope", "period") == "period" else 1)
         f.addRow("Tarih/saat sütunu:", self.col)
         f.addRow("Aralık:", self.scope)
+        # Gece vardiyası bölünmesin: gün 07:00'de başlayabilir (kullanıcı kararı, 15 Aralık 2026).
+        self.shift_day = QCheckBox("Vardiya gününe göre (gece vardiyası bölünmez), başlangıç:")
+        self.shift_day.setChecked(bool(self.p.get("day_start")))
+        self.day_start = QLineEdit(self.p.get("day_start") or "07:00")
+        self.day_start.setMaximumWidth(80)
+        row = QHBoxLayout()
+        row.addWidget(self.shift_day)
+        row.addWidget(self.day_start)
+        row.addStretch()
+        f.addRow("", row)
         self.body.addLayout(f)
         from ..engine.periods import from_context
         per = from_context(self.context)
@@ -1834,9 +1857,22 @@ class PeriodFilterDialog(OpDialog):
         self.body.addWidget(lab)
         self.col.currentTextChanged.connect(self.schedule)
         self.scope.currentIndexChanged.connect(self.schedule)
+        self.scope.currentIndexChanged.connect(self._toggle_day)
+        self.shift_day.toggled.connect(self._toggle_day)
+        self.shift_day.toggled.connect(self.schedule)
+        self.day_start.textChanged.connect(self.schedule)
+        self._toggle_day()
+
+    def _toggle_day(self, *_):
+        day = self.scope.currentData() == "day"
+        self.shift_day.setEnabled(day)
+        self.day_start.setEnabled(day and self.shift_day.isChecked())
 
     def params(self):
-        return {"column": self.col.currentText(), "scope": self.scope.currentData()}
+        p = {"column": self.col.currentText(), "scope": self.scope.currentData()}
+        if p["scope"] == "day" and self.shift_day.isChecked():
+            p["day_start"] = self.day_start.text().strip()
+        return p
 
 
 # Adım türü -> diyalog sınıfı (düzenleme için)
@@ -1846,6 +1882,6 @@ STEP_DIALOGS = {
     "convert": ConvertDialog, "text_clean": TextCleanDialog, "replace": ReplaceDialog, "dedupe": DedupeDialog,
     "lookup": LookupDialog, "rules": RulesDialog, "period_filter": PeriodFilterDialog,
     "unify": UnifyDialog, "fill_down": FillDownDialog, "fill_empty": FillEmptyDialog, "split": SplitDialog,
-    "unpivot": UnpivotDialog, "drop_empty_rows": DropEmptyRowsDialog, "validate": ValidateDialog,
+    "unpivot": UnpivotDialog, "drop_empty_rows": DropEmptyRowsDialog, "drop_totals": DropTotalsDialog, "validate": ValidateDialog,
 }
 DERIVED_DIALOGS = {"group": GroupDialog, "pivot": PivotDialog}

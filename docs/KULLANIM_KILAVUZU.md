@@ -57,13 +57,13 @@ Araç çubuğundaki işlemler:
 
 | İşlem | Ne yapar |
 |---|---|
-| Filtre | Koşullarla (VE/VEYA) veya Excel'deki gibi değer listesinden seçerek satır eler. |
+| Filtre | Koşullarla (VE/VEYA) veya Excel'deki gibi değer listesinden seçerek satır eler. Tarih sütununda değere 'bugün' ya da 'dün' yazılabilir. |
 | Sırala | Bir veya birden fazla sütuna göre sıralar. |
 | Hesapla | Formülle yeni sütun (bkz. 4.1) |
 | Koşullu | EĞER benzeri: koşul doğruysa bir değer, değilse başka bir değer yazar. |
 | Eşleştir (DÜŞEYARA) | Başka bir tablodan anahtara göre değer getirir (bkz. 4.2) |
 | Kurallar | Sırayla denenen kurallar; ilk uyan kuralın değeri yazılır (bkz. 4.3) |
-| Dönem filtresi | Seçili vardiyaya/güne düşen satırları tutar (bkz. 9.5) |
+| Dönem filtresi | Seçili vardiyaya/güne düşen satırları tutar (bkz. 9.5). "Seçili günün tamamı"nda gün 07:00 gibi bir saatte başlatılabilir; gece vardiyası ikiye bölünmez. |
 | Sütunlar | Tutulacak sütunları ve sırasını seçer. |
 | Ad değiştir | Sütun adlarını değiştirir. |
 | Tip | Metin → sayı / tarih / metin dönüştürür; çevrilemeyen değerleri sayar. |
@@ -75,6 +75,7 @@ Araç çubuğundaki işlemler:
 
 | İşlem | Ne yapar |
 |---|---|
+| Toplam satırını çıkar | Dosyanın dibindeki TOPLAM / Genel Toplam satırını atar; satır yoksa veri değişmez. Uyarı çıkınca Temizle menüsünden tek tıkla eklenir. |
 | Boş satırları kaldır | İşaretli sütunların hepsi boş olan satırları atar. Excel'de formüllerin verinin altına kadar çekildiği raporlarda formül sütunlarının işaretini kaldırın. |
 | Aşağı doldur | Boş hücreye üstteki değeri yazar. Birleştirilmiş hücreli veya grup adını yalnız ilk satırda yazan WMS raporları için. |
 | Boşları doldur | Boş hücrelere sabit değer yazar (sayıda 0, metinde "Tanımsız" gibi). |

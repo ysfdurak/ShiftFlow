@@ -19,6 +19,9 @@ from . import expression
 from .errors import JoinConfirmationRequired, MissingColumnError, ShiftFlowError, TypeMismatchError
 from .values import (
     _parse_number_text,
+    infer_types,
+    relative_date,
+    total_rows,
     is_empty,
     parse_dates,
     normalize_key,
@@ -37,6 +40,13 @@ class OpResult:
     messages: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     stats: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        # Kaynağın toplam satırı işareti satır sırasına bağlıdır; adımdan geçen tabloda geçersizdir.
+        if isinstance(self.df, pd.DataFrame) and "total_rows" in self.df.attrs:
+            attrs = {k: v for k, v in self.df.attrs.items() if k != "total_rows"}
+            self.df = self.df.copy(deep=False)
+            self.df.attrs = attrs
 
 
 @dataclass
@@ -115,6 +125,13 @@ def _has_time_text(text: str) -> bool:
     return bool(re.search(r"\d{1,2}:\d{2}", str(text)))
 
 
+def day_offset(text) -> pd.Timedelta:
+    """'07:00' → 7 saat. Vardiya gününün başlangıcı."""
+    from .periods import _t
+    t = _t(text)
+    return pd.Timedelta(hours=t.hour, minutes=t.minute)
+
+
 def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
     col, op, value = cond.get("column"), cond.get("op"), cond.get("value")
     _need(df, [col], label)
@@ -150,11 +167,17 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
 
     # eşitlik ve büyüklük karşılaştırmaları
     if pd.api.types.is_datetime64_any_dtype(s):
-        target = parse_dates(sval.strip())
+        target = relative_date(sval)  # "bugün" / "dün"
+        if target is None:
+            target = parse_dates(sval.strip())
         if pd.isna(target):
             raise TypeMismatchError(f"'{col}' bir tarih sütunu; '{sval}' tarih olarak anlaşılamadı (örn. 31.12.2026).")
         left = s
-        if op in ("eq", "ne") and not _has_time_text(sval):
+        if cond.get("day_start") and not _has_time_text(sval):
+            # Vardiya günü: 07:00'de başlayan günde ertesi sabah 03:00 bir önceki güne aittir; gece
+            # vardiyası ikiye bölünmez. Saat yazılan değer (03.11.2026 08:00) olduğu gibi karşılaştırılır.
+            left, target = (s - day_offset(cond["day_start"])).dt.normalize(), target.normalize()
+        elif op in ("eq", "ne") and not _has_time_text(sval):
             # "Tarih eşittir 03.11.2026": saatli sütunda günün tamamı (00:00–23:59) eşleşir;
             # yoksa saat 00:00 aranır ve 08:15'teki kayıt hiç tutmaz (çok gözlü tarama M17).
             left, target = s.dt.normalize(), target.normalize()
@@ -204,7 +227,8 @@ def describe_condition(c: dict) -> str:
         vals = c.get("value") or []
         shown = ", ".join(map(str, vals[:3])) + (f" (+{len(vals) - 3})" if len(vals) > 3 else "")
         return f"{c.get('column')} ∈ {{{shown}}}"
-    return f"{c.get('column')} {CONDITION_OPS.get(op, op)} {c.get('value')}"
+    day = f" (vardiya günü {c['day_start']})" if c.get("day_start") else ""
+    return f"{c.get('column')} {CONDITION_OPS.get(op, op)} {c.get('value')}{day}"
 
 
 def _run_filter(inputs, p, label):
@@ -216,6 +240,14 @@ def _run_filter(inputs, p, label):
     r.messages.append(f"{_fmt_n(removed)} satır elendi, {_fmt_n(len(out))} satır kaldı.")
     for c in p.get("conditions", []):
         col = c.get("column")
+        rel = relative_date(c.get("value", "")) if c.get("op") not in NO_VALUE_OPS | {"in_list"} else None
+        if rel is not None and col in df.columns and pd.api.types.is_datetime64_any_dtype(df[col]):
+            r.messages.append(f"'{c.get('value')}' bugünkü çalıştırmada {rel:%d.%m.%Y} demek.")
+        if (c.get("day_start") and col in df.columns and pd.api.types.is_datetime64_any_dtype(df[col])
+                and c.get("op") not in NO_VALUE_OPS and not _has_time_text(c.get("value", ""))):
+            r.messages.append(f"Vardiya günü {c['day_start']}'de başlar: ertesi gün {c['day_start']}'den önceki "
+                              "kayıtlar önceki güne sayıldı.")
+            continue
         if (c.get("op") in ("eq", "ne") and col in df.columns and pd.api.types.is_datetime64_any_dtype(df[col])
                 and not _has_time_text(c.get("value", "")) and (df[col].dropna().dt.normalize() != df[col].dropna()).any()):
             r.messages.append(f"'{col}' sütununda saat de var; '{c.get('value')}' günün tamamıyla (00:00–23:59) "
@@ -1534,6 +1566,27 @@ register(Operation(
 ))
 
 
+# ---------------------------------------------------------------- toplam satırı
+def _run_drop_totals(inputs, p, label):
+    """Dosyanın dibindeki TOPLAM satırını çıkarır. Satır okunurken işaretlenir; işaret yoksa (tablo bir adımdan
+    geldiyse) son satırlardaki 'Toplam' yazısı aranır. Toplam satırı olmayan dosyada hiçbir şey yapmaz."""
+    df = inputs[0]
+    rows = sorted(set(df.attrs.get("total_rows") or []) | set(total_rows(df)))
+    rows = [i for i in rows if i < len(df)]
+    out = df.drop(index=df.index[rows]).reset_index(drop=True)
+    out.attrs = {}
+    if rows:
+        # 'TOPLAM' yazısı sayı sütununu metne çevirmiş olabilir; satır gidince tip yeniden bulunur.
+        out = infer_types(out)
+    r = OpResult(out)
+    r.messages.append(f"{len(rows)} toplam satırı çıkarıldı (satır {', '.join(str(i + 1) for i in rows)})." if rows
+                      else "Toplam satırı bulunmadı; veri değişmedi.")
+    return r
+
+
+register(Operation("drop_totals", "Toplam satırını çıkar", _run_drop_totals, lambda p: "Toplam satırını çıkar"))
+
+
 # ---------------------------------------------------------------- dönem filtresi
 def _run_period_filter(inputs, p, label):
     """Seçili döneme (vardiya veya gün) düşen satırları tutar.
@@ -1555,7 +1608,7 @@ def _run_period_filter(inputs, p, label):
         s = conv
     start, end = pd.Timestamp(ctx["start"]), pd.Timestamp(ctx["end"])
     if p.get("scope") == "day":
-        start = pd.Timestamp(ctx["date"])
+        start = pd.Timestamp(ctx["date"]) + (day_offset(p["day_start"]) if p.get("day_start") else pd.Timedelta(0))
         end = start + pd.Timedelta(days=1)
     m = (s >= start) & (s < end)
     out = df[m.fillna(False).to_numpy()].reset_index(drop=True)
@@ -1572,6 +1625,7 @@ def _run_period_filter(inputs, p, label):
 
 register(Operation(
     "period_filter", "Dönem filtresi", _run_period_filter,
-    lambda p: f"Dönem filtresi: {p.get('column')} {'seçili gün' if p.get('scope') == 'day' else 'seçili vardiya/gün'}",
+    lambda p: f"Dönem filtresi: {p.get('column')} {'seçili gün' if p.get('scope') == 'day' else 'seçili vardiya/gün'}"
+              + (f" ({p['day_start']} → ertesi gün {p['day_start']})" if p.get("scope") == "day" and p.get("day_start") else ""),
     uses_context=True,
 ))

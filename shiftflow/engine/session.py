@@ -16,8 +16,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 import pandas as pd
@@ -45,6 +46,39 @@ class StepStatus:
     variants: dict = field(default_factory=dict)  # {sütun: {en_sık: [yazılışlar]}}
     # "Bu adım için sorma" ile gizlenen yazım uyarıları: adım temiz (✓) sayılmasın, çıktıya da gitsin.
     ignored: list[str] = field(default_factory=list)
+
+
+def total_row_warning(rows) -> str:
+    no = ", ".join(str(i + 1) for i in rows)
+    return (f"Dosyanın dibinde toplam satırı var (satır {no}); veri gibi sayılırsa toplamlar iki katına çıkar. "
+            "'Toplam satırını çıkar' adımını ekleyin.")
+
+
+def formula_sums(formula: str, known: dict[str, bool] | None = None) -> bool | None:
+    """Formülün sonucu toplanabilir mi? Bir sütuna bölünen değer orandır (Adet/Saat); sabite bölmek
+    ([Süre (dk)] / 60) birim çevirmektir, toplanır. Toplanmayan bir sütuna dayanan sonuç da toplanmaz.
+    Yalnız toplama, çıkarma ve sabitle çarpma kesin True döner; başka formülde None (ada göre karar)."""
+    text = re.sub(r'"(?:[^"]|"")*"', "", formula)
+    refs = re.findall(r"\[([^\]]+)\]", text)
+    bare = re.sub(r"\[[^\]]+\]", "#", text)
+    if any((known or {}).get(r) is False for r in refs) or re.search(r"\b(ORTALAMA|AVERAGE)\w*\s*\(", bare, re.I):
+        return False
+    for m in re.finditer(r"/\s*", bare):
+        if not re.match(r"\(*\s*\d+([.,]\d+)?\s*\)*\s*(?![#\w(])", bare[m.end():]):
+            return False
+    if not refs:
+        return None
+    return True if re.fullmatch(r"[\s#\d.,;()+\-*/]*", re.sub(r"\b(YUVARLA|ROUND|TOPLA|SUM)\b", "", bare, flags=re.I)) \
+        and not re.search(r"#\s*\)*\s*\*\s*\(*\s*#", bare) else None
+
+
+def _value_sums(params: dict, known: dict[str, bool]) -> dict[str, bool]:
+    """Grupla sonucundaki sütunlar: toplam ve satır sayısı toplanır; ortalama, en küçük, en büyük toplanmaz."""
+    out = {}
+    for v in params.get("values", []):
+        func = v.get("func")
+        out[operations._value_name(v)] = func == "count" or (func == "sum" and known.get(v.get("column"), True))
+    return out
 
 
 IGNORED_PREFIX = "Uyarı yok sayıldı ('Bu adım için sorma'): "
@@ -381,6 +415,9 @@ class Session:
                     st.messages = list(st.messages) + st.ignored
             st.rows_after, st.cols_after = len(df), df.shape[1]
             self._cache_put(sig, (df, st))
+        if o.type == "source" and self.has_total_rows(name):
+            # Önbellekteki durum değişmez: 'Toplam satırını çıkar' eklenince uyarı kendiliğinden kalkar.
+            st = replace(st, warnings=st.warnings + [total_row_warning(df.attrs["total_rows"])])
         statuses.append(st)
         last = len(ds.steps) - 1 if upto is None else upto
         for idx, step in enumerate(ds.steps[: last + 1]):
@@ -910,6 +947,7 @@ class Session:
             opts = it[2] if len(it) > 2 else {}
             try:
                 df = self.result(ds)
+                opts = dict(opts, sums=self.column_sums(ds))
                 f = self.excel_formulas(ds, df)
                 if f:
                     opts = dict(opts, formulas=f)
@@ -931,8 +969,51 @@ class Session:
         # "Rapor bilgisi" sayfası yalnız tarayıcı demosunda: masaüstü çıktısı kurum şablonuna yazılır,
         # sayfa listesi değişmez (soru olarak bırakıldı). Alt bilgideki veri dönemi sayfa eklemez.
         return sio.write_excel(path, sheets, protected_paths=protected, template=rs.get("template"),
-                               context=context, warnings=warnings, notes=self.export_notes(names),
+                               context=context, warnings=warnings,
+                               # Şablon kullanan kurum "Uyarılar" sayfasını Rapor ayarları'ndan kapatabilir.
+                               notes=self.export_notes(names) if rs.get("notes_sheet", True) else None,
                                period=self.data_period_text())
+
+    def column_sums(self, name: str, _stack: tuple = ()) -> dict[str, bool]:
+        """Sütunun toplamı anlamlı mı? Formülü ya da hesaplaması bilinen sütunlar için {ad: True/False}.
+
+        Oran (Adet/Saat) adındaki "/" işaretinden değil formülünden anlaşılır: "Giriş/Çıkış Adet" = [Giriş] +
+        [Çıkış] toplanır (kullanıcı kararı, 15 Aralık 2026). Kaynaktan gelen sütunlarda ad kuralı sürer."""
+        ds = self.workflow.datasets.get(name)
+        if ds is None or name in _stack:
+            return {}
+        known: dict[str, bool] = {}
+        for i in (ds.origin.inputs or []) if ds.origin.type != "source" else []:
+            for k, v in self.column_sums(i, _stack + (name,)).items():
+                known[k] = known.get(k, True) and v
+        if ds.origin.type in ("group", "pivot"):
+            known = _value_sums(ds.origin.params, known) if ds.origin.type == "group" else {}
+        for st in ds.steps:
+            if not st.enabled:
+                continue
+            p = st.params
+            if st.op == "calc" and p.get("name"):
+                r = formula_sums(str(p.get("formula", "")), known)
+                if r is None:
+                    known.pop(str(p["name"]), None)
+                else:
+                    known[str(p["name"])] = r
+            elif st.op == "rename":
+                for a, b in (p.get("mapping") or {}).items():
+                    if a in known:
+                        known[b] = known.pop(a)
+        return known
+
+    def drop_totals(self, dataset: str):
+        """Tek tık: 'Toplam satırını çıkar' adımını akışın başına ekler (ertesi günün dosyasında da çalışır)."""
+        self.add_step(dataset, "drop_totals", {}, position=0)
+
+    def has_total_rows(self, dataset: str) -> bool:
+        ds = self.workflow.datasets.get(dataset)
+        if ds is None or ds.origin.type != "source" or any(s.op == "drop_totals" and s.enabled for s in ds.steps):
+            return False
+        df = self.data.get(ds.origin.source)
+        return df is not None and bool(df.attrs.get("total_rows"))
 
     def data_period_text(self) -> str | None:
         """Kaynakların veri dönemi (ilk tarih sütunu): '02.11.2026 07:06 – 03.11.2026 06:50'."""
