@@ -1,4 +1,4 @@
 """ShiftFlow Data Studio."""
 
-__version__ = "3.12.0"
+__version__ = "3.13.0"
 APP_NAME = "ShiftFlow Data Studio"
