@@ -109,6 +109,17 @@ function showError(msg, detail, title = "Değişiklik uygulanmadı.") {
   renderNotice();
 }
 
+// ================================================================ sayfadan çıkış
+// Akış ve yüklenen veri yalnız bu sekmenin belleğinde yaşar: yenileme, kapatma ya da dil
+// değiştirme (tam sayfa gezinmesi) hepsini siler. Veri varken tarayıcı önce sorar.
+function hasWork() { return !!(ui.st && ui.st.datasets && ui.st.datasets.length); }
+window.SF_HAS_WORK = hasWork;
+window.addEventListener("beforeunload", (e) => {
+  if (!hasWork() || window.SF_LEAVE_OK) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
+
 // ================================================================ çizim
 const KIND = { source: "Kaynak", pivot: "Pivot", group: "Grupla", join: "Birleştir", append: "Alt alta", copy: "Kopya" };
 
@@ -578,7 +589,6 @@ function download(bytes, name, type) {
 }
 
 // ================================================================ eylemler
-const hasWork = () => ui.st && ui.st.datasets.length > 0;
 const ACTIONS = {
   async demo() {
     if (hasWork() && !confirm("Örnek akış kurulursa mevcut veri ve adımlar silinir. Devam edilsin mi?")) return;

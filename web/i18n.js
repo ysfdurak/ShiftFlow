@@ -157,6 +157,7 @@
 })();
 
 /* Dil seçici: üst çubuktaki rozetlerin yanına "English / Türkçe" bağlantısı */
+const DIL_UYARI = "Dil değişince sayfa yeniden yüklenir; yüklediğiniz veri ve akış adımları silinir. Gerekirse önce Excel'e aktarın. Devam edilsin mi?";
 document.addEventListener("DOMContentLoaded", () => {
   const box = document.querySelector(".badges");
   if (!box) return;
@@ -169,5 +170,11 @@ document.addEventListener("DOMContentLoaded", () => {
   a.textContent = en ? "Türkçe" : "English";
   a.setAttribute("lang", en ? "tr" : "en");
   a.setAttribute("translate", "no");
+  // Dil değişimi sayfayı yeniden yükler: akış ve veri silinir. Varsa önce sor.
+  a.addEventListener("click", (e) => {
+    if (!(window.SF_HAS_WORK && window.SF_HAS_WORK())) return;
+    if (!window.confirm(DIL_UYARI)) { e.preventDefault(); return; }
+    window.SF_LEAVE_OK = true; // onaylandı: tarayıcının "sayfadan ayrıl" sorusu ikinci kez çıkmasın
+  });
   box.appendChild(a);
 });

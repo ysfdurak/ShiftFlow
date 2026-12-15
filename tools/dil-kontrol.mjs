@@ -37,6 +37,7 @@ const ornek = [
   ["Pivot: satır [Bölge], sütun [Vardiya], değer [Toplanan Adet (Toplam)]", "Pivot: rows [Bölge], columns [Vardiya], values [Toplanan Adet (Sum)]"],
   ["'Yeni sütunun adı' alanını doldurun.", "Fill in 'New column name'."],
   ["Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Uyarıya bakın ↑", "Sample flow set up: 6 steps on 'Vardiya verisi' and two summary tables. See the warning ↑"],
+  ["Dil değişince sayfa yeniden yüklenir; yüklediğiniz veri ve akış adımları silinir. Gerekirse önce Excel'e aktarın. Devam edilsin mi?", "Changing the language reloads the page; your uploaded data and flow steps will be deleted. Export to Excel first if needed. Continue?"],
   // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır
   ["Vardiya verisi", "Vardiya verisi"],
   ["Toplanan Adet", "Toplanan Adet"],

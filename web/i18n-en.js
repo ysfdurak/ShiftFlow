@@ -7,6 +7,7 @@ window.SF_EN = {
 "motor ilk işlemde yüklenir": "engine loads on first use",
 "Veri tarayıcınızdan çıkmaz": "Your data never leaves your browser",
 "Hakkında": "About",
+"Dil değişince sayfa yeniden yüklenir; yüklediğiniz veri ve akış adımları silinir. Gerekirse önce Excel'e aktarın. Devam edilsin mi?": "Changing the language reloads the page; your uploaded data and flow steps will be deleted. Export to Excel first if needed. Continue?",
 "Hesaplama motoru yükleniyor": "Loading the calculation engine",
 "Geliştirme sunucusuna bağlanılıyor…": "Connecting to the development server…",
 "Python tarayıcıya indiriliyor…": "Downloading Python to your browser…",
