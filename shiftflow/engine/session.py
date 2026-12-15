@@ -1032,6 +1032,24 @@ class Session:
                 return per[2]
         return None
 
+    def with_inputs(self, datasets: list[str]) -> list[str]:
+        """Çıktı sayfaları ve onları besleyen veri kümeleri, hesap sırasıyla (önce girdi, sonra sonuç).
+
+        Çıktıya yalnız özet seçildiğinde özetin girdisindeki uyarı ("14 satırda sıfıra bölme oluştu") ve
+        adımlar kitapta görünmüyordu (Windows denemesi, 15 Aralık 2026)."""
+        out: list[str] = []
+
+        def add(name, stack=()):
+            if name in out or name in stack or name not in self.workflow.datasets:
+                return
+            for i in self.workflow.deps(name):
+                add(i, stack + (name,))
+            out.append(name)
+
+        for ds in datasets:
+            add(ds)
+        return out
+
     def export_notes(self, datasets: list[str], all_warnings: bool = False) -> list[tuple[str, str, str]]:
         """Çıktıya taşınacak uyarılar: (veri kümesi, adım, uyarı).
 
@@ -1040,7 +1058,7 @@ class Session:
         all_warnings: adımların bütün uyarıları (eşleşmeyen anahtar, doğrulama…) da yazılır (M15). Dışa
         aktarma (masaüstü ve demo) bunu kullanır; False yalnız yazım uyarılarını verir."""
         out = []
-        for ds in dict.fromkeys(datasets):
+        for ds in self.with_inputs(datasets):
             try:
                 sts = self._compute(ds, None)[1]
             except ShiftFlowError:
@@ -1081,7 +1099,7 @@ class Session:
             per = data_period(self.data.get(name))
             if per:
                 rows.append(("Veri dönemi", name, per[2]))
-        for ds in dict.fromkeys(datasets):
+        for ds in self.with_inputs(datasets):
             try:
                 df, sts = self._compute(ds, None)
             except ShiftFlowError:

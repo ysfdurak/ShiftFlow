@@ -10,7 +10,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | **Test** | `pytest` + web derleme + Pyodide uçtan uca test + Excel yazma performans bütçesi + arayüz dili denetimi |
 | **Demo** | https://shiftflow.ysfdurak.com/ |
 | **Yayın** | Tarayıcı demosu Cloudflare; Windows paketi `windows.yml` → GitHub Releases |
-| **Bilinen sınır** | Windows paketi bu sürümde Windows’ta elle denenmedi. |
-| **Sonraki adım** | Windows’ta son paketi kurup örnek iş akışını çalıştır (kullanıcı). |
+| **Bilinen sınır** | 3.14.0 paketi Windows’ta örnek akışla denendi (15 Aralık 2026); İngilizce arayüz ve gerçek kurum verisi Windows’ta denenmedi. |
+| **Sonraki adım** | Uyarı düzeltmesini birleştirip Windows paketini yayımla. |
 
 Commit bilgisi bilerek bu tabloda yok: belge kendi commit'ini yazamaz; doğrulanan commit, CI çalıştırmasının özetinde görünür.

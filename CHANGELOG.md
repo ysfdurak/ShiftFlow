@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (motor, iki arayüz): çıktıyı besleyen veri kümelerinin uyarıları da kitapta.** Çıktıya yalnız özet sayfalar seçildiğinde, onların girdisindeki uyarı (örnek akışta "14 satırda sıfıra bölme oluştu") "Uyarılar" sayfasında, adımları da "Rapor bilgisi"nde yoktu; ekranda görünüyordu. Artık girdi veri kümeleri ve DÜŞEYARA tabloları hesap sırasıyla yazılır; dışa aktarılan veri sayfaları değişmez. Windows denemesinde bulundu. Test: `tests/test_uyari_girdiden.py`.
+
 ## 3.14.0 — 2026-12-15 (masaüstü ve tarayıcı demosu eşitlendi)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.0).
