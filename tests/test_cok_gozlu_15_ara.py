@@ -38,3 +38,20 @@ def test_tip_degistir_iso_tarih():
     df = pd.DataFrame({"T": ["2026-11-02", "03.11.2026"]})
     r = run("convert", df, {"column": "T", "to": "date"})
     assert r.df["T"].tolist() == [pd.Timestamp("2026-11-02"), pd.Timestamp("2026-11-03")]
+
+
+# ---------------------------------------------------------------- M11
+def test_toplam_satiri_birim_basina_oranlari_toplamaz(tmp_path):
+    """M11: 'Adet/Saat', 'Kg/Adet' gibi birim başına oranlar 'Hata %' gibi toplanmaz."""
+    from openpyxl import load_workbook
+
+    from shiftflow.engine.session import Session
+
+    df = pd.DataFrame({"Ad": ["a", "b"], "Toplanan Adet": [40, 60], "Adet/Saat": [90.5, 110.0],
+                       "Kg/Adet": [1.2, 0.8], "Saat başına adet": [3.0, 4.0], "Hata %": [1.5, 2.0]})
+    s = Session()
+    s.add_source("T", df)
+    p = tmp_path / "o.xlsx"
+    s.export(str(p), [("T", "S", {"totals": True})])
+    ws = load_workbook(p)["S"]
+    assert [c.value for c in ws[4]] == ["Toplam", "=SUBTOTAL(109,B2:B3)", None, None, None, None]

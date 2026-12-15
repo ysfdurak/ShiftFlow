@@ -142,13 +142,16 @@ def _add_rules(ws, df, row0, col0, rules, warnings):
                                                      fill=fill, font=font))
 
 
-_NO_SUM_WORDS = ("%", "oran", "yüzde", "yuzde", "ortalama", "ort.", "ratio", "rate", "percent", "skor", "puan")
+# "/" ve "başına": birim başına oran (Adet/Saat, Kg/Adet); toplamı "Hata %" gibi anlamsızdır.
+_NO_SUM_WORDS = ("%", "oran", "yüzde", "yuzde", "ortalama", "ort.", "ratio", "rate", "percent", "skor", "puan",
+                 "/", "başına", "basina", " per ")
 _ID_SUFFIX = (" no", "no", " id", "id", " kodu", " kod", " numarası", " numarasi")
 
 
 def _summable(name) -> bool:
-    """Toplamı anlamlı sütun mu? Yüzde/oran/ortalama ve kimlik (No, ID, Kod) sütunları toplanmaz:
-    önceden 'Gerçekleşme %' sütunu toplanıp 385,50 gibi anlamsız bir sayı yazılıyordu."""
+    """Toplamı anlamlı sütun mu? Yüzde/oran/ortalama, birim başına oran (Adet/Saat) ve kimlik
+    (No, ID, Kod) sütunları toplanmaz: önceden 'Gerçekleşme %' ve 'Adet/Saat' toplanıp anlamsız
+    sayılar (385,50; 21.597,7) yazılıyordu."""
     low = str(name).strip().lower()
     if any(w in low for w in _NO_SUM_WORDS):
         return False
