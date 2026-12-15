@@ -46,6 +46,8 @@ const ornek = [
    "Header found in row 4; the 3 rows above were skipped ('WMS Toplama Raporu', 'Oluşturma: 04.11.2026 06:10')."],
   ["'Tarih' sütununda saat de var; '03.11.2026' günün tamamıyla (00:00–23:59) karşılaştırıldı.",
    "Column 'Tarih' also has times; '03.11.2026' was compared with the whole day (00:00–23:59)."],
+  ["'Adet/Saat' adlı sütun zaten var. Başka bir ad seçin veya 'üzerine yaz'ı işaretleyin.",
+   "A column named 'Adet/Saat' already exists. Choose another name or tick 'overwrite'."],
   ["1 veri uyarısı 'Uyarılar' sayfasına yazıldı (farklı yazılışlar ayrı gruplanmış olabilir).",
    "1 data warnings were written to the 'Uyarılar' sheet (different spellings may be grouped separately)."],
   // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır

@@ -160,3 +160,47 @@ def test_sorma_denince_adim_temiz_gorunmez(tarayici, adres):  # noqa: F811
     assert pg.locator("#step-list .st-ok").count() == 0
     assert pg.locator("#step-list .st-ignored").count() == 1
     assert "yok sayıldı" in pg.inner_text(".step-msg.ignored")
+
+
+# ---------------------------------------------------------------- M25 + M26 + M27
+def _form_ac(pg, ad):
+    pg.click("[data-act=add-menu]")
+    pg.click(f"#add-menu button:has-text('{ad}')")
+    pg.wait_for_selector("#modal:not([hidden])")
+
+
+def test_eslestir_anahtari_varsayilani_ortak_adli_sutun(tarayici, adres):  # noqa: F811
+    """M27: Eşleştir'de 'Bu tablodaki anahtar' iki tabloda ortak olan Personel ID'dir, ilk sütun Tarih değil."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    _kume(pg, "Vardiya verisi")
+    _form_ac(pg, "Eşleştir")
+    assert pg.input_value("#f_key") == "Personel ID"
+    assert pg.input_value("#f_key2") == "Personel ID"
+
+
+def test_ad_cakismasinda_uzerine_yaz_secenegi_var(tarayici, adres):  # noqa: F811
+    """M25, M26: hata iletisinin önerdiği 'üzerine yaz' kutusu Hesaplanan sütun ve Eşleştir'de var ve işe yarar."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    _kume(pg, "Vardiya verisi")
+    ac = lambda ad: _form_ac(pg, ad)  # noqa: E731
+
+    ac("Hesaplanan sütun")
+    pg.fill("#f_name", "Adet/Saat")
+    pg.fill("#f_formula", "1")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#modal-error:not([hidden])")
+    assert "üzerine yaz" in pg.inner_text("#modal-error")
+    pg.check("#f_replace")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#modal", state="hidden")
+
+    ac("Eşleştir")
+    pg.select_option("#f_key", "Personel ID")
+    pg.check("[data-multi=bring][value='Ekip']")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#modal-error:not([hidden])")
+    pg.check("#f_replace")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#modal", state="hidden")

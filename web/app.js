@@ -366,22 +366,25 @@ const OPS = [
     build: (v) => ({ columns: v.columns, keep: "first" }) },
   { group: "Hesapla" },
   { op: "calc", title: "Hesaplanan sütun", help: "Excel'e benzer formül: [Sütun] başvurusu, ; ile ayrılan Türkçe fonksiyonlar. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * 60; 1)",
-    fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "formula", type: "formula", label: "Formül" }],
-    build: (v) => ({ name: v.name, formula: v.formula }) },
+    fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "formula", type: "formula", label: "Formül" },
+      { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
+    build: (v) => ({ name: v.name, formula: v.formula, replace: !!v.replace }) },
   { op: "conditional", title: "Koşullu sütun (EĞER)",
     fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "cond", type: "cond", label: "Koşul" },
       { k: "then", type: "text", label: "Koşul doğruysa", placeholder: 'Metin, sayı veya formül: "Hedefte"' },
-      { k: "else", type: "text", label: "Değilse", placeholder: '"Hedef altı"', optional: true }],
-    build: (v) => ({ name: v.name, conditions: [v.cond], mode: "and", then: quoteText(v.then), else: quoteText(v.else) }) },
+      { k: "else", type: "text", label: "Değilse", placeholder: '"Hedef altı"', optional: true },
+      { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
+    build: (v) => ({ name: v.name, conditions: [v.cond], mode: "and", then: quoteText(v.then), else: quoteText(v.else), replace: !!v.replace }) },
   { group: "Eşleştir ve kontrol et" },
   { op: "lookup", title: "Eşleştir (DÜŞEYARA)", help: "Başka bir tablodan sütun getirir. Satır sayısı değişmez; bulunamayanlar uyarı olarak gösterilir. Anahtarda büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Filtre ile aynı kural).",
     fields: [{ k: "table", type: "dataset", label: "Arama tablosu" },
       { k: "key", type: "column", label: "Bu tablodaki anahtar" },
       { k: "key2", type: "tcolumn", label: "Arama tablosundaki anahtar" },
       { k: "bring", type: "tcolumns", label: "Getirilecek sütunlar" },
-      { k: "missing", type: "text", label: "Bulunamazsa yazılacak", optional: true, placeholder: "boş bırakılabilir" }],
+      { k: "missing", type: "text", label: "Bulunamazsa yazılacak", optional: true, placeholder: "boş bırakılabilir" },
+      { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
     build: (v) => ({ table: v.table, keys: [[v.key, v.key2]], columns: v.bring.map((c) => ({ column: c, as: c })),
-      if_missing: v.missing, on_duplicate: "first" }) },
+      if_missing: v.missing, on_duplicate: "first", replace: !!v.replace }) },
   { op: "validate", title: "Doğrula", help: "Veriyi değiştirmez. 'Durdur' seçilirse kural sağlanmadığında Excel çıktısı üretilmez.",
     fields: [{ k: "check", type: "select", label: "Kontrol", options: () => ({
         not_empty: ui.meta.checks.not_empty, unique: ui.meta.checks.unique, range: ui.meta.checks.range, formula: ui.meta.checks.formula }) },
@@ -483,8 +486,11 @@ async function renderForm() {
       const r = await cmd("columns", { dataset: values[tf.k] });
       form.tcols = r.ok ? r.columns : [];
       form.tname = values[tf.k];
-      const k1 = values.key || cols[0]?.name;
-      values.key2 = form.tcols.some((c) => c.name === k1) ? k1 : form.tcols[0]?.name;
+      // Anahtar varsayılanı iki tabloda aynı adlı sütun (ör. Personel ID); ilk sütun (Tarih) değil (M27).
+      const inT = (n) => form.tcols.some((c) => c.name === n);
+      const common = cols.find((c) => inT(c.name))?.name;
+      if (!values.key || !inT(values.key)) values.key = common || values.key || cols[0]?.name;
+      values.key2 = inT(values.key) ? values.key : form.tcols[0]?.name;
       values.bring = [];
     }
   }
@@ -496,6 +502,8 @@ async function renderForm() {
     const v = values[f.k];
     if (f.type === "text") {
       html.push(`<div class="field">${lab}<input type="text" id="${id}" data-k="${f.k}" value="${esc(v ?? "")}" placeholder="${esc(f.placeholder || "")}"></div>`);
+    } else if (f.type === "check") {
+      html.push(`<div class="field"><label class="check"><input type="checkbox" id="${id}" data-check="${f.k}"${v ? " checked" : ""}> ${esc(f.label)}</label></div>`);
     } else if (f.type === "formula") {
       html.push(`<div class="field">${lab}<textarea id="${id}" data-k="${f.k}" spellcheck="false">${esc(v ?? "")}</textarea>
         <div class="chips" translate="no">${cols.map((c) => `<button type="button" class="chip" data-ins="${esc(c.name)}">${esc(c.name)}</button>`).join("")}</div>
@@ -535,6 +543,7 @@ async function renderForm() {
       if (el.tagName === "SELECT") renderForm();
     };
   });
+  body.querySelectorAll("[data-check]").forEach((el) => (el.onchange = () => { values[el.dataset.check] = el.checked; }));
   body.querySelectorAll("[data-multi]").forEach((el) => (el.onchange = () => {
     values[el.dataset.multi] = [...body.querySelectorAll(`[data-multi="${el.dataset.multi}"]:checked`)].map((x) => x.value);
   }));
@@ -558,7 +567,7 @@ async function renderForm() {
 function formProblem() {
   const { def, values } = form;
   for (const f of def.fields) {
-    if (f.optional || (f.showIf && !f.showIf(values))) continue;
+    if (f.optional || f.type === "check" || (f.showIf && !f.showIf(values))) continue;
     const v = values[f.k];
     if (f.type === "columns" || f.type === "tcolumns") { if (!v || !v.length) return `'${f.label}' için en az bir sütun seçin.`; }
     else if (f.type === "cond") { if (!ui.meta.no_value.includes(v.op) && String(v.value ?? "").trim() === "") return "Koşul için bir değer yazın."; }

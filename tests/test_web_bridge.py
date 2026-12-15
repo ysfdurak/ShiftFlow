@@ -192,3 +192,20 @@ def test_akis_json_geri_yuklenir_ve_kaynak_baglanir(sf, tmp_path):
     p.write_text("Personel ID;Ad Soyad;Ekip\nP001;Deneme Kişi;Toplama 1\n", encoding="utf-8")
     assert sf("bind_file", {"source": "Personel listesi", "path": str(p)})["ok"]
     assert not sf("load_workflow", {"json": "{}"})["ok"]
+
+
+def test_ayni_adli_sutun_uzerine_yaz_secenegi_calisir(sf):
+    """M25 + M26: hata iletisinin önerdiği 'üzerine yaz' hesaplanan sütunda ve Eşleştir'de gerçekten var."""
+    assert sf("build_demo_flow")["ok"]
+    calc = {"dataset": "Vardiya verisi", "op": "calc", "params": {"name": "Adet/Saat", "formula": "1"}}
+    r = sf("add_step", calc)
+    assert not r["ok"] and "üzerine yaz" in r["error"]
+    calc["params"]["replace"] = True
+    assert sf("add_step", calc)["ok"]
+    lk = {"dataset": "Vardiya verisi", "op": "lookup", "params": {
+        "table": "Personel listesi", "keys": [["Personel ID", "Personel ID"]], "columns": [{"column": "Ekip", "as": "Ekip"}],
+        "if_missing": "", "on_duplicate": "first"}}
+    r = sf("add_step", lk)
+    assert not r["ok"] and "üzerine yaz" in r["error"]
+    lk["params"]["replace"] = True
+    assert sf("add_step", lk)["ok"]
