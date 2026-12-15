@@ -97,7 +97,8 @@ async function cmd(name, args, { quiet = false } = {}) {
 let toastTimer;
 function toast(text, ms = 4000) {
   const el = $("#toast");
-  el.textContent = text;
+  // Birden çok ileti ayrı satırda: her biri ayrı metin düğümü olarak çevrilir (i18n.js).
+  el.replaceChildren(...[].concat(text).map((t) => Object.assign(document.createElement("div"), { textContent: t })));
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.hidden = true), ms);
@@ -568,7 +569,7 @@ async function uploadFile(input) {
   const r = await cmd("load_file", { path, name, sheet }, { quiet: true });
   if (!r.ok) return showErrorTop(r.error, r.detail);
   pendingError = null;
-  toast(`'${r.focus}' yüklendi. Dosya bu bilgisayardan çıkmadı.`);
+  toast([`'${r.focus}' yüklendi. Dosya bu bilgisayardan çıkmadı.`, ...r.notes], r.notes.length ? 8000 : 4000);
   await refresh({ focus: r.focus });
 }
 

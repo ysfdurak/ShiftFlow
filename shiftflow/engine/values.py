@@ -128,14 +128,45 @@ def tr_title(s: str) -> str:
     return " ".join(tr_upper(w[:1]) + tr_lower(w[1:]) for w in s.split(" "))
 
 
-def infer_types(df: pd.DataFrame, min_ratio: float = 1.0) -> pd.DataFrame:
+MOSTLY_DATES = 0.8  # dolu hücrelerin en az bu kadarı tarihse sütun tarih kalır, kalanlar bildirilir
+
+
+def _mostly_dates(s: pd.Series, col, warnings: list[str]):
+    """Sütunun çoğu tarihse tarihe çevrilmiş seriyi döner; okunamayan hücreler boş kalır ve
+    `warnings`'e satır numarasıyla yazılır. Tek bir metin hücre bütün sütunu metne çevirmesin
+    (çok gözlü tarama M8: '03.11.2026 08:00' yazılmış ya da bozuk bir hücre). Uymuyorsa None."""
+    filled = s[~is_empty(s)]
+    if len(filled) < 2:
+        return None
+    txt = filled.astype(str).str.strip()
+    like = txt.str.match(_DATE_RE)
+    if like.mean() < MOSTLY_DATES:
+        return None
+    parsed = parse_dates(s)
+    bad = filled.index[parsed[filled.index].isna().to_numpy()]
+    if len(bad) == 0 or (len(filled) - len(bad)) < MOSTLY_DATES * len(filled):
+        return None
+    pos = {k: i for i, k in enumerate(s.index)}
+    shown = bad[:5]
+    rows = ", ".join(str(pos[i] + 1) for i in shown) + (" …" if len(bad) > 5 else "")
+    vals = ", ".join("'" + str(filled[i]).strip().replace("'", "’")[:20] + "'" for i in shown)
+    warnings.append(f"'{col}' sütununda {len(bad)} hücre tarih olarak okunamadı ve boş bırakıldı: "
+                    f"satır {rows} ({vals}). Sütun tarih olarak kaldı.")
+    return parsed
+
+
+def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = False) -> pd.DataFrame:
     """Metin olarak okunan sütunlarda sayı ve tarih tipini tahmin eder.
 
     Bir sütun yalnızca dolu hücrelerinin tamamı sayıya çevrilebiliyorsa
     sayı yapılır. Başında sıfır olan kodlar ("00123") metin kalır, çünkü
     bunlar genellikle ürün/lokasyon kodudur.
+
+    ``mostly_dates`` açıksa (kaynak okuma) dolu hücrelerinin çoğu tarih olan sütun tarih
+    kalır; okunamayan hücreler boş bırakılır ve ``out.attrs["read_warnings"]``e yazılır.
     """
     out = df.copy()
+    read_warnings: list[str] = []
     for col in out.columns:
         s = out[col]
         if s.dtype != object and not pd.api.types.is_string_dtype(s):
@@ -148,6 +179,11 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0) -> pd.DataFrame:
         if stxt.str.match(_DATE_RE).all():
             parsed = parse_dates(s)
             if parsed[~is_empty(s)].notna().all():
+                out[col] = parsed
+                continue
+        if mostly_dates:
+            parsed = _mostly_dates(s, col, read_warnings)
+            if parsed is not None:
                 out[col] = parsed
                 continue
         if sample.astype(str).str.strip().str.match(r"^0\d+$").any():
@@ -173,6 +209,8 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0) -> pd.DataFrame:
             parsed = parse_dates(txt)
             if parsed.notna().all():
                 out[col] = parse_dates(s)
+    if read_warnings:
+        out.attrs["read_warnings"] = read_warnings
     return out
 
 

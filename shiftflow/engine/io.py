@@ -113,7 +113,7 @@ def _finish(raw: pd.DataFrame, header: bool) -> pd.DataFrame:
     df = clean_headers(df, header)
     df = df.map(lambda v: v.strip() if isinstance(v, str) else v)
     df = df.replace({"": None})
-    return infer_types(df)
+    return infer_types(df, mostly_dates=True)
 
 
 def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True) -> pd.DataFrame:
@@ -128,6 +128,36 @@ def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True) 
     width = max(len(r) for r in body)
     raw = pd.DataFrame([list(r) + [None] * (width - len(r)) for r in body], dtype=object)
     return _finish(raw, header)
+
+
+def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
+    """Excel'i okur; üstte rapor başlığı ("WMS Toplama Raporu …", "Oluşturma: …") varsa asıl
+    başlık satırını masaüstünün rapor tanıma tahminiyle (`reports.guess_header_row`) bulur.
+
+    Yalnız başlık satırının üstündeki satırların hepsi seyrekse (tablo genişliğinin %60'ından
+    az dolu hücre: başlık/tarih satırı) atlanır; ilk satır tam doluysa olduğu gibi okunur.
+    Atlanan satırlar `df.attrs["read_messages"]`e yazılır (çok gözlü tarama M7)."""
+    from .reports import _row_cells, guess_header_row
+    try:
+        raw = pd.read_excel(path, sheet_name=sheet if sheet else 0, header=None, engine=_EXCEL_ENGINE, dtype=object)
+    except ValueError as exc:
+        raise DataImportError(f"'{sheet}' adlı çalışma sayfası bulunamadı.", detail=str(exc)) from exc
+    except Exception as exc:
+        raise DataImportError(f"Excel dosyası okunamadı: {os.path.basename(path)}.", detail=str(exc)) from exc
+    rows = raw.to_numpy(dtype=object).tolist()
+    hr = guess_header_row(rows)
+    if hr > 0:
+        widths = [len(_row_cells(r)) for r in rows[:hr + 1]]
+        if any(w >= 0.6 * widths[-1] for w in widths[:-1]):
+            hr = 0  # üstteki satırlardan biri tablo gibi dolu: başlık tahmini güvenilmez
+    if not hr:
+        return _finish(raw, True)
+    df = frame_from_rows(rows, hr)
+    skipped = ["'" + str(c).strip().replace("'", "’")[:40] + "'" for r in rows[:hr] for c in _row_cells(r)][:3]
+    df.attrs["read_messages"] = [f"Başlık {hr + 1}. satırda bulundu; üstteki {hr} satır atlandı"
+                                 + (f" ({', '.join(skipped)})" if skipped else "") + "."]
+    df.attrs["header_row"] = hr
+    return df
 
 
 def _sniff_delimiter(sample: str) -> str:

@@ -96,6 +96,47 @@ def _sample():
     return sfweb.sample_frames(0)[0]
 
 
+# ---------------------------------------------------------------- M7
+def test_wms_baslik_satirlari_atlanir_gercek_baslik_bulunur(tmp_path):
+    """M7: üstte rapor başlığı ve boş satır olan WMS dosyasında gerçek başlık satırı bulunur."""
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["WMS Toplama Raporu - Depo İstanbul"])
+    ws.append(["Oluşturma: 04.11.2026 06:10"])
+    ws.append([])
+    ws.append(["Tarih", "Vardiya", "Personel ID", "Adet"])
+    ws.append(["02.11.2026 08:00", "Sabah", "P001", 5])
+    ws.append(["02.11.2026 09:00", "Sabah", "P002", 7])
+    p = tmp_path / "wms.xlsx"
+    wb.save(p)
+    df = sio.read_excel_find_header(str(p))
+    assert list(df.columns) == ["Tarih", "Vardiya", "Personel ID", "Adet"]
+    assert len(df) == 2 and pd.api.types.is_datetime64_any_dtype(df["Tarih"])
+    assert "Başlık 4. satırda bulundu" in df.attrs["read_messages"][0]
+    # Başlığı ilk satırda olan dosya olduğu gibi okunur
+    normal = tmp_path / "n.xlsx"
+    pd.DataFrame({"A": [1, 2], "B": ["x", "y"]}).to_excel(normal, index=False)
+    assert list(sio.read_excel_find_header(str(normal)).columns) == ["A", "B"]
+
+
+# ---------------------------------------------------------------- M8
+def test_tarih_sutununda_tek_metin_hucre_sutunu_metne_cevirmez(tmp_path):
+    """M8: tek okunamayan hücre bütün 'Tarih'i metne çevirmez; hücre satır numarasıyla bildirilir."""
+    from shiftflow.engine.session import Session
+    p = tmp_path / "k.csv"
+    p.write_text("Tarih;Adet\n03.11.2026 07:05;1\n03.11.2026 08:00;2\n2026-11-03 23:30;3\n04.11.2026 02:00;4\n"
+                 "04.11.2026 03:00;5\nbozuk değer;6\n", encoding="utf-8")
+    df = sio.read_csv(str(p))
+    assert pd.api.types.is_datetime64_any_dtype(df["Tarih"])
+    assert df["Tarih"].isna().tolist() == [False] * 5 + [True]
+    s = Session()
+    s.add_source("K", df)
+    w = s.step_statuses("K")[0].warnings
+    assert w and "satır 6" in w[0] and "tarih olarak okunamadı" in w[0]
+    # Çoğu metin olan sütun metin kalır
+    notlar = sio.parse_text_table("Not\nx\ny\n03.11.2026\n")
+    assert not pd.api.types.is_datetime64_any_dtype(notlar["Not"])
 # ---------------------------------------------------------------- M17
 def test_tarih_saat_sutununda_esittir_gunun_tamamini_eslestirir():
     """M17: 'Tarih eşittir 03.11.2026' saatli sütunda o günün bütün kayıtlarını tutar ve bunu söyler."""

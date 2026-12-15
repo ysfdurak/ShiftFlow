@@ -165,14 +165,27 @@ def load_sample(_=None):
     return {"focus": "Vardiya verisi"}
 
 
-def load_file(a):
-    path, name = a["path"], a.get("name") or os.path.splitext(os.path.basename(a["path"]))[0]
-    df = sio.read_source(path, a.get("sheet"))
+def _read_upload(path, sheet):
+    """Yüklenen dosyayı okur. Excel'de üstteki rapor başlığı satırları atlanır (M7)."""
+    if os.path.splitext(path)[1].lower() in sio.EXCEL_EXT:
+        df = sio.read_excel_find_header(path, sheet)
+    else:
+        df = sio.read_source(path, sheet)
     if len(df) > MAX_UPLOAD_ROWS:
         raise ShiftFlowError(f"Demo en fazla {MAX_UPLOAD_ROWS:,} satır kabul eder; dosyada {len(df):,} satır var."
                              .replace(",", "."))
+    return df
+
+
+def _read_notes(df):
+    return list(df.attrs.get("read_messages", [])) + list(df.attrs.get("read_warnings", []))
+
+
+def load_file(a):
+    path, name = a["path"], a.get("name") or os.path.splitext(os.path.basename(a["path"]))[0]
+    df = _read_upload(path, a.get("sheet"))
     name = _session.add_source(name, df, kind="file", path="")
-    return {"focus": name}
+    return {"focus": name, "notes": _read_notes(df)}
 
 
 def sheets(a):

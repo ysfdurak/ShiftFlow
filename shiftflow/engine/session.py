@@ -293,6 +293,9 @@ class Session:
             if o.type == "source":
                 df = self.source_frame(o.source)
                 st.messages.append(f"{len(df):,} satır × {df.shape[1]} sütun".replace(",", "."))
+                # Okurken bulunanlar (atlanan başlık satırları, okunamayan tarih hücreleri) kaynakta görünsün.
+                st.messages += list(df.attrs.get("read_messages", []))
+                st.warnings += list(df.attrs.get("read_warnings", []))
             else:
                 inputs = []
                 for i in o.inputs:
