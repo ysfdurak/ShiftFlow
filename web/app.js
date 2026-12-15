@@ -170,7 +170,7 @@ function renderDatasets() {
     li.innerHTML = `<button type="button" class="ds-pick"${on ? ' aria-current="true"' : ""}>
       <span class="ds-name" translate="no" title="${esc(d.name)}">${esc(d.name)}</span>
       <span class="ds-kind">${esc(KIND[d.origin] || d.origin)}${d.steps ? " · " + d.steps : ""}</span></button>
-      ${d.origin !== "source" ? `<button class="link-btn" data-del="${esc(d.name)}" title="Veri kümesini sil" aria-label="Sil">✕</button>` : ""}`;
+      ${d.origin !== "source" ? `<button class="link-btn del-ds" data-del="${esc(d.name)}" title="Veri kümesini sil" aria-label="'${esc(d.name)}' veri kümesini sil">✕</button>` : ""}`;
     li.querySelector(".ds-pick").onclick = () => {
       pendingError = null;
       refresh({ focus: d.name });
@@ -186,13 +186,14 @@ function renderDatasets() {
   $("[data-act=redo]").disabled = !ui.st.redo;
 }
 
+// Üçüncü öğe ekran okuyucu metni: simge aria-hidden, durum yalnız renkte/işarette kalmasın (M59).
 function stepIcon(s) {
-  if (s.error) return ["st-err", "✕"];
-  if (!s.enabled) return ["st-off", "–"];
-  if (s.warnings.length) return ["st-warn", "!"];
+  if (s.error) return ["st-err", "✕", "Hata"];
+  if (!s.enabled) return ["st-off", "–", "Kapalı"];
+  if (s.warnings.length) return ["st-warn", "!", "Uyarı"];
   // "Bu adım için sorma" uyarıyı gizler ama sorun yerinde durur: adım temiz (✓) görünmez (M14).
-  if ((s.ignored || []).length) return ["st-ignored", "!"];
-  return ["st-ok", "✓"];
+  if ((s.ignored || []).length) return ["st-ignored", "!", "Uyarı yok sayıldı"];
+  return ["st-ok", "✓", "Tamam"];
 }
 
 function rowsText(s) {
@@ -211,7 +212,7 @@ function renderSteps() {
   for (const s of steps) {
     const li = document.createElement("li");
     li.className = "step" + (s.index === ui.upto ? " active" : "") + (s.enabled ? "" : " off");
-    const [cls, ic] = stepIcon(s);
+    const [cls, ic, sr] = stepIcon(s);
     const num = s.index < 0 ? "" : `<span class="step-num">${s.index + 1}.</span>`;
     const msgs = [];
     if (s.error) msgs.push(`<div class="step-msg err">${esc(s.error)}</div>`);
@@ -219,7 +220,7 @@ function renderSteps() {
     if (!s.error && !s.warnings.length) for (const w of (s.ignored || []).slice(0, 2)) msgs.push(`<div class="step-msg ignored">${esc(w)}</div>`);
     // Adım seçimi bir düğme: klavyeyle Tab ile gelinir, Enter/Boşluk ile önizlenir (M36).
     li.innerHTML = `<button type="button" class="step-pick" data-i="${s.index}"${s.index === ui.upto ? ' aria-current="step"' : ""}>
-        <span class="step-row"><span class="step-icon ${cls}" aria-hidden="true">${ic}</span>
+        <span class="step-row"><span class="step-icon ${cls}" aria-hidden="true">${ic}</span><span class="sr-only">${sr}: </span>
         <span class="step-label">${num}${esc(s.label)}</span></span>
         <span class="step-meta">${esc(rowsText(s))}</span></button>${msgs.join("")}
       ${s.index >= 0 ? `<div class="step-tools">
@@ -265,6 +266,8 @@ function showSpaces(t) {
 }
 
 const TYPE_LABEL = { number: "123", date: "tarih", text: "abc" };
+// Ekran okuyucu için tip adı: başlık "Personel IDabc" diye okunmasın (M60).
+const TYPE_SR = { number: "sayı", date: "tarih", text: "metin" };
 const TOTAL = "Genel Toplam";
 
 function renderPreview() {
@@ -283,8 +286,10 @@ function renderPreview() {
   // "Genel Toplam" motorun ürettiği etikettir (veri değil): tablo çevrilmediği için burada arayüz diline çevrilir.
   const T = window.SF_T || ((x) => x);
   const sys = (name) => (name === TOTAL ? T(TOTAL) : name.endsWith(" | " + TOTAL) ? name.slice(0, -TOTAL.length) + T(TOTAL) : name);
-  const head = `<thead><tr><th class="rownum">#</th>${p.columns.map((c) =>
-    `<th>${esc(sys(c.name))}<span class="type">${TYPE_LABEL[c.type] || ""}</span></th>`).join("")}</tr></thead>`;
+  const head = `<thead><tr><th class="rownum" scope="col">#</th>${p.columns.map((c) =>
+    `<th scope="col">${esc(sys(c.name))}<span class="type" aria-hidden="true">${TYPE_LABEL[c.type] || ""}</span>${
+      TYPE_SR[c.type] ? `<span class="sr-only" translate="yes">(${TYPE_SR[c.type]})</span>` : ""}</th>`).join("")}</tr></thead>`;
+  const cap = `<caption class="sr-only" translate="yes">${esc($("#preview-title").textContent)}: ${esc($("#preview-count").textContent)}</caption>`;
   const body = p.rows.map((r, i) => {
     const total = typeof r[0] === "string" && r[0] === TOTAL;
     return `<tr${total ? ' class="total"' : ""}><td class="rownum">${i + 1}</td>${r.map((v, j) => {
@@ -293,15 +298,25 @@ function renderPreview() {
       return t === null ? `<td class="empty">—</td>` : `<td${num ? ' class="num"' : ""}>${num ? esc(t) : showSpaces(t)}</td>`;
     }).join("")}</tr>`;
   }).join("");
-  grid.innerHTML = head + `<tbody>${body}</tbody>`;
+  grid.innerHTML = cap + head + `<tbody>${body}</tbody>`;
 }
 
+// #notice canlı bölgedir (aria-live=polite; engelleyen hata role=alert): ekran okuyucu uyarıyı duyurur (M58).
+// İçerik değişmediyse yeniden yazılmaz; her yenilemede aynı uyarı tekrar okunmasın.
 function renderNotice() {
-  const box = $("#notice");
-  box.innerHTML = "";
+  const box = document.createElement("div");
+  buildNotice(box);
+  const live = $("#notice");
+  if (live.dataset.sig === box.innerHTML) return;
+  live.dataset.sig = box.innerHTML;
+  live.replaceChildren(...box.childNodes);
+}
+
+function buildNotice(box) {
   if (pendingError) {
     const d = document.createElement("div");
     d.className = "notice err";
+    d.setAttribute("role", "alert");
     d.innerHTML = `<strong>${esc(pendingError.title)}</strong> ${esc(pendingError.msg)}
       ${pendingError.detail ? `<span class="detail">${esc(pendingError.detail)}</span>` : ""}
       <div class="actions"><button class="btn small" data-x="close">Tamam</button></div>`;

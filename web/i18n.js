@@ -115,7 +115,8 @@
   const ATTRS = ["placeholder", "title", "aria-label", "alt"];
   const NO = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE"]);
   // translate="no" işaretli alanın içi (kullanıcı verisi, sütun adları, formüller) çevrilmez
-  const own = (el) => el && !(el.closest && el.closest('[translate="no"]'));
+  // En yakın translate niteliği belirler: tablonun (no) içindeki ekran okuyucu metni translate="yes" ile çevrilir.
+  const own = (el) => el && !(el.closest && el.closest("[translate]")?.getAttribute("translate") === "no");
   function textNode(n) {
     const p = n.parentNode;
     if (!p || NO.has(p.nodeName) || !own(p)) return;
