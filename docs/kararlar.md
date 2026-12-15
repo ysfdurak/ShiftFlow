@@ -55,3 +55,12 @@ Bu dosya, ShiftFlow'da kullanıcının verdiği kararları gerekçeleri ve değe
 - **M38:** Bağlı özeti bozan adımı kapatma engeli kalır (adım silmeyle aynı kural).
 - **M33:** Filtrede 'bugün' ve 'dün'; çalıştırıldığı güne göre.
 - **Sonraya bırakılan:** tarayıcı demosunda çok koşullu (ve/veya) filtre (M72), formülde `%` işleci (M74).
+
+## 2026-12-15 — Masaüstü ve tarayıcı demosu her zaman eşit
+
+- **Durum:** Demo masaüstünün alt kümesiydi: motorun 28 adımından 14'ünün demoda formu yoktu (Birleştir, Alt alta ekle, Dönem filtresi, Kural tablosu…), filtre tek koşulluydu. Excel çıktısı da ayrıktı: "Rapor bilgisi" sayfası ve bütün adım uyarıları yalnız demoda, İngilizce etiketler yalnız demoda yazılıyordu.
+- **Karar (kullanıcı):** "Tarayıcı ve masaüstünü her zaman eşitle." Demoya bütün adımlar eklendi; masaüstü çıktısı demoyla aynı sayfaları taşır.
+- **Ayrıntı:** Şablon kullanan kurum raporunda iki ek sayfa (Uyarılar, Rapor bilgisi) varsayılan kapalıdır; Rapor ayarları'ndan açılır. Şablonsuz raporda ve demoda açıktır. Dönem filtresinin dönemi masaüstünde araç çubuğundan, demoda adım formundan seçilir (demoda araç çubuğu yok).
+- **Eşitliğin dışında kalanlar (bilerek):** Windows'a bağlı işler (açık Excel/WMS'ten okuma, Görev Zamanlayıcı, Outlook taslağı, arşiv klasörü, kurum şablonu, grafikler, parametreler) masaüstündedir; tarayıcıda karşılıkları yok ya da veri tarayıcıdan çıkmaz sözüyle çelişir.
+- **Koruma:** `tests/test_esitleme.py` (motorun her adımı demoda; iki yolun Excel kitabı aynı, Türkçe ve İngilizce), `tests/test_web_esitleme.py` (formlar gerçek tıklamayla, İngilizcede Türkçe kalmaz).
+

@@ -176,7 +176,9 @@ def test_build_from_open_reports_end_to_end(lib, picking, staff, tmp_path):
     assert plans[0].chosen.workbook_name == "Kitap1"
     res = b.build(plans)
     assert res.ok, res.errors
-    assert pd.ExcelFile(res.path).sheet_names == ["Detay", "Özet"]
+    # Masaüstü ve demo aynı kitabı üretir: veri sayfalarından sonra "Rapor bilgisi" (15 Aralık 2026).
+    assert pd.ExcelFile(res.path).sheet_names[:2] == ["Detay", "Özet"]
+    assert pd.ExcelFile(res.path).sheet_names[-1] == "Rapor bilgisi"
     assert len(pd.read_excel(res.path, "Detay")) == 10  # 12 satır - 2 sıfır toplama
     assert lib.recent_runs()[0]["status"] == "ok"
 

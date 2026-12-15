@@ -36,15 +36,15 @@ def test_vardiya_gunu_secenegi_yalniz_tarih_sutununda(tarayici, adres):  # noqa:
     pg.wait_for_selector("#grid tbody tr")
     pg.click("[data-act=add-menu]")
     pg.get_by_role("menuitem", name="Filtre", exact=True).or_(pg.locator("#add-menu button", has_text="Filtre")).first.click()
-    pg.wait_for_selector("[data-cond][data-part=column]")
-    pg.select_option("[data-cond][data-part=column]", "Bölge")
-    pg.wait_for_function("() => !document.querySelector('[data-daystart]')")
-    pg.select_option("[data-cond][data-part=column]", "Tarih")
-    pg.wait_for_selector("[data-daystart]")
-    pg.fill("[data-cond][data-part=value]", "02.11.2026")
-    pg.check("[data-daystart]")
-    assert pg.input_value("[data-daytime]") == "07:00"
-    assert pg.input_value("[data-cond][data-part=value]") == "02.11.2026"
+    pg.wait_for_selector("[data-cs][data-ci='0'][data-part=column]")
+    pg.select_option("[data-cs][data-ci='0'][data-part=column]", "Bölge")
+    pg.wait_for_function("() => !document.querySelector('[data-cs-day]')")
+    pg.select_option("[data-cs][data-ci='0'][data-part=column]", "Tarih")
+    pg.wait_for_selector("[data-cs-day]")
+    pg.fill("[data-cs][data-ci='0'][data-part=value]", "02.11.2026")
+    pg.check("[data-cs-day]")
+    assert pg.input_value("[data-cs-time]") == "07:00"
+    assert pg.input_value("[data-cs][data-ci='0'][data-part=value]") == "02.11.2026"
     _goruntu(pg, "vardiya-gunu")
     pg.click("#modal-form button[type=submit]")
     # Örnek veri tek vardiya günüdür: gece vardiyası dahil hiçbir satır düşmez

@@ -490,14 +490,19 @@ const dayStartOk = (c) => isDateCol(c.column) && DAY_OPS.includes(c.op);
 function cleanCond(c) { const { day_start, ...rest } = c; return day_start && dayStartOk(c) ? { ...rest, day_start } : rest; }
 const bareFormula = (f) => String(f ?? "").trim().replace(/^=\s*/, "");
 const unquote = (t) => (/^"(?:[^"]|"")*"$/.test(String(t ?? "")) ? String(t).slice(1, -1).replace(/""/g, '"') : String(t ?? ""));
+// Birden çok koşul (VE/VEYA): masaüstündeki koşul düzenleyicisinin karşılığı (M72; demo = masaüstü).
+const newCond = () => ({ column: form.cols[0]?.name, op: "eq", value: "" });
+const condsOf = (p) => ({ mode: p.mode === "or" ? "or" : "and", list: (p.conditions || []).map((c) => ({ ...c })) });
+const condsParams = (c) => ({ conditions: c.list.map(cleanCond), mode: c.mode });
+const otherDatasets = () => ui.st.datasets.map((d) => d.name).filter((n) => n !== ui.focus);
 
 // Her işlem: hangi alanları sorduğu + bu alanlardan motor parametresini nasıl kurduğu.
 const OPS = [
   { group: "Temizle ve düzenle" },
   { op: "filter", title: "Filtre", help: "Koşulu sağlayan satırları tutar. Metinde büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Eşleştir ile aynı kural). Saatli tarih sütununda 'eşittir 03.11.2026' günün tamamını tutar; değere 'bugün' ya da 'dün' de yazabilirsiniz.",
-    fields: [{ k: "cond", type: "cond" }],
-    build: (v) => ({ conditions: [cleanCond(v.cond)], mode: "and" }),
-    load: (p) => ((p.conditions || []).length === 1 ? { cond: { ...p.conditions[0] } } : null) },
+    fields: [{ k: "conds", type: "conds", label: "Koşullar" }],
+    build: (v) => condsParams(v.conds),
+    load: (p) => ({ conds: condsOf(p) }) },
   { op: "drop_totals", title: "Toplam satırını çıkar", help: "Dosyanın dibindeki TOPLAM satırını çıkarır; toplam satırı yoksa veri değişmez.",
     fields: [], build: () => ({}), load: () => ({}) },
   { op: "sort", title: "Sırala",
@@ -520,6 +525,68 @@ const OPS = [
     fields: [{ k: "columns", type: "columns", label: "Karşılaştırılacak sütunlar", optional: true }],
     build: (v) => ({ columns: v.columns, keep: "first" }),
     load: (p) => ((p.keep || "first") === "first" ? { columns: p.columns || [] } : null) },
+  { op: "select", title: "Sütun seç", help: "Yalnız seçilen sütunlar kalır; diğerleri çıkarılır.",
+    fields: [{ k: "columns", type: "columns", label: "Kalacak sütunlar" }],
+    build: (v) => ({ columns: v.columns }), load: (p) => ({ columns: p.columns || [] }) },
+  { op: "rename", title: "Yeniden adlandır", help: "Sütunlara yeni ad verir; değiştirmediğiniz adlar aynı kalır.",
+    fields: [{ k: "mapping", type: "rename", label: "Yeni adlar" }],
+    build: (v) => ({ mapping: Object.fromEntries(Object.entries(v.mapping || {}).map(([a, b]) => [a, String(b).trim()]).filter(([a, b]) => b && b !== a)) }),
+    load: (p) => ({ mapping: { ...(p.mapping || {}) } }) },
+  { op: "convert", title: "Tip dönüştür", help: "Sütunu sayıya, tam sayıya, metne ya da tarihe çevirir. 'Katı' seçilirse çevrilemeyen değer adımı durdurur.",
+    fields: [{ k: "column", type: "column", label: "Sütun" },
+      // Tip adları İngilizcede burada verilir: sözlükte "Tarih" → "Date" sütun adlarını da çevirirdi.
+      { k: "to", type: "select", label: "Hedef tip", options: () => (window.SF_LANG === "en"
+        ? { number: "Number", integer: "Whole number", text: "Text", date: "Date" } : ui.meta.type_targets) },
+      { k: "strict", type: "check", label: "Katı: çevrilemeyen değer varsa dur" }],
+    build: (v) => ({ column: v.column, to: v.to, strict: !!v.strict }), load: (p) => ({ column: p.column, to: p.to, strict: !!p.strict }) },
+  { op: "replace", title: "Bul ve değiştir", help: "Sütunda bir metni başka bir metinle değiştirir. 'Hücrenin tamamı' seçilirse yalnız tam eşleşen hücreler değişir.",
+    fields: [{ k: "column", type: "column", label: "Sütun" }, { k: "find", type: "text", label: "Bul" },
+      { k: "replace", type: "text", label: "Yerine", optional: true, placeholder: "boş bırakılırsa silinir" },
+      { k: "whole_cell", type: "check", label: "Yalnız hücrenin tamamı eşleşirse" }],
+    build: (v) => ({ column: v.column, find: v.find, replace: v.replace ?? "", whole_cell: !!v.whole_cell }),
+    load: (p) => ({ column: p.column, find: p.find, replace: p.replace ?? "", whole_cell: !!p.whole_cell }) },
+  { op: "drop_empty_rows", title: "Boş satırları kaldır", help: "Seçilen sütunların hepsi boş olan satırları kaldırır. Excel'de aşağı çekilmiş formül sütunlarını seçmeyin.",
+    fields: [{ k: "cols", type: "columns", label: "Boşluğu kontrol edilecek sütunlar", allDefault: true }],
+    build: (v) => ({ ignore: form.cols.map((c) => c.name).filter((n) => !(v.cols || []).includes(n)) }),
+    load: (p) => ({ _ignore: p.ignore || [] }) },
+  { op: "fill_down", title: "Aşağı doldur", help: "Boş hücreye üstündeki (ya da altındaki) dolu değeri yazar; birleştirilmiş hücreli raporlar için.",
+    fields: [{ k: "columns", type: "columns", label: "Sütunlar" },
+      { k: "direction", type: "select", label: "Yön", options: { down: "Üstteki değerle (aşağı doldur)", up: "Alttaki değerle (yukarı doldur)" } }],
+    build: (v) => ({ columns: v.columns, direction: v.direction }), load: (p) => ({ columns: p.columns || [], direction: p.direction || "down" }) },
+  { op: "fill_empty", title: "Boşları doldur", help: "Seçilen sütunlardaki boş hücrelere sabit bir değer yazar (örn. 0).",
+    fields: [{ k: "columns", type: "columns", label: "Sütunlar" }, { k: "value", type: "text", label: "Yazılacak değer", placeholder: "0" }],
+    build: (v) => ({ columns: v.columns, value: v.value }), load: (p) => ({ columns: p.columns || [], value: p.value ?? "" }) },
+  { op: "split", title: "Sütunlara böl", help: "Bir sütunu ayırıcıya ya da sabit karakter sayısına göre birden çok sütuna böler (örn. 'A-01-03' → Blok, Sıra, Kat).",
+    fields: [{ k: "column", type: "column", label: "Sütun" },
+      { k: "mode", type: "select", label: "Bölme şekli", options: { delimiter: "Ayırıcıya göre", positions: "Sabit karakter sayısına göre" } },
+      { k: "delimiter", type: "text", label: "Ayırıcı", placeholder: "-  /  ;  boşluk", showIf: (v) => v.mode !== "positions" },
+      { k: "max_parts", type: "number", label: "En fazla parça (0 = sınırsız)", optional: true, showIf: (v) => v.mode !== "positions" },
+      { k: "positions", type: "text", label: "Karakter sayıları", placeholder: "örn. 1,2,2 → ilk 1 karakter, sonra 2, sonra 2", showIf: (v) => v.mode === "positions" },
+      { k: "names", type: "text", label: "Yeni sütun adları", optional: true, placeholder: "virgülle: Blok, Sıra, Kat" },
+      { k: "keep", type: "check", label: "Asıl sütunu koru" }],
+    build: (v) => ({ column: v.column, mode: v.mode, delimiter: v.mode === "positions" ? "-" : (v.delimiter || "-"),
+      max_parts: +v.max_parts || 0, positions: v.mode === "positions" ? String(v.positions || "").trim() : "",
+      names: String(v.names || "").split(",").map((x) => x.trim()).filter(Boolean), keep: !!v.keep }),
+    load: (p) => ({ column: p.column, mode: p.mode || "delimiter", delimiter: p.delimiter ?? "-", max_parts: p.max_parts || 0,
+      positions: p.positions || "", names: (p.names || []).join(", "), keep: !!p.keep }) },
+  { op: "unpivot", title: "Sütunları satırlara çevir", help: "Yan yana duran sütunları (örn. Ocak, Şubat, Mart) iki sütuna çevirir: ad ve değer.",
+    fields: [{ k: "columns", type: "columns", label: "Satıra çevrilecek sütunlar" },
+      { k: "name_column", type: "text", label: "Ad sütunu", placeholder: "Öznitelik", optional: true },
+      { k: "value_column", type: "text", label: "Değer sütunu", placeholder: "Değer", optional: true },
+      { k: "drop_empty", type: "check", label: "Boş değerli satırları alma" }],
+    build: (v) => ({ columns: v.columns, name_column: String(v.name_column || "").trim(), value_column: String(v.value_column || "").trim(),
+      drop_empty: !!v.drop_empty }),
+    load: (p) => ({ columns: p.columns || [], name_column: p.name_column || "", value_column: p.value_column || "", drop_empty: !!p.drop_empty }) },
+  { op: "period_filter", title: "Dönem filtresi", help: "Yalnız seçili vardiyaya ya da güne düşen satırları tutar. Masaüstünde dönem araç çubuğundan, burada formdan seçilir; aynı akış her vardiya için çalışır.",
+    fields: [{ k: "column", type: "column", label: "Tarih-saat sütunu", default: () => (form.cols.find((c) => c.type === "date") || form.cols[0])?.name },
+      { k: "pdate", type: "date", label: "Dönem: tarih", default: () => periodDefault().date, session: true },
+      { k: "pshift", type: "select", label: "Dönem: vardiya", options: () => Object.fromEntries([["", "Tüm gün"], ...ui.meta.shifts.map((x) => [x, x])]),
+        default: () => periodDefault().shift, session: true, raw: () => ui.meta.shifts },
+      { k: "scope", type: "select", label: "Kapsam", options: { period: "Seçili vardiya (vardiya saatleri)", day: "Seçili günün tamamı" } },
+      { k: "shift_day", type: "check", label: "Gün vardiya başlangıcında başlasın (gece vardiyası bölünmez)", showIf: (v) => v.scope === "day" },
+      { k: "day_start", type: "time", label: "Gün başlangıcı", default: () => "07:00", showIf: (v) => v.scope === "day" && v.shift_day }],
+    build: (v) => ({ column: v.column, scope: v.scope, ...(v.scope === "day" && v.shift_day ? { day_start: v.day_start || "07:00" } : {}) }),
+    load: (p) => ({ column: p.column, scope: p.scope || "period", shift_day: !!p.day_start, day_start: p.day_start || "07:00" }) },
   { group: "Hesapla" },
   { op: "calc", title: "Hesaplanan sütun", help: "Excel'e benzer formül: [Sütun] başvurusu; fonksiyonun bağımsız değişkenleri ; ile ayrılır (virgül ondalıktır). Türkçe (YUVARLA, EĞER) ve İngilizce (ROUND, IF) Excel adları çalışır. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * 60; 1)",
     fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "formula", type: "formula", label: "Formül" },
@@ -527,13 +594,30 @@ const OPS = [
     build: (v) => ({ name: v.name, formula: bareFormula(v.formula), replace: !!v.replace }),
     load: (p) => ({ name: p.name, formula: p.formula, replace: !!p.replace }) },
   { op: "conditional", title: "Koşullu sütun (EĞER)",
-    fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "cond", type: "cond", label: "Koşul" },
+    fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "conds", type: "conds", label: "Koşullar" },
       { k: "then", type: "text", label: "Koşul doğruysa", placeholder: 'Metin, sayı veya formül: "Hedefte"' },
       { k: "else", type: "text", label: "Değilse", placeholder: '"Hedef altı"', optional: true },
       { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
-    build: (v) => ({ name: v.name, conditions: [v.cond], mode: "and", then: quoteText(v.then), else: quoteText(v.else), replace: !!v.replace }),
-    load: (p) => ((p.conditions || []).length === 1 ? { name: p.name, cond: { ...p.conditions[0] }, then: unquote(p.then),
-      else: unquote(p.else), replace: !!p.replace } : null) },
+    build: (v) => ({ name: v.name, ...condsParams(v.conds), then: quoteText(v.then), else: quoteText(v.else), replace: !!v.replace }),
+    load: (p) => ({ name: p.name, conds: condsOf(p), then: unquote(p.then), else: unquote(p.else), replace: !!p.replace }) },
+  { op: "rules", title: "Kural tablosu", help: "Kurallar yukarıdan aşağı denenir; satıra ilk uyan kuralın değeri yazılır. Hiçbiri uymazsa varsayılan değer. Değer metin, sayı ya da formül olabilir.",
+    fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "rules", type: "rules", label: "Kurallar" },
+      { k: "default", type: "text", label: "Hiçbiri uymazsa", optional: true, placeholder: '"Diğer"' },
+      { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
+    build: (v) => ({ name: v.name, rules: v.rules.map((r) => ({ ...condsParams(r.conds), value: quoteText(r.value) })),
+      default: quoteText(v.default), replace: !!v.replace }),
+    load: (p) => ({ name: p.name, rules: (p.rules || []).map((r) => ({ conds: condsOf(r), value: unquote(r.value) })),
+      default: unquote(p.default), replace: !!p.replace }) },
+  { op: "excel_formula", title: "Excel'de hesaplanacak sütun", help: "Formül Excel çıktısına formül olarak yazılır (burada kaynaktaki değer görünür). Harfler bu tablonun düzenine göre: A = 1. sütun, veri 2. satırdan başlar. Örn. =C2/D2*60",
+    fields: [{ k: "name", type: "text", label: "Sütunun adı" }, { k: "excel", type: "excelformula", label: "Excel formülü" }],
+    build: (v) => ({ name: v.name, template: v._template, excel: String(v.excel || "").trim() }),
+    prepare: async (v) => {
+      const r = await cmd("excel_template", { dataset: ui.focus, upto: form.edit ? form.edit.index - 1 : ui.upto, formula: v.excel }, { quiet: true });
+      if (!r.ok) return r.error;
+      v._template = r.template;
+      return null;
+    },
+    load: (p) => ({ name: p.name, excel: p.excel || "" }) },
   { group: "Eşleştir ve kontrol et" },
   { op: "lookup", title: "Eşleştir (DÜŞEYARA)", help: "Başka bir tablodan sütun getirir. Satır sayısı değişmez; bulunamayanlar uyarı olarak gösterilir. Anahtarda büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Filtre ile aynı kural).",
     fields: [{ k: "table", type: "dataset", label: "Arama tablosu" },
@@ -578,7 +662,35 @@ const OPS = [
       { k: "date_group", type: "select", label: "Tarih alanını grupla", options: () => ui.meta.date_groups, hintText: DATE_HINT }],
     build: (v) => ({ rows: [v.rows], columns: v.cols ? [v.cols] : [], values: [{ column: v.vcol, func: v.func }], totals: true,
       ...dateGroup(v) }) },
+  { op: "copy", title: "Kopya", derived: true, help: "Veri kümesinin bu hâlinin kopyasını yeni bir veri kümesi olarak açar; asıl veri kümesi değişmez (masaüstünde 'Kopyala').",
+    fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", max: NAME_MAX, default: () => `${ui.focus} ${(window.SF_LANG === "en" ? "copy" : "kopya")}` }],
+    build: () => ({}) },
+  { group: "Tabloları birleştir (yeni veri kümesi)" },
+  { op: "join", title: "Birleştir", derived: true, help: "İki tabloyu anahtar sütunlara göre yan yana birleştirir (SQL JOIN). Satır sayısı birleştirme türüne göre değişebilir; tek sütun getirmek için Eşleştir yeterlidir.",
+    fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", max: NAME_MAX, default: () => `${ui.focus} ${(window.SF_LANG === "en" ? "joined" : "birleşik")}` },
+      { k: "table", type: "dataset", label: "Sağdaki tablo" },
+      { k: "how", type: "select", label: "Birleştirme türü", options: () => ui.meta.join_types },
+      { k: "keys", type: "keys", label: "Anahtar sütunlar" },
+      { k: "match", type: "check", label: "Sonuca 'Eşleşme Durumu' sütunu ekle" }],
+    inputs: (v) => [ui.focus, v.table],
+    build: (v) => ({ how: v.how, left_keys: v.keys.map((k) => k[0]), right_keys: v.keys.map((k) => k[1]), right_label: v.table,
+      add_match_column: !!v.match }) },
+  { op: "append", title: "Alt alta ekle", derived: true, help: "Aynı düzendeki tabloları alt alta ekler (örn. iki vardiyanın raporu). Bir tabloda olmayan sütun boş kalır.",
+    fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", max: NAME_MAX, default: () => `${ui.focus} ${(window.SF_LANG === "en" ? "appended" : "birleşik liste")}` },
+      { k: "others", type: "datasets", label: "Altına eklenecek tablolar" },
+      { k: "source_column", type: "text", label: "Kaynağı yazan sütun", optional: true, placeholder: "örn. Kaynak (boşsa eklenmez)" }],
+    inputs: (v) => [ui.focus, ...v.others],
+    build: (v) => ({ labels: [ui.focus, ...v.others], source_column: String(v.source_column || "").trim() }) },
 ];
+
+// Dönem filtresinin varsayılan dönemi: seçili dönem varsa o, yoksa örnek verinin günü (ya da bugün) ve ilk vardiya.
+function periodDefault() {
+  const c = ui.st.period_ctx;
+  if (c) return { date: c.date, shift: c.shift === "Tüm gün" ? "" : c.shift };
+  const m = /(\d{2})\.(\d{2})\.(\d{4})/.exec(ui.st.sample_day || "");
+  const d = m ? `${m[3]}-${m[2]}-${m[1]}` : new Date().toISOString().slice(0, 10);
+  return { date: d, shift: ui.meta.shifts[0] || "" };
+}
 
 function quoteText(t) {
   t = (t ?? "").trim();
@@ -640,12 +752,32 @@ async function openForm(def, opener, edit = null) {
   if (first) first.focus();
 }
 
-function opts(map, sel) {
-  return Object.entries(map).map(([k, v]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
+// raw: çevrilmeyecek seçenekler (vardiya adları gibi kullanıcı verisi).
+function opts(map, sel, raw = []) {
+  return Object.entries(map).map(([k, v]) => `<option value="${esc(k)}"${raw.includes(k) ? ' translate="no"' : ""}${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
 }
 function colOpts(cols, sel, blank) {
   return (blank !== undefined ? `<option value="">${esc(blank)}</option>` : "") +
     cols.map((c) => `<option translate="no"${c.name === sel ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+}
+
+function colLetter(i) { let t = ""; while (i) { const r = (i - 1) % 26; t = String.fromCharCode(65 + r) + t; i = Math.floor((i - 1) / 26); } return t; }
+
+// Koşul satırları (sütun · işlem · değer), birden çoksa VE/VEYA seçimi; vardiya günü seçeneği tarih sütununda.
+function condsHtml(c, path) {
+  const opsMap = Object.fromEntries(Object.entries(ui.meta.conditions).filter(([k]) => k !== "in_list"));
+  const rows = c.list.map((x, i) => {
+    const noVal = ui.meta.no_value.includes(x.op);
+    return `<div class="row cond-row">
+      <select data-cs="${path}" data-ci="${i}" data-part="column" aria-label="Sütun ${i + 1}">${colOpts(form.cols, x.column)}</select>
+      <select data-cs="${path}" data-ci="${i}" data-part="op" aria-label="Koşul ${i + 1}">${opts(opsMap, x.op)}</select>
+      ${noVal ? "" : `<input type="text" data-cs="${path}" data-ci="${i}" data-part="value" aria-label="Değer ${i + 1}" value="${esc(x.value ?? "")}" placeholder="${isDateCol(x.column) ? "31.12.2026, bugün ya da dün" : "değer"}">`}
+      ${c.list.length > 1 ? `<button type="button" class="link-btn" data-cs-del="${path}" data-ci="${i}" aria-label="${i + 1}. koşulu kaldır" title="Kaldır">✕</button>` : ""}
+    </div>${dayStartOk(x) ? `<div class="row day-start"><label><input type="checkbox" data-cs-day="${path}" data-ci="${i}"${x.day_start ? " checked" : ""}> Vardiya gününe göre (gece vardiyası bölünmez)</label>
+      ${x.day_start ? `<label>Gün başlangıcı <input type="time" data-cs-time="${path}" data-ci="${i}" value="${esc(x.day_start)}"></label>` : ""}</div>` : ""}`;
+  }).join("");
+  const mode = c.list.length > 1 ? `<label class="small">Satır tutulsun: <select data-cs-mode="${path}" aria-label="Koşulların birleşimi">${opts({ and: "Tüm koşullar sağlanırsa (VE)", or: "Koşullardan biri sağlanırsa (VEYA)" }, c.mode)}</select></label>` : "";
+  return rows + mode + `<button type="button" class="btn small" data-cs-add="${path}">+ Koşul ekle</button>`;
 }
 
 async function renderForm() {
@@ -663,7 +795,9 @@ async function renderForm() {
       const inT = (n) => form.tcols.some((c) => c.name === n);
       const common = cols.find((c) => inT(c.name))?.name;
       if (form.keepLookup) form.keepLookup = false; // düzenleme: kayıtlı anahtarlar ve sütunlar kalır
-      else {
+      else if (def.op === "join") {
+        values.keys = [[common || cols[0]?.name, common || form.tcols[0]?.name]];
+      } else {
         if (!values.key || !inT(values.key)) values.key = common || values.key || cols[0]?.name;
         values.key2 = inT(values.key) ? values.key : form.tcols[0]?.name;
         values.bring = [];
@@ -683,11 +817,11 @@ async function renderForm() {
     } else if (f.type === "formula") {
       html.push(`<div class="field">${lab}<textarea id="${id}" data-k="${f.k}" spellcheck="false">${esc(v ?? "")}</textarea>
         <div class="chips" translate="no">${cols.map((c) => `<button type="button" class="chip" data-ins="${esc(c.name)}">${esc(c.name)}</button>`).join("")}</div>
-        <div class="hint">Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN… İngilizce adlar (ROUND, IF, AND, OR) da çalışır.</div></div>`);
+        <div class="hint">Sütun adına tıklayınca formüle eklenir. Fonksiyonlar: YUVARLA, EĞER, VE, YADA, EĞERHATA, SOLDAN, BİRLEŞTİR, YIL, AY, GÜN… İngilizce adlar (ROUND, IF, AND, OR) da çalışır. Yüzde Excel'deki gibi: 10% = 0,1.</div></div>`);
     } else if (f.type === "select") {
       const map = typeof f.options === "function" ? f.options() : f.options;
       if (v === undefined) values[f.k] = Object.keys(map)[0];
-      html.push(`<div class="field">${lab}<select id="${id}" data-k="${f.k}">${opts(map, values[f.k])}</select>${
+      html.push(`<div class="field">${lab}<select id="${id}" data-k="${f.k}">${opts(map, values[f.k], f.raw ? f.raw() : [])}</select>${
         f.hintText ? `<div class="hint">${esc(f.hintText)}</div>` : ""}</div>`);
     } else if (f.type === "aggs") {
       const rows = values[f.k] || (values[f.k] = [{ column: firstNumber(), func: "sum", name: "" }]);
@@ -705,6 +839,7 @@ async function renderForm() {
     } else if (f.type === "columns" || f.type === "tcolumns") {
       const list = (f.type === "tcolumns" ? form.tcols.filter((c) => c.name !== values.key2) : cols)
         .filter((c) => !f.only || c.type === f.only);
+      if (values[f.k] === undefined && f.allDefault) values[f.k] = list.map((c) => c.name).filter((n) => !(values._ignore || []).includes(n));
       const sel = new Set(values[f.k] || []);
       html.push(`<div class="field"><span class="flabel">${esc(f.label)}${f.optional ? ' <span class="muted">(isteğe bağlı)</span>' : ""}</span>
         <div class="checks">${list.map((c) => `<label translate="no"><input type="checkbox" data-multi="${f.k}" value="${esc(c.name)}"${sel.has(c.name) ? " checked" : ""}>${esc(c.name)}</label>`).join("") || '<span class="muted small">Uygun sütun yok.</span>'}</div></div>`);
@@ -712,6 +847,43 @@ async function renderForm() {
       const others = ui.st.datasets.map((d) => d.name).filter((n) => n !== ui.focus);
       html.push(`<div class="field">${lab}<select id="${id}" data-k="${f.k}" data-rerender="1">${others.map((n) => `<option translate="no"${n === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
         ${others.length ? "" : '<div class="hint">Eşleştirme için önce ikinci bir tablo ekleyin.</div>'}</div>`);
+    } else if (f.type === "number" || f.type === "date" || f.type === "time") {
+      if (v === undefined && f.type === "number") values[f.k] = 0;
+      html.push(`<div class="field">${lab}<input type="${f.type}" id="${id}" data-k="${f.k}" value="${esc(values[f.k] ?? "")}"${f.type === "number" ? ' min="0" step="1"' : ""}></div>`);
+    } else if (f.type === "excelformula") {
+      const letters = cols.map((c, i) => `${colLetter(i + 1)} = ${c.name}`).join(" · ");
+      html.push(`<div class="field">${lab}<textarea id="${id}" data-k="${f.k}" spellcheck="false" placeholder="=C2/D2*60">${esc(v ?? "")}</textarea>
+        <div class="hint">Bu tablonun Excel düzeni: <span translate="no">${esc(letters)}</span>. Veri 2. satırdan başlar.</div></div>`);
+    } else if (f.type === "conds") {
+      const c = values[f.k] || (values[f.k] = { mode: "and", list: [newCond()] });
+      if (!c.list.length) c.list.push(newCond());
+      html.push(`<div class="field"><span class="flabel">${esc(f.label || "Koşullar")}</span>${condsHtml(c, f.k)}</div>`);
+    } else if (f.type === "rules") {
+      const rules = values[f.k] || (values[f.k] = [{ conds: { mode: "and", list: [newCond()] }, value: "" }]);
+      html.push(`<div class="field"><span class="flabel">${esc(f.label)}</span>${rules.map((r, i) => `<fieldset class="rule">
+          <legend>${i + 1}. kural</legend>${condsHtml(r.conds, `${f.k}.${i}`)}
+          <label class="small">Uyarsa yazılacak <input type="text" data-rule="${i}" aria-label="${i + 1}. kuralın değeri" value="${esc(r.value ?? "")}" placeholder='"Yüksek", 1 ya da formül'></label>
+          ${rules.length > 1 ? `<button type="button" class="link-btn" data-rule-del="${i}" aria-label="${i + 1}. kuralı kaldır" title="Kaldır">✕</button>` : ""}
+        </fieldset>`).join("")}
+        <button type="button" class="btn small" data-rule-add="${f.k}">+ Kural ekle</button></div>`);
+    } else if (f.type === "rename") {
+      const m = values[f.k] || (values[f.k] = {});
+      html.push(`<div class="field"><span class="flabel">${esc(f.label)}</span><div class="rename">${cols.map((c, i) => `<div class="row">
+          <span class="muted" translate="no">${esc(c.name)}</span><span aria-hidden="true">→</span>
+          <input type="text" data-ren="${esc(c.name)}" aria-label="'${esc(c.name)}' için yeni ad" value="${esc(m[c.name] ?? c.name)}"></div>`).join("")}</div></div>`);
+    } else if (f.type === "keys") {
+      const keys = values[f.k] || (values[f.k] = [[cols[0]?.name, form.tcols[0]?.name]]);
+      html.push(`<div class="field"><span class="flabel">${esc(f.label)}</span>${keys.map((k, i) => `<div class="row">
+          <select data-key="${i}" data-side="0" aria-label="Bu tablodaki anahtar ${i + 1}">${colOpts(cols, k[0])}</select>
+          <span aria-hidden="true">=</span>
+          <select data-key="${i}" data-side="1" aria-label="Sağdaki tablodaki anahtar ${i + 1}">${colOpts(form.tcols, k[1])}</select>
+          ${keys.length > 1 ? `<button type="button" class="link-btn" data-key-del="${i}" aria-label="${i + 1}. anahtarı kaldır" title="Kaldır">✕</button>` : ""}</div>`).join("")}
+        <button type="button" class="btn small" data-key-add="${f.k}">+ Anahtar ekle</button></div>`);
+    } else if (f.type === "datasets") {
+      const others = otherDatasets();
+      const sel = new Set(values[f.k] || []);
+      html.push(`<div class="field"><span class="flabel">${esc(f.label)}</span><div class="checks">${others.map((n) => `<label translate="no"><input type="checkbox" data-multi="${f.k}" value="${esc(n)}"${sel.has(n) ? " checked" : ""}>${esc(n)}</label>`).join("")
+        || '<span class="muted small">Önce ikinci bir tablo ekleyin.</span>'}</div></div>`);
     } else if (f.type === "cond") {
       const c = values[f.k] || (values[f.k] = { column: cols[0]?.name, op: "eq", value: "" });
       const noVal = ui.meta.no_value.includes(c.op);
@@ -757,6 +929,47 @@ async function renderForm() {
     values.aggs.splice(+b.dataset.aggDel, 1);
     renderForm().then(() => body.querySelector("[data-agg-add]")?.focus());
   }));
+  // Çok koşul (conds) ve kural tablosu: yol "k" ya da "k.kuralNo".
+  const condsAt = (path) => { const [k, r] = path.split("."); return r === undefined ? values[k] : values[k][+r].conds; };
+  body.querySelectorAll("[data-cs]").forEach((el) => (el.oninput = el.onchange = () => {
+    const c = condsAt(el.dataset.cs).list[+el.dataset.ci];
+    c[el.dataset.part] = el.value;
+    if (el.dataset.part !== "value") renderForm();
+  }));
+  body.querySelectorAll("[data-cs-day]").forEach((el) => (el.onchange = () => {
+    condsAt(el.dataset.csDay).list[+el.dataset.ci].day_start = el.checked ? "07:00" : undefined; renderForm();
+  }));
+  body.querySelectorAll("[data-cs-time]").forEach((el) => (el.onchange = () => {
+    condsAt(el.dataset.csTime).list[+el.dataset.ci].day_start = el.value || "07:00";
+  }));
+  body.querySelectorAll("[data-cs-mode]").forEach((el) => (el.onchange = () => { condsAt(el.dataset.csMode).mode = el.value; }));
+  body.querySelectorAll("[data-cs-add]").forEach((b) => (b.onclick = () => {
+    const c = condsAt(b.dataset.csAdd); c.list.push(newCond());
+    renderForm().then(() => body.querySelector(`[data-cs="${b.dataset.csAdd}"][data-ci="${c.list.length - 1}"]`)?.focus());
+  }));
+  body.querySelectorAll("[data-cs-del]").forEach((b) => (b.onclick = () => {
+    condsAt(b.dataset.csDel).list.splice(+b.dataset.ci, 1);
+    renderForm().then(() => body.querySelector(`[data-cs-add="${b.dataset.csDel}"]`)?.focus());
+  }));
+  body.querySelectorAll("[data-rule]").forEach((el) => (el.oninput = () => { values.rules[+el.dataset.rule].value = el.value; }));
+  body.querySelectorAll("[data-rule-add]").forEach((b) => (b.onclick = () => {
+    values.rules.push({ conds: { mode: "and", list: [newCond()] }, value: "" });
+    renderForm().then(() => body.querySelector(`[data-cs="rules.${values.rules.length - 1}"]`)?.focus());
+  }));
+  body.querySelectorAll("[data-rule-del]").forEach((b) => (b.onclick = () => {
+    values.rules.splice(+b.dataset.ruleDel, 1);
+    renderForm().then(() => body.querySelector("[data-rule-add]")?.focus());
+  }));
+  body.querySelectorAll("[data-ren]").forEach((el) => (el.oninput = () => { values.mapping[el.dataset.ren] = el.value; }));
+  body.querySelectorAll("[data-key]").forEach((el) => (el.onchange = () => { values.keys[+el.dataset.key][+el.dataset.side] = el.value; }));
+  body.querySelectorAll("[data-key-add]").forEach((b) => (b.onclick = () => {
+    values.keys.push([cols[0]?.name, form.tcols[0]?.name]);
+    renderForm().then(() => body.querySelector(`[data-key="${values.keys.length - 1}"]`)?.focus());
+  }));
+  body.querySelectorAll("[data-key-del]").forEach((b) => (b.onclick = () => {
+    values.keys.splice(+b.dataset.keyDel, 1);
+    renderForm().then(() => body.querySelector("[data-key-add]")?.focus());
+  }));
   body.querySelectorAll("[data-ins]").forEach((b) => (b.onclick = () => {
     const ta = b.closest(".field").querySelector("textarea");
     const ins = `[${b.dataset.ins}]`;
@@ -768,6 +981,8 @@ async function renderForm() {
   }));
 }
 
+const condsMissing = (c) => c.list.some((x) => !ui.meta.no_value.includes(x.op) && String(x.value ?? "").trim() === "");
+
 function formProblem() {
   const { def, values } = form;
   for (const f of def.fields) {
@@ -776,6 +991,14 @@ function formProblem() {
     if (f.type === "columns" || f.type === "tcolumns") { if (!v || !v.length) return `'${f.label}' için en az bir sütun seçin.`; }
     else if (f.type === "aggs") { if (!v || !v.length || v.some((a) => !a.column)) return "Her hesaplama için bir sütun seçin."; }
     else if (f.type === "cond") { if (!ui.meta.no_value.includes(v.op) && String(v.value ?? "").trim() === "") return "Koşul için bir değer yazın."; }
+    else if (f.type === "conds") { if (condsMissing(v)) return "Her koşul için bir değer yazın."; }
+    else if (f.type === "rules") {
+      const i = v.findIndex((r) => condsMissing(r.conds));
+      if (i >= 0) return `${i + 1}. kuralda her koşul için bir değer yazın.`;
+    }
+    else if (f.type === "rename") { if (!Object.entries(v || {}).some(([a, b]) => String(b).trim() && String(b).trim() !== a)) return "Hiçbir ad değiştirilmedi."; }
+    else if (f.type === "keys") { if (!v || !v.length || v.some((k) => !k[0] || !k[1])) return "Her anahtar için iki sütun seçin."; }
+    else if (f.type === "datasets") { if (!v || !v.length) return `'${f.label}' için en az bir tablo seçin.`; }
     else if (v === undefined || v === null || String(v).trim() === "") return `'${f.label}' alanını doldurun.`;
   }
   return null;
@@ -787,6 +1010,15 @@ async function submitForm(e) {
   const errBox = $("#modal-error");
   if (problem) { errBox.textContent = problem; errBox.hidden = false; return; }
   const { def, values } = form;
+  if (def.prepare) {
+    const err = await def.prepare(values);
+    if (err) { errBox.textContent = err; errBox.hidden = false; return; }
+  }
+  // Dönem filtresi: dönem oturumun ayarıdır (masaüstünde araç çubuğu); adımdan önce kurulur.
+  if (def.fields.some((f) => f.session)) {
+    const pr = await cmd("set_period", { date: values.pdate, shift: values.pshift || null }, { quiet: true });
+    if (!pr.ok) { errBox.textContent = pr.error; errBox.hidden = false; return; }
+  }
   const params = def.build(values);
   // İngilizcede "1,000" bindir: motor (Türkçe) 1,0 okumasın diye sayı değeri sfweb'de düzeltilir.
   const lang = window.SF_LANG === "en" ? "en" : "tr";
@@ -794,7 +1026,7 @@ async function submitForm(e) {
   if (form.edit) {
     r = await cmd("edit_step", { dataset: ui.focus, index: form.edit.index, params, lang }, { quiet: true });
   } else if (def.derived) {
-    r = await cmd("add_derived", { name: values.dname, op: def.op, inputs: [ui.focus], params, lang }, { quiet: true });
+    r = await cmd("add_derived", { name: values.dname, op: def.op, inputs: def.inputs ? def.inputs(values) : [ui.focus], params, lang }, { quiet: true });
   } else {
     const steps = ui.st.steps || [];
     const atEnd = ui.upto == null || ui.upto >= steps.length - 2;

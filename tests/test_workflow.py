@@ -205,7 +205,8 @@ def test_export_multi_sheet_and_source_protection(picking, staff, tmp_path, make
     sheets = s.export(str(out), [("Toplama", "Ham Veri"), ("Grup", "Bölge/Özet")])
     assert sheets == ["Ham Veri", "Bölge_Özet"]
     x = pd.ExcelFile(out)
-    assert x.sheet_names == sheets
+    # Masaüstü = demo (15 Aralık 2026): adım uyarıları "Uyarılar", oluşturma bilgisi "Rapor bilgisi" sayfasında.
+    assert x.sheet_names[:2] == sheets and x.sheet_names[-1] == "Rapor bilgisi"
     assert hashlib.md5(open(src, "rb").read()).hexdigest() == digest
 
 

@@ -94,6 +94,7 @@ Excel'deki gibi yazılır. Sütun adları köşeli parantez içine alınır, fon
 | Amaç | Örnek |
 |---|---|
 | Dört işlem, üs | `([Toplanan] - [Hedef]) / [Hedef] * 100`, `[A] ^ 2` |
+| Yüzde (Excel'deki gibi) | `[Toplanan] * 10%` (onda biri), `[Hedef] * [Prim Oranı]%` |
 | Koşul | `EĞER([Gerçekleşme %] >= 100; "Hedefte"; "Hedef altı")` |
 | İç içe koşul | `EĞER([Süre] > 60; "Geç"; EĞER([Süre] > 40; "Normal"; "Hızlı"))` |
 | Birden çok koşul | `EĞER(VE([Bölge] = "Soğuk Oda"; [Süre] > 40); "Gecikme"; "")`, ayrıca `YADA`, `DEĞİL` |
@@ -357,6 +358,7 @@ Zaten dosyadan eklediğiniz bir kaynağı tanıma bağlamak için veri kümesine
 - Klasör (örn. ortak klasördeki *Günlük Raporlar*).
 - Dosya adı kalıbı. Varsayılan `{akis} {tarih} {vardiya}` → `Vardiya sonu raporu 2026-11-10 Gündüz.xlsx`.
 - Aynı adlı dosya varsa üzerine yazılmaz.
+- **Excel'e 'Uyarılar' ve 'Rapor bilgisi' sayfalarını ekle:** Uyarılar sayfası adımların bütün uyarılarını (farklı yazılışlar, eşleşmeyen kimlikler, doğrulama), Rapor bilgisi sayfası raporun ne zaman, hangi dosyalardan, hangi dönem ve adımlarla üretildiğini ve aralık dışı satırların Excel satır numaralarını yazar. Şablonsuz raporda açık, şablon seçiliyse kapalı gelir (şablonun sayfa listesi değişmesin); tarayıcı demosu da aynı kitabı üretir.
 
 ### 9.3 Her gün
 
@@ -526,11 +528,11 @@ ShiftFlow.exe --akis "Toplama.json" --donem 2026-11-10:Gece --mail eml
 Uygulamanın kurulum gerektirmeyen bir demosu vardır (`web/` klasörü; yayın adımları `web/README_WEB.md`). Aynı motoru tarayıcıda çalıştırır; yüklediğiniz dosya bilgisayarınızdan çıkmaz.
 
 - **Örnek akışı kur:** Sentetik vardiya verisi ve personel listesiyle 6 adımlı bir akış ve iki özet tablo kurar.
-- **Adım ekle:** Filtre, sırala, temizle, hesapla, EĞER, DÜŞEYARA, doğrula, grupla, pivot. Bir adıma tıklayınca o adımdan sonraki veri görünür; yeni adım oraya eklenir.
+- **Adım ekle:** Masaüstündeki bütün adımlar (15 Aralık 2026'dan beri iki arayüz eşit): filtre (birden çok koşulla, VE/VEYA), sırala, temizle, sütun seç/kaldır/adlandır, tip dönüştür, bul-değiştir, boş satır, aşağı doldur, boşları doldur, böl, satırlara çevir, dönem filtresi (dönem formdan seçilir), hesapla, EĞER, kural tablosu, Excel'de hesaplanacak sütun, DÜŞEYARA, doğrula, grupla, pivot, kopya, birleştir, alt alta ekle. Bir adıma tıklayınca o adımdan sonraki veri görünür; yeni adım oraya eklenir.
 - **Yeni günün verisiyle çalıştır:** Aynı adımlar ertesi günün verisiyle yeniden çalışır.
-- **Excel'e aktar:** Her veri kümesi ayrı sayfada, toplam satırıyla iner.
+- **Excel'e aktar:** Her veri kümesi ayrı sayfada, toplam satırıyla iner; "Uyarılar" ve "Rapor bilgisi" sayfaları masaüstündeki gibi eklenir.
 
-Demoda masaüstüne özgü özellikler (açık Excel'den okuma, Outlook, zamanlama, arşiv) yoktur.
+Demoda Windows'a bağlı özellikler (açık Excel'den ve WMS'ten okuma, Outlook, zamanlama, arşiv klasörü, kurum şablonu, grafik, parametreler) yoktur. Bunların dışında demo ile masaüstü aynıdır; fark CI'da `tests/test_esitleme.py` ile yakalanır.
 
 ## 13. Kısayollar
 

@@ -136,7 +136,7 @@ def test_one_click_build_and_next_day(env, monkeypatch, tmp_path, picking, staff
     w.build_report()
     assert not plan_opened  # her şey hazır: kontrol ekranı açılmadan oluşturulur
     files = list((tmp_path / "cikti").iterdir())
-    assert len(files) == 1 and pd.ExcelFile(files[0]).sheet_names == ["Detay"]
+    assert len(files) == 1 and pd.ExcelFile(files[0]).sheet_names == ["Detay", "Rapor bilgisi"]
     assert any("Rapor oluşturuldu" in t for t in no_modal)
 
     # Kaydet, yeni gün: WMS yeni (kaydedilmemiş) kitap açar; başka adla
