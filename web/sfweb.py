@@ -178,6 +178,7 @@ def meta(_=None):
         "aggs": operations.AGG_FUNCS,
         "cases": operations.TEXT_CASES,
         "checks": operations.CHECKS,
+        "date_groups": operations.DATE_GROUPS,
         "labels": {k: o.label for k, o in operations.REGISTRY.items()},
     }
 
@@ -438,8 +439,16 @@ NAME_MAX = 60  # veri kümesi adı (app.js NAME_MAX); 200 karakterlik ad sayfay�
 
 
 def add_derived(a):
-    if len(str(a.get("name") or "").strip()) > NAME_MAX:
+    name = str(a.get("name") or "").strip()
+    if len(name) > NAME_MAX:
         raise ShiftFlowError(f"Veri kümesinin adı en fazla {NAME_MAX} karakter olabilir.")
+    # Aynı ad (harf ve baştaki/sondaki boşluk farkıyla da) sessizce "Bölge özeti 2" ya da ayrı bir
+    # "bölge özeti " oluyordu (M67): kullanıcı adı kendisi seçer.
+    fold = " ".join(operations.tr_lower(name).split())
+    for n in _session.workflow.datasets:
+        if " ".join(operations.tr_lower(n).split()) == fold:
+            raise ShiftFlowError(f"'{n}' adlı bir veri kümesi zaten var. Başka bir ad yazın.")
+    a = dict(a, name=name)
     name = _session.add_derived(a["name"], a["op"], a["inputs"], _params(a))
     return {"focus": name}
 

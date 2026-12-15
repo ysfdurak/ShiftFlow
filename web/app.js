@@ -235,16 +235,18 @@ function renderSteps() {
         <span class="step-label">${num}${esc(s.label)}</span></span>
         <span class="step-meta">${esc(rowsText(s))}</span></button>${msgs.join("")}
       ${s.index >= 0 ? `<div class="step-tools">
+        ${OPS.some((o) => o.op === s.op && o.load) ? '<button class="link-btn" data-t="edit" title="Adımı düzenle (çift tıklama da açar)">Düzenle</button>' : ""}
         <button class="link-btn" data-t="toggle" title="Adımı silmeden kapat/aç">${s.enabled ? "Kapat" : "Aç"}</button>
         <button class="link-btn" data-t="up" ${s.index === 0 ? "disabled" : ""} title="Yukarı taşı">↑</button>
         <button class="link-btn" data-t="down" ${s.index === last ? "disabled" : ""} title="Aşağı taşı">↓</button>
         <button class="link-btn" data-t="del" title="Adımı sil">Sil</button></div>` : ""}`;
     li.onclick = (e) => {
       const t = e.target.dataset.t;
-      if (t) return stepTool(t, s.index);
+      if (t) return stepTool(t, s.index, e.target);
       pendingError = null;
       refresh({ upto: s.index });
     };
+    if (s.index >= 0) li.ondblclick = (e) => { if (!e.target.dataset.t) editStep(s.index, li.querySelector(".step-pick")); };
     ol.appendChild(li);
   }
 }
@@ -261,9 +263,23 @@ function revealActiveStep() {
   else if (bottom > ol.scrollTop + ol.clientHeight) ol.scrollTop = bottom - ol.clientHeight;
 }
 
-async function stepTool(t, index) {
+// Var olan adımı formunda açar (M32). Demo formunun gösteremediği adım (birden çok koşul/kontrol) açıklanır.
+async function editStep(index, opener) {
+  const r = await cmd("step_params", { dataset: ui.focus, index });
+  if (!r.ok) return;
+  const def = OPS.find((o) => o.op === r.op && o.load);
+  const values = def && def.load(r.params || {});
+  if (!values) {
+    showError("Bu adım demoda düzenlenemiyor (birden çok koşul ya da kontrol içeriyor). Silip yeniden ekleyebilirsiniz; masaüstü uygulamasında düzenlenebilir.", "", "Düzenlenemedi.");
+    return;
+  }
+  openForm(def, opener, { index, values });
+}
+
+async function stepTool(t, index, el) {
   const ds = ui.focus;
   let r;
+  if (t === "edit") return editStep(index, el);
   if (t === "toggle") r = await cmd("toggle_step", { dataset: ds, index });
   if (t === "up") r = await cmd("move_step", { dataset: ds, index, delta: -1 });
   if (t === "down") r = await cmd("move_step", { dataset: ds, index, delta: 1 });
@@ -413,40 +429,57 @@ function buildNotice(box) {
 
 // ================================================================ adım formları
 const NAME_MAX = 60; // veri kümesi adı (sfweb.NAME_MAX ile aynı; Excel sayfa adı zaten 31 karakter)
+const DATE_HINT = "Tarih-saat alanı her zaman damgasını ayrı satır yapar; 'Gün' seçilirse günlük toplanır.";
+function dateGroup(v) { return v.date_group && v.date_group !== "none" ? { date_group: v.date_group } : {}; }
+// Değer alanı varsayılanı ilk sayısal sütun: 'Tarih' + 'Toplam' varsayılanla form hata veriyordu (M45).
+function firstNumber() { return (form.cols.find((c) => c.type === "number") || form.cols[0])?.name; }
+// "Adet" bir sütun adı da olabilir ("Toplanan Adet"); hesaplamanın satır saydığı yazılır (M45).
+function aggOptions() { return { ...ui.meta.aggs, count: `${ui.meta.aggs.count} (satır sayısı)` }; }
+// Excel'den kopyalanan formülün baştaki "=" işareti atılır (M80).
+const bareFormula = (f) => String(f ?? "").trim().replace(/^=\s*/, "");
+const unquote = (t) => (/^"(?:[^"]|"")*"$/.test(String(t ?? "")) ? String(t).slice(1, -1).replace(/""/g, '"') : String(t ?? ""));
+
 // Her işlem: hangi alanları sorduğu + bu alanlardan motor parametresini nasıl kurduğu.
 const OPS = [
   { group: "Temizle ve düzenle" },
   { op: "filter", title: "Filtre", help: "Koşulu sağlayan satırları tutar. Metinde büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Eşleştir ile aynı kural). Saatli tarih sütununda 'eşittir 03.11.2026' günün tamamını tutar.",
     fields: [{ k: "cond", type: "cond" }],
-    build: (v) => ({ conditions: [v.cond], mode: "and" }) },
+    build: (v) => ({ conditions: [v.cond], mode: "and" }),
+    load: (p) => ((p.conditions || []).length === 1 ? { cond: { ...p.conditions[0] } } : null) },
   { op: "sort", title: "Sırala",
     fields: [{ k: "column", type: "column", label: "Sütun" },
       { k: "dir", type: "select", label: "Yön", options: { asc: "Artan (A→Z, küçükten büyüğe)", desc: "Azalan (Z→A, büyükten küçüğe)" } }],
-    build: (v) => ({ keys: [{ column: v.column, ascending: v.dir === "asc" }] }) },
+    build: (v) => ({ keys: [{ column: v.column, ascending: v.dir === "asc" }] }),
+    load: (p) => ((p.keys || []).length === 1 ? { column: p.keys[0].column, dir: p.keys[0].ascending === false ? "desc" : "asc" } : null) },
   { op: "text_clean", title: "Metin temizle", help: "Baştaki/sondaki ve çift boşlukları siler; isterseniz harf biçimini değiştirir.",
     fields: [{ k: "columns", type: "columns", label: "Sütunlar", only: "text" },
       { k: "case", type: "select", label: "Harf biçimi", options: () => ui.meta.cases }],
-    build: (v) => ({ columns: v.columns, case: v.case, trim: true, collapse_spaces: true }) },
+    build: (v) => ({ columns: v.columns, case: v.case, trim: true, collapse_spaces: true }),
+    load: (p) => ({ columns: p.columns || [], case: p.case }) },
   { op: "unify", title: "Yazımı birleştir", help: "'A Blok', 'A Blok ' ve 'a blok' gibi yazılışları en sık geçen yazılışta birleştirir.",
     fields: [{ k: "columns", type: "columns", label: "Sütunlar", only: "text" }],
-    build: (v) => ({ columns: v.columns }) },
+    build: (v) => ({ columns: v.columns }), load: (p) => ({ columns: p.columns || [] }) },
   { op: "remove", title: "Sütun kaldır",
     fields: [{ k: "columns", type: "columns", label: "Kaldırılacak sütunlar" }],
-    build: (v) => ({ columns: v.columns }) },
+    build: (v) => ({ columns: v.columns }), load: (p) => ({ columns: p.columns || [] }) },
   { op: "dedupe", title: "Tekrarları kaldır", help: "Seçilen sütunlarda aynı olan satırlardan ilkini tutar. Hiçbiri seçilmezse tüm sütunlara bakılır.",
     fields: [{ k: "columns", type: "columns", label: "Karşılaştırılacak sütunlar", optional: true }],
-    build: (v) => ({ columns: v.columns, keep: "first" }) },
+    build: (v) => ({ columns: v.columns, keep: "first" }),
+    load: (p) => ((p.keep || "first") === "first" ? { columns: p.columns || [] } : null) },
   { group: "Hesapla" },
   { op: "calc", title: "Hesaplanan sütun", help: "Excel'e benzer formül: [Sütun] başvurusu; fonksiyonun bağımsız değişkenleri ; ile ayrılır (virgül ondalıktır). Türkçe (YUVARLA, EĞER) ve İngilizce (ROUND, IF) Excel adları çalışır. Örn. YUVARLA([Toplanan Adet] / [Süre (dk)] * 60; 1)",
     fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "formula", type: "formula", label: "Formül" },
       { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
-    build: (v) => ({ name: v.name, formula: v.formula, replace: !!v.replace }) },
+    build: (v) => ({ name: v.name, formula: bareFormula(v.formula), replace: !!v.replace }),
+    load: (p) => ({ name: p.name, formula: p.formula, replace: !!p.replace }) },
   { op: "conditional", title: "Koşullu sütun (EĞER)",
     fields: [{ k: "name", type: "text", label: "Yeni sütunun adı" }, { k: "cond", type: "cond", label: "Koşul" },
       { k: "then", type: "text", label: "Koşul doğruysa", placeholder: 'Metin, sayı veya formül: "Hedefte"' },
       { k: "else", type: "text", label: "Değilse", placeholder: '"Hedef altı"', optional: true },
       { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
-    build: (v) => ({ name: v.name, conditions: [v.cond], mode: "and", then: quoteText(v.then), else: quoteText(v.else), replace: !!v.replace }) },
+    build: (v) => ({ name: v.name, conditions: [v.cond], mode: "and", then: quoteText(v.then), else: quoteText(v.else), replace: !!v.replace }),
+    load: (p) => ((p.conditions || []).length === 1 ? { name: p.name, cond: { ...p.conditions[0] }, then: unquote(p.then),
+      else: unquote(p.else), replace: !!p.replace } : null) },
   { group: "Eşleştir ve kontrol et" },
   { op: "lookup", title: "Eşleştir (DÜŞEYARA)", help: "Başka bir tablodan sütun getirir. Satır sayısı değişmez; bulunamayanlar uyarı olarak gösterilir. Anahtarda büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (Filtre ile aynı kural).",
     fields: [{ k: "table", type: "dataset", label: "Arama tablosu" },
@@ -456,7 +489,10 @@ const OPS = [
       { k: "missing", type: "text", label: "Bulunamazsa yazılacak", optional: true, placeholder: "boş bırakılabilir" },
       { k: "replace", type: "check", label: "Aynı adlı sütun varsa üzerine yaz" }],
     build: (v) => ({ table: v.table, keys: [[v.key, v.key2]], columns: v.bring.map((c) => ({ column: c, as: c })),
-      if_missing: v.missing, on_duplicate: "first", replace: !!v.replace }) },
+      if_missing: v.missing, on_duplicate: "first", replace: !!v.replace }),
+    load: (p) => ((p.keys || []).length === 1 && (p.columns || []).every((c) => !c.as || c.as === c.column)
+      ? { table: p.table, key: p.keys[0][0], key2: p.keys[0][1], bring: p.columns.map((c) => c.column), missing: p.if_missing ?? "",
+        replace: !!p.replace } : null) },
   { op: "validate", title: "Doğrula", help: "Veriyi değiştirmez. 'Durdur' seçilirse kural sağlanmadığında Excel çıktısı üretilmez.",
     fields: [{ k: "check", type: "select", label: "Kontrol", options: () => ({
         not_empty: ui.meta.checks.not_empty, unique: ui.meta.checks.unique, range: ui.meta.checks.range, formula: ui.meta.checks.formula }) },
@@ -466,21 +502,28 @@ const OPS = [
       { k: "formula", type: "formula", label: "Her satırda doğru olması gereken formül", showIf: (v) => v.check === "formula" },
       { k: "on_fail", type: "select", label: "Sağlanmazsa", options: { warn: "Uyar, devam et", stop: "Raporu durdur" } }],
     build: (v) => ({ checks: [{ check: v.check, column: v.check === "formula" ? undefined : v.column, min: v.min, max: v.max,
-      formula: v.formula, on_fail: v.on_fail }] }) },
+      formula: v.check === "formula" ? bareFormula(v.formula) : v.formula, on_fail: v.on_fail }] }),
+    load: (p) => ((p.checks || []).length === 1 && ["not_empty", "unique", "range", "formula"].includes(p.checks[0].check)
+      ? { ...p.checks[0], on_fail: p.checks[0].on_fail || "warn" } : null) },
   { group: "Özetle (yeni veri kümesi)" },
   { op: "group", title: "Grupla", derived: true, help: "Seçilen sütunlara göre gruplar ve toplam/adet/ortalama hesaplar. Değerler yazıldığı gibi gruplanır; farklı yazılışlar uyarıyla gösterilir.",
     fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", max: NAME_MAX, default: () => `${ui.focus} grup` },
       { k: "by", type: "columns", label: "Gruplanacak sütunlar" },
-      { k: "vcol", type: "column", label: "Hesaplanacak sütun" },
-      { k: "func", type: "select", label: "Hesaplama", options: () => ui.meta.aggs }],
-    build: (v) => ({ by: v.by, values: [{ column: v.vcol, func: v.func }] }) },
+      // Birden çok hesaplama (Toplam Adet, Ort. Adet/Saat, Hatalı…) ve sonuç adı: örnek özet arayüzden kurulabilsin (M28).
+      { k: "aggs", type: "aggs", label: "Hesaplamalar" },
+      { k: "date_group", type: "select", label: "Tarih sütununu grupla", options: () => ui.meta.date_groups, hintText: DATE_HINT }],
+    build: (v) => ({ by: v.by, values: v.aggs.map((a) => ({ column: a.column, func: a.func, ...(a.name.trim() ? { name: a.name.trim() } : {}) })),
+      ...dateGroup(v) }) },
   { op: "pivot", title: "Pivot", derived: true, help: "Excel pivot tablosu gibi: satır alanı × sütun alanı, genel toplamlarla.",
     fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", max: NAME_MAX, default: () => `${ui.focus} pivot` },
       { k: "rows", type: "column", label: "Satır alanı" },
       { k: "cols", type: "column", label: "Sütun alanı", optional: true, blank: "(yok)" },
-      { k: "vcol", type: "column", label: "Değer alanı" },
-      { k: "func", type: "select", label: "Hesaplama", options: () => ui.meta.aggs }],
-    build: (v) => ({ rows: [v.rows], columns: v.cols ? [v.cols] : [], values: [{ column: v.vcol, func: v.func }], totals: true }) },
+      { k: "vcol", type: "column", label: "Değer alanı", default: firstNumber },
+      { k: "func", type: "select", label: "Hesaplama", options: aggOptions },
+      // Tarih alanı gün/hafta/ay olarak gruplanır; önceden her zaman damgası ayrı satırdı (M20).
+      { k: "date_group", type: "select", label: "Tarih alanını grupla", options: () => ui.meta.date_groups, hintText: DATE_HINT }],
+    build: (v) => ({ rows: [v.rows], columns: v.cols ? [v.cols] : [], values: [{ column: v.vcol, func: v.func }], totals: true,
+      ...dateGroup(v) }) },
 ];
 
 function quoteText(t) {
@@ -521,17 +564,20 @@ function toggleMenu(open) {
 
 let form = null; // {def, cols, tcols, values}
 
-async function openForm(def, opener) {
-  const res = await cmd("columns", { dataset: ui.focus, upto: ui.upto });
+// edit: { index, values } — var olan adımı düzenler (M32): form adımın girdisindeki sütunlarla, kayıtlı değerlerle açılır.
+async function openForm(def, opener, edit = null) {
+  const res = await cmd("columns", { dataset: ui.focus, upto: edit ? edit.index - 1 : ui.upto });
   if (!res.ok) return;
-  form = { def, cols: res.columns, tcols: [], values: {}, opener: opener || document.activeElement };
+  form = { def, cols: res.columns, tcols: [], values: edit ? { ...edit.values } : {}, opener: opener || document.activeElement,
+    edit, keepLookup: !!edit };
   for (const f of def.fields) {
-    if (f.default) form.values[f.k] = f.default();
+    if (f.default && form.values[f.k] === undefined) form.values[f.k] = f.default();
   }
-  $("#modal-title").textContent = def.title + (ui.upto != null && ui.st.steps && ui.upto < ui.st.steps.length - 2
-    ? ` — ${ui.upto < 0 ? "başa" : ui.upto + 1 + ". adımın arkasına"} eklenecek` : "");
+  $("#modal-title").textContent = edit ? `${def.title} — ${edit.index + 1}. adımı düzenle`
+    : def.title + (ui.upto != null && ui.st.steps && ui.upto < ui.st.steps.length - 2
+      ? ` — ${ui.upto < 0 ? "başa" : ui.upto + 1 + ". adımın arkasına"} eklenecek` : "");
   $("#modal-help").textContent = def.help || "";
-  $("#modal-form button[type=submit]").textContent = def.derived ? "Oluştur" : "Ekle";
+  $("#modal-form button[type=submit]").textContent = edit ? "Kaydet" : def.derived ? "Oluştur" : "Ekle";
   $("#modal-error").hidden = true;
   await renderForm();
   $("#modal").hidden = false;
@@ -562,9 +608,12 @@ async function renderForm() {
       // Anahtar varsayılanı iki tabloda aynı adlı sütun (ör. Personel ID); ilk sütun (Tarih) değil (M27).
       const inT = (n) => form.tcols.some((c) => c.name === n);
       const common = cols.find((c) => inT(c.name))?.name;
-      if (!values.key || !inT(values.key)) values.key = common || values.key || cols[0]?.name;
-      values.key2 = inT(values.key) ? values.key : form.tcols[0]?.name;
-      values.bring = [];
+      if (form.keepLookup) form.keepLookup = false; // düzenleme: kayıtlı anahtarlar ve sütunlar kalır
+      else {
+        if (!values.key || !inT(values.key)) values.key = common || values.key || cols[0]?.name;
+        values.key2 = inT(values.key) ? values.key : form.tcols[0]?.name;
+        values.bring = [];
+      }
     }
   }
   const html = [];
@@ -584,7 +633,17 @@ async function renderForm() {
     } else if (f.type === "select") {
       const map = typeof f.options === "function" ? f.options() : f.options;
       if (v === undefined) values[f.k] = Object.keys(map)[0];
-      html.push(`<div class="field">${lab}<select id="${id}" data-k="${f.k}">${opts(map, values[f.k])}</select></div>`);
+      html.push(`<div class="field">${lab}<select id="${id}" data-k="${f.k}">${opts(map, values[f.k])}</select>${
+        f.hintText ? `<div class="hint">${esc(f.hintText)}</div>` : ""}</div>`);
+    } else if (f.type === "aggs") {
+      const rows = values[f.k] || (values[f.k] = [{ column: firstNumber(), func: "sum", name: "" }]);
+      html.push(`<div class="field"><span class="flabel">${esc(f.label)}</span>${rows.map((r, i) => `<div class="row agg-row">
+          <select data-agg="${i}" data-part="column" aria-label="Hesaplanacak sütun ${i + 1}">${colOpts(cols, r.column)}</select>
+          <select data-agg="${i}" data-part="func" aria-label="Hesaplama ${i + 1}">${opts(aggOptions(), r.func)}</select>
+          <input type="text" data-agg="${i}" data-part="name" aria-label="Sonuç sütununun adı ${i + 1}" placeholder="sonuç adı (isteğe bağlı)" value="${esc(r.name || "")}">
+          ${rows.length > 1 ? `<button type="button" class="link-btn" data-agg-del="${i}" aria-label="${i + 1}. hesaplamayı kaldır" title="Kaldır">✕</button>` : ""}
+        </div>`).join("")}
+        <button type="button" class="btn small" data-agg-add="${f.k}">+ Hesaplama ekle</button></div>`);
     } else if (f.type === "column" || f.type === "tcolumn") {
       const list = f.type === "tcolumn" ? form.tcols : cols;
       if (v === undefined && f.blank === undefined) values[f.k] = list[0]?.name;
@@ -626,6 +685,17 @@ async function renderForm() {
       if (el.dataset.part === "op") renderForm();
     };
   });
+  body.querySelectorAll("[data-agg]").forEach((el) => (el.oninput = el.onchange = () => {
+    values.aggs[+el.dataset.agg][el.dataset.part] = el.value;
+  }));
+  body.querySelectorAll("[data-agg-add]").forEach((b) => (b.onclick = () => {
+    values.aggs.push({ column: firstNumber(), func: "sum", name: "" });
+    renderForm().then(() => body.querySelector(`[data-agg="${values.aggs.length - 1}"]`)?.focus());
+  }));
+  body.querySelectorAll("[data-agg-del]").forEach((b) => (b.onclick = () => {
+    values.aggs.splice(+b.dataset.aggDel, 1);
+    renderForm().then(() => body.querySelector("[data-agg-add]")?.focus());
+  }));
   body.querySelectorAll("[data-ins]").forEach((b) => (b.onclick = () => {
     const ta = b.closest(".field").querySelector("textarea");
     const ins = `[${b.dataset.ins}]`;
@@ -643,6 +713,7 @@ function formProblem() {
     if (f.optional || f.type === "check" || (f.showIf && !f.showIf(values))) continue;
     const v = values[f.k];
     if (f.type === "columns" || f.type === "tcolumns") { if (!v || !v.length) return `'${f.label}' için en az bir sütun seçin.`; }
+    else if (f.type === "aggs") { if (!v || !v.length || v.some((a) => !a.column)) return "Her hesaplama için bir sütun seçin."; }
     else if (f.type === "cond") { if (!ui.meta.no_value.includes(v.op) && String(v.value ?? "").trim() === "") return "Koşul için bir değer yazın."; }
     else if (v === undefined || v === null || String(v).trim() === "") return `'${f.label}' alanını doldurun.`;
   }
@@ -659,7 +730,9 @@ async function submitForm(e) {
   // İngilizcede "1,000" bindir: motor (Türkçe) 1,0 okumasın diye sayı değeri sfweb'de düzeltilir.
   const lang = window.SF_LANG === "en" ? "en" : "tr";
   let r;
-  if (def.derived) {
+  if (form.edit) {
+    r = await cmd("edit_step", { dataset: ui.focus, index: form.edit.index, params, lang }, { quiet: true });
+  } else if (def.derived) {
     r = await cmd("add_derived", { name: values.dname, op: def.op, inputs: [ui.focus], params, lang }, { quiet: true });
   } else {
     const steps = ui.st.steps || [];
@@ -672,9 +745,11 @@ async function submitForm(e) {
     errBox.hidden = false;
     return;
   }
+  const edited = form.edit;
   closeForm();
   pendingError = null;
-  if (def.derived) await refresh({ focus: r.focus });
+  if (edited) await refresh({ upto: edited.index });
+  else if (def.derived) await refresh({ focus: r.focus });
   else {
     const atEnd = ui.upto == null || ui.upto >= (ui.st.steps || []).length - 2;
     await refresh({ upto: atEnd ? null : ui.upto + 1 });

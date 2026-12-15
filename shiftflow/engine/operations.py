@@ -363,7 +363,8 @@ def _run_calc(inputs, p, label):
 
 
 register(Operation("calc", "Hesaplanan sütun", _run_calc,
-                   lambda p: f"Hesapla: {p.get('name')} = {' '.join(str(p.get('formula', '')).split())}",
+                   # Excel'den yapıştırılan baştaki "=" etikette "C19 = =YUVARLA(…)" yazıyordu (M80).
+                   lambda p: f"Hesapla: {p.get('name')} = {' '.join(re.sub(r'^\s*=\s*', '', str(p.get('formula', ''))).split())}",
                    refs=lambda p: _formula_refs(p, ["formula"]), uses_params=True))
 
 
@@ -629,6 +630,10 @@ def _check_one(df, c, tables, params, label):
     if kind == "range":
         x, _ = to_number(df[col])
         lo, hi = _bound(c.get("min"), params), _bound(c.get("max"), params)
+        if lo is not None and hi is not None and lo > hi:
+            # 10 – 5 aralığı bütün satırları "dışında" sayıyordu (M75).
+            raise ShiftFlowError(f"'{col}' aralığı ters: en az ({_num_txt(lo)}) en çoktan ({_num_txt(hi)}) büyük. "
+                                 "Değerleri yer değiştirin.")
         bad = pd.Series(False, index=df.index)
         if lo is not None:
             bad |= x < lo
@@ -1160,7 +1165,8 @@ def _prep_group(df, by, values, label, date_group=None):
                 if bad:
                     raise TypeMismatchError(
                         f"'{v['column']}' sütununda sayı olmayan {_fmt_n(bad)} değer var; "
-                        f"{AGG_FUNCS[v['func']].lower()} hesaplanamaz. 'Adet' seçin veya önce tip dönüştürün."
+                        f"{AGG_FUNCS[v['func']].lower()} hesaplanamaz. Sayısal bir değer sütunu seçin ya da satırları "
+                        "saymak için hesaplamayı 'Adet' (satır sayısı) yapın."
                     )
                 work[v["column"]] = conv
     return work, empty_groups

@@ -204,3 +204,22 @@ def test_ornek_gun_bastan_yazilir_ve_kendi_dosyaya_dokunmaz(sf, tmp_path):
     assert sf("state", {})["sample_day"] is None
     r = sf("next_day")
     assert not r["ok"] and "örnek veri" in r["error"]
+
+
+# ---------------------------------------------------------------- Formların motor tarafı
+def test_ters_aralik_formul_esittiri_ve_sayi_olmayan_deger_iletisi(sf):
+    """M75: en az > en çok reddedilir. M80: baştaki '=' etikette '= =' yazmaz. M45: ileti 'Adet'in satır
+    sayısı olduğunu söyler. M67: aynı adlı (harf/boşluk farkıyla) özet reddedilir."""
+    from shiftflow.engine import operations as ops
+    df = pd.DataFrame({"Süre (dk)": [5, 20], "Tarih": ["a", "b"]})
+    with pytest.raises(ShiftFlowError, match="aralığı ters"):
+        _run("validate", df, {"checks": [{"check": "range", "column": "Süre (dk)", "min": "10", "max": "5"}]})
+    assert ops.get("calc").describe({"name": "C19", "formula": "=YUVARLA([A];0)"}) == "Hesapla: C19 = YUVARLA([A];0)"
+    with pytest.raises(ShiftFlowError) as e:
+        _run("pivot", df, {"rows": ["Süre (dk)"], "values": [{"column": "Tarih", "func": "sum"}]})
+    assert "'Adet' (satır sayısı)" in e.value.message
+    sf("build_demo_flow")
+    r = sf("add_derived", {"name": "bölge özeti ", "op": "group", "inputs": ["Vardiya verisi"],
+                           "params": {"by": ["Bölge"], "values": [{"column": "Toplanan Adet", "func": "sum"}]}})
+    assert not r["ok"] and "'Bölge özeti' adlı bir veri kümesi zaten var" in r["error"]
+    assert "Bölge özeti 2" not in [d["name"] for d in sf("state", {})["datasets"]]

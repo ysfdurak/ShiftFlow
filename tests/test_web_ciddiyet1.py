@@ -144,7 +144,6 @@ def test_uzun_veri_kumesi_adi_sayfayi_kaydirmaz(tarayici, adres):  # noqa: F811
             assert pg.get_attribute("#f_dname", "maxlength") == "60"
             pg.evaluate(f"() => {{ const i = document.querySelector('#f_dname'); i.value = 'Ç'.repeat({n}); i.dispatchEvent(new Event('input')); }}")
             pg.check("[data-multi=by][value='Bölge']")
-            pg.select_option("#f_vcol", "Toplanan Adet")
             pg.click("#modal-form button[type=submit]")
             if hata:
                 pg.wait_for_selector("#modal-error:has-text('en fazla 60 karakter')")
@@ -244,3 +243,95 @@ def test_filtre_yazim_uyarisi_filtreye_gore_yazilir(tarayici, adres, tmp_path): 
     pg.wait_for_selector("#notice .notice.warn")
     metin = pg.inner_text("#notice")
     assert "(filtre)" in metin and "ayrı gruplar" not in metin, metin
+
+
+# ---------------------------------------------------------------- Formlar
+def _form(pg, ad):
+    pg.click("[data-act=add-menu]")
+    pg.click(f"#add-menu button:has-text('{ad}')")
+    pg.wait_for_selector("#modal:not([hidden])")
+
+
+def test_grupla_birden_cok_hesaplama_ve_ad_cakismasi(tarayici, adres):  # noqa: F811
+    """M28: Grupla'da '+ Hesaplama ekle' ile birden çok hesaplama ve sonuç adı. M67: var olan adla (harf/boşluk
+    farkıyla da) yeni veri kümesi sessizce 'Bölge özeti 2' olmaz, açık iletiyle reddedilir."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    _kume(pg, "Vardiya verisi")
+    _form(pg, "Grupla")
+    pg.fill("#f_dname", "bölge özeti ")
+    pg.check("[data-multi=by][value='Bölge']")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#modal-error:has-text(\"'Bölge özeti' adlı bir veri kümesi zaten var\")")
+    pg.fill("#f_dname", "Bölge performansı")
+    assert pg.input_value("[data-agg='0'][data-part=column]") == "Toplanan Adet"  # ilk sayısal sütun
+    pg.fill("[data-agg='0'][data-part=name]", "Toplam Adet")
+    pg.click("[data-agg-add]")
+    pg.select_option("[data-agg='1'][data-part=column]", "Adet/Saat")
+    pg.select_option("[data-agg='1'][data-part=func]", "mean")
+    pg.fill("[data-agg='1'][data-part=name]", "Ort. Adet/Saat")
+    pg.click("[data-agg-add]")
+    pg.click("[data-agg-del='2']")
+    assert pg.locator(".agg-row").count() == 2
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#steps-title:has-text('Bölge performansı')")
+    basliklar = pg.eval_on_selector_all("#grid thead th", "els => els.map(e => e.firstChild.textContent)")
+    assert basliklar[1:] == ["Bölge", "Toplam Adet", "Ort. Adet/Saat"], basliklar
+    assert pg.locator("#ds-list .ds-pick:has-text('Bölge özeti 2')").count() == 0
+
+
+def test_pivot_tarih_gunluk_ve_varsayilan_sayisal_deger(tarayici, adres):  # noqa: F811
+    """M20: pivotta Tarih 'Gün' ile gruplanır (183 zaman damgası satırı değil). M45: değer alanı varsayılanı
+    ilk sayısal sütun; 'Adet' seçeneği satır saydığını söyler."""
+    pg = _ac(tarayici, adres)
+    pg.click("[data-act=sample]")
+    pg.wait_for_selector("#steps-title:has-text('Vardiya verisi')")
+    _form(pg, "Pivot")
+    assert pg.input_value("#f_vcol") == "Toplanan Adet"
+    assert "Adet (satır sayısı)" in pg.inner_text("#f_func")
+    pg.select_option("#f_rows", "Tarih")
+    pg.select_option("#f_cols", "Vardiya")
+    pg.select_option("#f_date_group", "day")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#steps-title:has-text('pivot')")
+    ilk = [c.strip() for c in _hucreler(pg, 1)]
+    assert ilk[1] == "02.11.2026" and pg.inner_text("#preview-count") == "3 satır", (ilk, pg.inner_text("#preview-count"))
+    assert "tarih: gün" in pg.inner_text("#step-list")
+
+
+def test_adim_duzenlenir_ve_form_denetimleri(tarayici, adres):  # noqa: F811
+    """M32: var olan adım 'Düzenle' (ya da çift tıklama) ile kayıtlı değerleriyle açılır ve değiştirilir.
+    M80: baştaki '=' etikette '= =' yazmaz. M75: 'En az' 'En çok'tan büyükse adım reddedilir."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    _kume(pg, "Vardiya verisi")
+    pg.dblclick("#step-list .step-pick[data-i='0']")
+    pg.wait_for_selector("#modal:not([hidden])")
+    assert "1. adımı düzenle" in pg.inner_text("#modal-title")
+    assert pg.input_value("[data-cond=cond][data-part=value]") == "0"
+    assert pg.inner_text("#modal-form button[type=submit]") == "Kaydet"
+    pg.fill("[data-cond=cond][data-part=value]", "100")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#step-list:has-text('Toplanan Adet büyüktür 100')")
+    assert pg.locator("#step-list .step-pick").count() == 7  # adım eklenmedi, değişti
+    # Hesaplanan sütun: Excel'den kopyalanan "=" atılır
+    _form(pg, "Hesaplanan sütun")
+    pg.fill("#f_name", "C19")
+    pg.fill("#f_formula", "=YUVARLA([Toplanan Adet];0)")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#step-list:has-text('C19 = YUVARLA')")
+    assert "= =" not in pg.inner_text("#step-list")
+    # Doğrula: ters aralık
+    _form(pg, "Doğrula")
+    pg.select_option("#f_check", "range")
+    pg.select_option("#f_column", "Süre (dk)")
+    pg.fill("#f_min", "10")
+    pg.fill("#f_max", "5")
+    pg.click("#modal-form button[type=submit]")
+    pg.wait_for_selector("#modal-error:has-text('aralığı ters')")
+    pg.click("[data-act=modal-cancel]")
+    # Çok kontrollü doğrulama adımı demoda düzenlenemez: açıklama verilir
+    pg.click("#step-list .step-pick:has-text('Doğrula:')")
+    pg.wait_for_selector("#step-list .step-pick[aria-current]:has-text('Doğrula:')")
+    pg.click("#step-list li.step.active [data-t=edit]")
+    pg.wait_for_selector("#notice .notice.err:has-text('düzenlenemiyor')")
