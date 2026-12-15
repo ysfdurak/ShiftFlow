@@ -192,7 +192,18 @@ h3, .modal-box h3, .notice, .toast, .step-msg { overflow-wrap: anywhere; }
 .agg-row { margin-top: 6px; align-items: center; }
 .agg-row > .link-btn { flex: none; }
 .agg-row + .btn { margin-top: 8px; }
-@media (max-width: 500px) { .agg-row { flex-wrap: wrap; } .agg-row > input { flex-basis: 100%; } }
+.cond-row { margin-top: 6px; align-items: center; }
+.cond-row > .link-btn { flex: none; }
+.field .btn.small[data-cs-add], .field .btn.small[data-rule-add], .field .btn.small[data-key-add] { margin-top: 8px; }
+fieldset.rule { border: 1px solid var(--line, #d6dbe1); border-radius: 8px; padding: 8px 10px 10px; margin: 8px 0 0; position: relative; }
+fieldset.rule legend { font-size: 12px; padding: 0 4px; }
+fieldset.rule > label.small { display: block; margin-top: 8px; }
+fieldset.rule > label.small input { width: 100%; margin-top: 4px; }
+fieldset.rule > [data-rule-del] { position: absolute; top: 4px; right: 6px; }
+.rename .row { align-items: center; margin-top: 6px; }
+.rename .row > span.muted { flex: 1 1 40%; overflow-wrap: anywhere; }
+.rename .row > input { flex: 1 1 50%; }
+@media (max-width: 500px) { .agg-row, .cond-row { flex-wrap: wrap; } .agg-row > input, .cond-row > input { flex-basis: 100%; } }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 150px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 label.check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 .checks label { font-size: 13px; display: flex; gap: 5px; align-items: center; }

@@ -1549,7 +1549,7 @@ class MainWindow(QMainWindow):
             except ShiftFlowError:
                 pass
         try:
-            sheets = self.task(lambda: self.session.export(path, items), "Excel dosyası yazılıyor…")
+            sheets = self.task(lambda: self.session.export(path, items, lang=dil.LANG), "Excel dosyası yazılıyor…")
         except ShiftFlowError as exc:
             show_error(self, exc)
             return
@@ -1720,7 +1720,8 @@ class MainWindow(QMainWindow):
                 self.refresh_all(holder["n"])
 
     def _builder(self):
-        return ReportBuilder(self.session, self.library, self.provider, self.archive, self.period_bar.period())
+        return ReportBuilder(self.session, self.library, self.provider, self.archive, self.period_bar.period(),
+                             lang=dil.LANG)
 
     def load_from_open_reports(self):
         """İş akışı açılınca: açık raporları bul ve hazır olanları yükle (çıktı yazmaz)."""
@@ -1916,7 +1917,7 @@ class MainWindow(QMainWindow):
         path = os.path.join(folder, f"{safe} {datetime.now():%H%M%S}.xlsx")
         name = self.current
         try:
-            self.task(lambda: self.session.export(path, [(name, name)]), "Excel'e yazılıyor…")
+            self.task(lambda: self.session.export(path, [(name, name)], lang=dil.LANG), "Excel'e yazılıyor…")
         except ShiftFlowError as exc:
             show_error(self, exc)
             return

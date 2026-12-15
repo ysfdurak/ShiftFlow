@@ -34,14 +34,20 @@ def _kolonlar(st):
 
 
 # ---------------------------------------------------------------- İngilizce ve sayı biçimi
-def test_formulde_virgul_ve_yuzde_icin_ipucu():
-    """M23, M74: 'ROUND(x, 1)' ve '%' hatası ne yapılacağını söyler (';' ve /100)."""
+def test_formulde_virgul_ipucu_ve_yuzde_isleci():
+    """M23: 'ROUND(x, 1)' hatası ne yapılacağını söyler (';'). M74: '%' Excel'deki gibi çalışır (10% = 0,1)."""
+    import pandas as pd
     with pytest.raises(ShiftFlowError) as e:
         expression.tokenize("ROUND([Toplanan Adet]/3, 1)")
     assert "virgülle değil ';' ile ayırın" in e.value.message
-    with pytest.raises(ShiftFlowError) as e:
-        expression.tokenize("[Toplanan Adet]*10%")
-    assert "/100 yazın" in e.value.message
+    df = pd.DataFrame({"Adet": [200.0, 50.0], "Oran": [10.0, 25.0]})
+    def ev(f):
+        return expression.evaluate(f, df)[0].tolist()
+    assert ev("[Adet]*10%") == [20.0, 5.0]
+    assert ev("[Adet]*[Oran]%") == [20.0, 12.5]
+    assert ev("-50%+1") == [0.5, 0.5]
+    assert ev("2^200%") == [4.0, 4.0]  # % önce: 200% = 2
+    assert expression.format_formula("[Adet]*10%-1") == "[Adet] * 10% - 1"
 
 
 def test_ingilizce_ornek_akis_ingilizce_fonksiyon_adlari(sf):

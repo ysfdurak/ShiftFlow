@@ -16,7 +16,7 @@ app = QApplication([])
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LITS = set()
 for p in list((ROOT / "shiftflow/ui").glob("*.py")) + list((ROOT / "shiftflow/engine").glob("*.py")):
-    if p.name == "dil.py":
+    if p.name in ("dil.py", "excel_en.py"):  # excel_en: İngilizce Excel etiketlerinin kendisi
         continue
     for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
         if isinstance(n, ast.Constant) and isinstance(n.value, str):

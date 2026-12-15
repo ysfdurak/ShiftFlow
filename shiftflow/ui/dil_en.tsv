@@ -1381,7 +1381,6 @@ SIRA([Sütun]; [0: büyükten küçüğe, 1: küçükten büyüğe]; [grup sütu
 Formülde beklenmeyen işaret	Unexpected character in the formula
 Formül anlaşılamadı, şu kısımda sorun var: {q}.	Could not understand the formula; there is a problem at: {q}.
 Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır).	Separate arguments with ';', not a comma (the comma is the decimal separator).
-Yüzde işareti (%) formülde kullanılmaz; /100 yazın, örn. [Toplanan Adet] * 10 / 100.	The percent sign (%) is not used in formulas; write /100, e.g. [Toplanan Adet] * 10 / 100.
 Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.	Write column names in square brackets, e.g. [Miktar] * 2; separate function arguments with ';'.
 {q} tablosunda {n}. sütun yok ({n} sütun var).	table {q} has no column {n} ({n} columns exist).
 {n} satırın karşılığı {q} tablosunda yok (boş bırakıldı; EĞERHATA ile başka değer verebilirsiniz).	{n} rows have no match in table {q} (left empty; you can give another value with EĞERHATA/IFERROR).
@@ -1781,5 +1780,5 @@ Vardiya gününe göre (gece vardiyası bölünmez), başlangıç:	By shift day 
 Vardiya günü {n}'de başlar: ertesi gün {n}'den önceki kayıtlar önceki güne sayıldı.	The shift day starts at {n}: records before {n} on the next day were counted in the previous day.
 Dosyanın dibindeki TOPLAM satırını çıkaran adımı akışın başına ekler	Adds a step at the start of the flow that removes the TOTAL row at the bottom of the file
 {q} {n}. adım olarak eklendi.	{q} was added as step {n}.
-Veri uyarısı varsa Excel'e {q} sayfası ekle	Add a {q} sheet to Excel when there are data warnings
-Şablonunuzun sayfa listesi değişmemeliyse kapatın; uyarılar ekranda görünmeye devam eder.	Turn off if your template's sheet list must not change; warnings still appear on screen.
+Şablonunuzun sayfa listesi değişmemeliyse kapatın; uyarılar ve adımlar ekranda görünmeye devam eder.	Turn off if your template's sheet list must not change; warnings and steps still appear on screen.
+Excel'e 'Uyarılar' ve 'Rapor bilgisi' sayfalarını ekle	Add the 'Warnings' and 'Report info' sheets to Excel

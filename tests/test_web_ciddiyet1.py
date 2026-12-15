@@ -238,7 +238,7 @@ def test_filtre_yazim_uyarisi_filtreye_gore_yazilir(tarayici, adres, tmp_path): 
     pg.click("[data-act=add-menu]")
     pg.click("#add-menu button:has-text('Filtre')")
     pg.wait_for_selector("#modal:not([hidden])")
-    pg.fill("[data-cond=cond][data-part=value]", "Soğuk Oda")
+    pg.fill("[data-cs=conds][data-ci='0'][data-part=value]", "Soğuk Oda")
     pg.click("#modal-form button[type=submit]")
     pg.wait_for_selector("#notice .notice.warn")
     metin = pg.inner_text("#notice")
@@ -308,9 +308,9 @@ def test_adim_duzenlenir_ve_form_denetimleri(tarayici, adres):  # noqa: F811
     pg.dblclick("#step-list .step-pick[data-i='0']")
     pg.wait_for_selector("#modal:not([hidden])")
     assert "1. adımı düzenle" in pg.inner_text("#modal-title")
-    assert pg.input_value("[data-cond=cond][data-part=value]") == "0"
+    assert pg.input_value("[data-cs=conds][data-ci='0'][data-part=value]") == "0"
     assert pg.inner_text("#modal-form button[type=submit]") == "Kaydet"
-    pg.fill("[data-cond=cond][data-part=value]", "100")
+    pg.fill("[data-cs=conds][data-ci='0'][data-part=value]", "100")
     pg.click("#modal-form button[type=submit]")
     pg.wait_for_selector("#step-list:has-text('Toplanan Adet büyüktür 100')")
     assert pg.locator("#step-list .step-pick").count() == 7  # adım eklenmedi, değişti

@@ -2,6 +2,17 @@
 
 ## Yayınlanmamış
 
+## 3.14.0 — 2026-12-15 (masaüstü ve tarayıcı demosu eşitlendi)
+
+Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.0).
+
+- **Karar (15 Aralık 2026): masaüstü ve tarayıcı demosu her zaman eşit.** Gerekçe `docs/kararlar.md`. Koruma: `tests/test_esitleme.py::test_motorun_her_adimi_demoda_var` motora eklenen bir adımın demoda formu yoksa CI'ı durdurur; `test_masaustu_ve_demo_ayni_ek_sayfalar` iki yolun Excel kitabını (Türkçe ve İngilizce) karşılaştırır.
+- **Yeni (tarayıcı demosu): masaüstündeki 15 adım.** Sütun seç, Yeniden adlandır, Tip dönüştür, Bul ve değiştir, Boş satırları kaldır, Aşağı doldur, Boşları doldur, Sütunlara böl, Sütunları satırlara çevir, Dönem filtresi (dönem formdan seçilir; masaüstünde araç çubuğundan), Kural tablosu, Excel'de hesaplanacak sütun (formül Excel çıktısına formül olarak yazılır), Kopya, Birleştir, Alt alta ekle. Hepsi düzenlenebilir; İngilizce arayüzde Türkçe metin kalmaz. Testler: `tests/test_web_esitleme.py`.
+- **Yeni (tarayıcı demosu): çok koşullu filtre (M72).** Filtre ve Koşullu sütunda "+ Koşul ekle" ve "Tüm koşullar (VE) / Koşullardan biri (VEYA)"; önceden yalnız tek koşul vardı ve masaüstünde kurulan çok koşullu adım demoda düzenlenemiyordu.
+- **Yeni (motor, iki arayüz): formülde `%` (M74).** Excel'deki gibi sonek: `[Adet]*10%` = adetin onda biri, `[Adet]*[Oran]%`. Önceden "/100 yazın" hatası veriyordu.
+- **Değişiklik (masaüstü): Excel çıktısı demoyla aynı.** "Rapor bilgisi" sayfası (oluşturma anı, kaynaklar, veri dönemi, adımlar, aralık dışı satırlar) masaüstünde de yazılır; "Uyarılar" sayfası yalnız yazım uyarılarını değil bütün adım uyarılarını (eşleşmeyen kimlik, doğrulama…) taşır. İngilizce arayüzde sayfa ve etiketler İngilizce (Warnings, Report info, Total). Rapor ayarları'ndaki kutu artık ikisini birlikte açar/kapatır; kurum şablonu seçiliyse ayar yapılmadıkça kapalıdır (şablonun sayfa listesi habersiz değişmez). Demoda da aynı ayar geçerli.
+- **Düzeltme (motor): ayırıcıda "space".** İngilizce masaüstünde ayırıcı listesindeki "space" seçilince "space" metniyle bölünüyordu; artık boşluk sayılır (Türkçede "boşluk" gibi).
+
 ## 3.13.0 — 2026-12-15 (vardiya günü, TOPLAM satırı, tarama düzeltmeleri)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.13.0).

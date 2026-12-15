@@ -27,7 +27,7 @@ import pandas as pd
 
 import shiftflow
 from shiftflow.engine import Session, ShiftFlowError, operations, variants
-from shiftflow.engine import excel_out
+from shiftflow.engine import excel_en, excel_out
 from shiftflow.engine import io as sio
 from shiftflow.engine.session import data_period
 from shiftflow.engine.values import en_number, type_kind
@@ -181,6 +181,10 @@ def meta(_=None):
         "checks": operations.CHECKS,
         "date_groups": operations.DATE_GROUPS,
         "labels": {k: o.label for k, o in operations.REGISTRY.items()},
+        # Masaüstü diyaloglarıyla aynı seçenekler (demo = masaüstü, 15 Aralık 2026).
+        "type_targets": operations.TYPE_TARGETS,
+        "join_types": operations.JOIN_TYPES,
+        "shifts": [x["name"] for x in _session.shifts],
     }
 
 
@@ -340,7 +344,9 @@ def state(a):
            "unbound": s.unbound_sources(),
            # Örnek verinin vardiya günü baştan yazılır (önceden ilk tıklamaya kadar boştu: M52).
            "sample_day": _day_label(_day) if "Vardiya verisi" in _sample_bound else None,
-           "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources]}
+           "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources],
+           "period": s.period.label if s.period is not None else None,
+           "period_ctx": s.context}
     for n in names:
         ds = s.workflow.datasets[n]
         out["datasets"].append({"name": n, "origin": ds.origin.type, "inputs": list(ds.origin.inputs),
@@ -438,6 +444,27 @@ def edit_step(a):
     return {}
 
 
+def excel_template(a):
+    """Excel formülünü (=B2*C2) çıktıya yazılacak şablona çevirir: masaüstündeki 'Excel'de hesaplanacak sütun'.
+
+    Harfler, adımın girdisindeki tablonun Excel'deki düzenine göre okunur (A = 1. sütun); başlık 1. satır,
+    veri 2. satırdan başlar. Çıktı yazılırken başvurular sütunun yeni yerine taşınır."""
+    from shiftflow.engine import excel_formula as xf
+    df = _session.result(a["dataset"], a.get("upto"))
+    current = xf.letter_map(df.columns)
+    tpl, warns = xf.to_template(a.get("formula") or "", current, 2)
+    return {"template": tpl, "warnings": warns}
+
+
+def set_period(a):
+    """Dönem filtresinin kullandığı dönem (masaüstünde araç çubuğundaki tarih/vardiya seçimi)."""
+    from datetime import date as _date
+    from shiftflow.engine import periods
+    d = _date.fromisoformat(a["date"])
+    _session.set_period(periods.make_period(d, a.get("shift") or None, _session.shifts))
+    return {"period": _session.period.label}
+
+
 NAME_MAX = 60  # veri kümesi adı (app.js NAME_MAX); 200 karakterlik ad sayfayı yana kaydırıyordu (M62)
 
 
@@ -508,33 +535,10 @@ def step_params(a):
     return {"op": st.op, "params": st.params}
 
 
-LABELS_EN = {"total": "Total", "grand_total": "Grand Total", "notes_sheet": "Warnings",
-             "notes_head": ("Dataset", "Step", "Warning"), "info_sheet": "Report info",
-             "info_head": ("Section", "Item", "Value"), "period": "Data period"}
-
-
-def _where_en(where: str) -> str:
-    return re.sub(r"(^|› )başlangıç$", r"\1start", re.sub(r"(^|› )(\d+)\. adım$", r"\1step \2", where))
-
-
-def _notes_en(notes):
-    """Uyarılar sayfasının 'Adım' sütunu İngilizcede: başlangıç → start, 3. adım → step 3."""
-    return [(ds, _where_en(where), text) for ds, where, text in notes]
-
-
-_INFO_EN = {"Rapor": "Report", "Oluşturuldu": "Created", "Kaynak": "Source", "Veri dönemi": "Data period",
-            "Adım": "Step", "Doğrulama": "Validation", "yapıştırılan / örnek veri": "pasted / sample data",
-            "Vardiya günü": "Shift day"}
-
-
-def _info_en(rows):
-    """Rapor bilgisi sayfasının sistem metinleri İngilizcede; adım etiketleri ve veri olduğu gibi kalır."""
-    out = []
-    for sec, item, val in rows:
-        val = re.sub(r"\((\d+) uyarı\)$", lambda m: f"({m.group(1)} warning{'' if m.group(1) == '1' else 's'})", re.sub(r"\(tamam\)$", "(ok)", re.sub(r"\(kapalı\)$", "(off)", val)))
-        val = val.replace("aralık dışında (kırmızı): Excel satırı", "out of range (red): Excel row")
-        out.append((_INFO_EN.get(sec, sec), _INFO_EN.get(item, _where_en(item)), _INFO_EN.get(val, val)))
-    return out
+# İngilizce Excel etiketleri motorda (shiftflow/engine/excel_en.py): masaüstü de aynısını kullanır.
+LABELS_EN = excel_en.LABELS_EN
+_notes_en = excel_en.notes_en
+_info_en = excel_en.info_en
 
 
 def _report_date() -> str:
@@ -567,13 +571,18 @@ def export(a):
         for n in names:
             df = _session.result(n)
             rules = [r for r in _session.validation_rules(n, df) if not r["value"].startswith("{")]
-            sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source",
-                                    "year_columns": _year_columns(n, df), "rules": rules,
-                                    "sums": _session.column_sums(n)}))
+            opts = {"totals": _session.workflow.datasets[n].origin.type == "source",
+                    "year_columns": _year_columns(n, df), "rules": rules, "sums": _session.column_sums(n)}
+            formulas = _session.excel_formulas(n, df)  # 'Excel'de hesaplanacak sütun' (masaüstüyle aynı)
+            if formulas:
+                opts["formulas"] = formulas
+            sheets_.append((n, df, opts))
         warnings: list[str] = []
-        notes = _session.export_notes(names, all_warnings=True)
-        info = _session.export_info(names)
-        if "Vardiya verisi" in _sample_bound:
+        # Masaüstüyle aynı kural (session._export): ayar kapalıysa iki sayfa da yazılmaz.
+        extra = _session.workflow.run_settings.get("notes_sheet", True)
+        notes = _session.export_notes(names, all_warnings=True) if extra else []
+        info = _session.export_info(names) if extra else []
+        if extra and "Vardiya verisi" in _sample_bound:
             info.insert(1, ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → ertesi gün 07:00 (örnek veri)"))
             if en:
                 info[1] = ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → next day 07:00 (sample data)")
@@ -603,7 +612,7 @@ def workflow_json(a=None):
 COMMANDS = {f.__name__: f for f in (
     meta, reset, load_sample, load_file, load_workflow, bind_file, bind_sample, sheets, build_demo_flow, next_day,
     state, columns, add_step,
-    edit_step, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
+    edit_step, excel_template, set_period, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
     ignore_variants, drop_totals, undo, redo, step_params, export, workflow_json)}
 
 

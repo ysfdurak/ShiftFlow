@@ -916,15 +916,16 @@ class Session:
         return sio.read_source(spec.path, spec.sheet, spec.header)
 
     def export(self, path: str, items: list | None = None, context: dict | None = None,
-               warnings: list | None = None) -> list[str]:
+               warnings: list | None = None, lang: str = "tr") -> list[str]:
         """items: [(veri kümesi, sayfa adı)] veya [(veri kümesi, sayfa adı, seçenekler)].
-        Verilmezse kayıtlı çıktı listesi (grafik ve şablon ayarlarıyla) kullanılır."""
+        Verilmezse kayıtlı çıktı listesi (grafik ve şablon ayarlarıyla) kullanılır.
+        lang="en": sistem etiketleri (Toplam, Uyarılar, Rapor bilgisi) İngilizce; tarayıcı demosuyla aynı."""
         if items is None:
             items = [(o["dataset"], o.get("sheet") or o["dataset"], o) for o in self.workflow.outputs]
         if not items:
             items = [(n, n) for n in self.workflow.datasets]
         with self.strict():
-            return self._export(path, items, context, warnings)
+            return self._export(path, items, context, warnings, lang)
 
     def strict(self):
         """Bu blok içinde 'Raporu durdur' doğrulamaları çıktıyı engeller."""
@@ -940,7 +941,7 @@ class Session:
                 self.strict_validation = old
         return cm()
 
-    def _export(self, path, items, context, warnings):
+    def _export(self, path, items, context, warnings, lang="tr"):
         sheets = []
         for it in items:
             ds, sheet = it[0], it[1]
@@ -966,12 +967,20 @@ class Session:
         rs = self.workflow.run_settings
         protected = self.source_paths() + ([rs["template"]["path"]] if rs.get("template", {}).get("path") else [])
         names = [it[0] for it in items]
-        # "Rapor bilgisi" sayfası yalnız tarayıcı demosunda: masaüstü çıktısı kurum şablonuna yazılır,
-        # sayfa listesi değişmez (soru olarak bırakıldı). Alt bilgideki veri dönemi sayfa eklemez.
+        # Masaüstü ve tarayıcı demosu aynı kitabı üretir (kullanıcı kararı, 15 Aralık 2026): bütün adım
+        # uyarıları "Uyarılar" sayfasına, oluşturma bilgisi "Rapor bilgisi" sayfasına. Şablon kullanan kurum
+        # ikisini birlikte Rapor ayarları'ndan kapatabilir; şablon seçiliyse ayar yapılmadıkça kapalıdır
+        # (kurum şablonunun sayfa listesi habersiz değişmesin).
+        extra = rs.get("notes_sheet", not (rs.get("template") or {}).get("path"))  # şablonda varsayılan kapalı
+        notes = self.export_notes(names, all_warnings=True) if extra else None
+        info = self.export_info(names) if extra else None
+        en = lang == "en"
+        from . import excel_en
         return sio.write_excel(path, sheets, protected_paths=protected, template=rs.get("template"),
                                context=context, warnings=warnings,
-                               # Şablon kullanan kurum "Uyarılar" sayfasını Rapor ayarları'ndan kapatabilir.
-                               notes=self.export_notes(names) if rs.get("notes_sheet", True) else None,
+                               notes=excel_en.notes_en(notes) if en and notes else notes,
+                               info=excel_en.info_en(info) if en and info else info,
+                               labels=excel_en.LABELS_EN if en else None,
                                period=self.data_period_text())
 
     def column_sums(self, name: str, _stack: tuple = ()) -> dict[str, bool]:
@@ -1028,8 +1037,8 @@ class Session:
 
         Ekranda "Aynı değerin farklı yazılışları var" denen tablo Excel'de notsuz çıkıyordu;
         "Bu adım için sorma" ile gizlenen uyarı da burada "yok sayıldı" diye yazılır (M13, M14).
-        all_warnings: adımların bütün uyarıları (eşleşmeyen anahtar, doğrulama…) da yazılır (tarayıcı
-        demosu, M15). Masaüstü çıktısı (şablonlu kurum raporları) yalnız yazım uyarılarını taşır."""
+        all_warnings: adımların bütün uyarıları (eşleşmeyen anahtar, doğrulama…) da yazılır (M15). Dışa
+        aktarma (masaüstü ve demo) bunu kullanır; False yalnız yazım uyarılarını verir."""
         out = []
         for ds in dict.fromkeys(datasets):
             try:

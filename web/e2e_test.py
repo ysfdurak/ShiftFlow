@@ -81,8 +81,8 @@ async def main():
         cols = await pg.locator("#grid th").all_inner_texts(); print("cols:", cols[-3:])
         # filter form
         await pg.click("[data-act=add-menu]"); await pg.click("#add-menu button:has-text('Filtre')")
-        await pg.select_option("[data-cond=cond][data-part=column]", "Vardiya")
-        await pg.fill("[data-cond=cond][data-part=value]", "Gece")
+        await pg.select_option("[data-cs=conds][data-ci='0'][data-part=column]", "Vardiya")
+        await pg.fill("[data-cs=conds][data-ci='0'][data-part=value]", "Gece")
         await pg.click("#modal-form button[type=submit]"); await pg.wait_for_timeout(500)
         print("after filter:", await pg.inner_text("#preview-count"))
         # undo

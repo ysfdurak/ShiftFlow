@@ -832,7 +832,7 @@ def _run_split(inputs, p, label):
         sep = p.get("delimiter", "-")
         if sep == "":
             raise ShiftFlowError("Ayırıcıyı yazın (örn. - veya boşluk için 'boşluk' seçin).")
-        sep = {"\\t": "\t", "boşluk": " "}.get(sep, sep)
+        sep = {"\\t": "\t", "boşluk": " ", "space": " "}.get(sep, sep)  # İngilizce arayüzde "space"
         maxn = int(p.get("max_parts") or 0)
         parts = [None if v is None else (v.split(sep, maxn - 1) if maxn > 0 else v.split(sep)) for v in text]
     else:

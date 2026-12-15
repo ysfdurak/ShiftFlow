@@ -39,7 +39,7 @@ _TOKEN = re.compile(
     r"(\[(?:[^\]]|\]\])+\])"                       # 1 sütun
     r"|(\d+(?:[.,]\d+)?)"                           # 2 sayı
     r"|(\"(?:[^\"]|\"\")*\")"                       # 3 metin
-    r"|(<>|<=|>=|[-+*/^&()=<>;])"                   # 4 işaret
+    r"|(<>|<=|>=|[-+*/^&()=<>;%])"                  # 4 işaret (% Excel'deki gibi: 10% = 0,1)
     r"|([A-Za-zÇĞİÖŞÜçğıöşü_][A-Za-z0-9ÇĞİÖŞÜçğıöşü_.]*)"  # 5 ad
     r"|(\{[^{}]+\})"                                 # 6 iş akışı parametresi {Hedef Oran}
     r")"
@@ -83,8 +83,6 @@ def tokenize(expr: str) -> list[Tok]:
             elif rest.startswith(","):
                 # İngilizce Excel alışkanlığı: ROUND(x, 1). Virgül ondalık ayırıcı olduğu için ';' gerekir (M23).
                 hint = " Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır)."
-            elif rest.startswith("%"):
-                hint = " Yüzde işareti (%) formülde kullanılmaz; /100 yazın, örn. [Toplanan Adet] * 10 / 100."
             raise formula_error(
                 f"Formül anlaşılamadı, şu kısımda sorun var: '{rest[:20]}'.{hint} "
                 "Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; "
@@ -279,10 +277,12 @@ def _tok_text(t: Tok) -> str:
 
 
 def _is_unary(prev) -> bool:
-    return prev is None or (isinstance(prev, Tok) and prev.kind == "op" and prev.value not in (")",))
+    return prev is None or (isinstance(prev, Tok) and prev.kind == "op" and prev.value not in (")", "%"))
 
 
 def _op_text(item, prev) -> str:
+    if item.value == "%":  # sonek: 10% (Excel'deki gibi bitişik)
+        return "% "
     if item.value in ("-", "+") and _is_unary(prev):
         return item.value
     return f" {item.value} "
@@ -1374,7 +1374,15 @@ class _Parser:
         if self.is_op("+"):
             self.take()
             return self.ctx.num(self.unary())
-        return self.atom()
+        return self.percent()
+
+    def percent(self):
+        """Sonek yüzde: [Oran]% = [Oran] / 100, 10% = 0,1. Excel'deki önceliği: ^'den önce, eksiden sonra."""
+        v = self.atom()
+        while self.is_op("%"):
+            self.take()
+            v = self.ctx.num(v) / 100
+        return v
 
     def atom(self):
         t = self.take()
