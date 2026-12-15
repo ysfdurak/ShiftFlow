@@ -5,8 +5,8 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 3.12.0 |
-| **Son doğrulama** | 2026-12-14 · Yardım → Geri bildirim ver (kurum geri-bildirim.json); pytest 434+4 geçti, İngilizce pencere denendi · önceki: 2026-12-07 · İngilizce arayüz: tarayıcı demosu (`?lang=en`) ve masaüstü (Görünüm → English interface); 421 test geçti, iki arayüz de İngilizcede tarandı. Windows'ta İngilizce elle deneme bekliyor |
+| **Sürüm** | 3.13.0 |
+| **Son doğrulama** | 2026-12-15 · 3.13.0: vardiya günü, TOPLAM satırını çıkarma, 'bugün'/'dün', Uyarılar sayfası ayarı; tüm testler geçti, Windows CI exe açılışını denedi · önceki: 2026-12-14 · Yardım → Geri bildirim ver (kurum geri-bildirim.json); pytest 434+4 geçti, İngilizce pencere denendi · önceki: 2026-12-07 · İngilizce arayüz: tarayıcı demosu (`?lang=en`) ve masaüstü (Görünüm → English interface); 421 test geçti, iki arayüz de İngilizcede tarandı. Windows'ta İngilizce elle deneme bekliyor |
 | **Test** | `pytest` + web derleme + Pyodide uçtan uca test + Excel yazma performans bütçesi + arayüz dili denetimi |
 | **Demo** | https://shiftflow.ysfdurak.com/ |
 | **Yayın** | Tarayıcı demosu Cloudflare; Windows paketi `windows.yml` → GitHub Releases |

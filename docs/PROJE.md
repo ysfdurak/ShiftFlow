@@ -31,7 +31,7 @@ Bu belge projenin merkezidir: ne yaptığını, neden böyle kurulduğunu, nası
 | **Teknoloji** | Python 3.10+, pandas, openpyxl, PySide6 (Qt); tarayıcı demosu Pyodide |
 | **Canlı demo** | https://shiftflow.ysfdurak.com/ (İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/ShiftFlow |
-| **Sürüm** | 3.12.0 (7 Aralık 2026, İngilizce arayüz) |
+| **Sürüm** | 3.13.0 (15 Aralık 2026, vardiya günü ve TOPLAM satırı) |
 | **Boyut** | ~18.500 satır Python (motor + arayüz), 421 otomatik test |
 | **Durum** | Çalışır; gerçek Excel/Outlook COM ve gerçek WMS raporuyla saha denemesi bekliyor |
 
@@ -406,4 +406,5 @@ Ortak terimler: ysfdurak.com Hâkimiyet → Altyapı ve Mimari el kitapları; ç
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-15 | 3.13.0: vardiya günü, TOPLAM satırını çıkarma, göreli tarih, Uyarılar sayfası ayarı. |
 | 2026-12-07 | Doküman oluşturuldu (3.12.0: İngilizce arayüz, dil taraması testi, Windows örneklem testi, Python sürüm kontrolü). |
