@@ -185,6 +185,10 @@ h3, .modal-box h3, .notice, .toast, .step-msg { overflow-wrap: anywhere; }
 .field textarea { min-height: 64px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; min-width: 0; }
+.day-start { margin-top: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.day-start > * { flex: none; }
+.day-start label { display: flex; gap: 6px; align-items: center; }
+.day-start input[type=time] { width: auto; }
 .agg-row { margin-top: 6px; align-items: center; }
 .agg-row > .link-btn { flex: none; }
 .agg-row + .btn { margin-top: 8px; }

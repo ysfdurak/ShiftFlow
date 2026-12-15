@@ -367,6 +367,8 @@ class MainWindow(QMainWindow):
                           "Rapor dağıtılmadan önce kontrol: boş, tekrar, aralık, satır sayısı, formül"),
             "drop_empty_rows": A("Boş satırları kaldır", lambda: self.add_step("drop_empty_rows"), None,
                                  "Tamamen boş (veya yalnız formül içeren) satırları at"),
+            "drop_totals": A("Toplam satırını çıkar", self.drop_totals, None,
+                             "Dosyanın dibindeki TOPLAM satırını çıkaran adımı akışın başına ekler"),
             "fill_down": A("Aşağı doldur", lambda: self.add_step("fill_down"), None, "Boş hücreye üstteki değer"),
             "fill_empty": A("Boşları doldur", lambda: self.add_step("fill_empty"), None, "Boşlara sabit değer"),
             "split": A("Sütunlara böl", lambda: self.add_step("split"), None, "Metni parçalara ayır"),
@@ -426,7 +428,7 @@ class MainWindow(QMainWindow):
             ("Dönüştür", [sa["filter"], sa["sort"], sa["period_filter"], None, sa["select"], sa["rename"],
                           sa["convert"], None, ex["split"], ex["unpivot"]]),
             ("Temizle", [sa["text_clean"], self.a_unify, sa["replace"], None, sa["dedupe"], ex["drop_empty_rows"],
-                         None, ex["fill_down"], ex["fill_empty"]]),
+                         ex["drop_totals"], None, ex["fill_down"], ex["fill_empty"]]),
             ("Formül", [sa["calc"], sa["conditional"], sa["rules"], sa["lookup"], None, self.a_xl_formula,
                         self.a_xl_columns, None, self.a_params]),
             ("Özet ve birleştir", [self.a_group, self.a_pivot, None, self.a_join, self.a_append]),
@@ -859,6 +861,11 @@ class MainWindow(QMainWindow):
                 self.view_step = pos
                 self.refresh_all()
             self.offer_variant_fix(self.current, self._added_index(pos))
+
+    def drop_totals(self):
+        """Tek tık: adım akışın başına eklenir, ertesi günün dosyasında da çalışır."""
+        if self.current and self._apply(lambda: self.session.drop_totals(self.current), background=True):
+            self.statusBar().showMessage("'Toplam satırını çıkar' 1. adım olarak eklendi.", 6000)
 
     def quick_step(self, key, params):
         pos = self.insert_position()
@@ -2001,6 +2008,7 @@ class MainWindow(QMainWindow):
             "unify": "boşluk harf farklı yazım aynı değer birleştir düzelt standart tutarlı",
             "fill_down": "aşağı doldur birleştirilmiş hücre boş üstteki değer tekrarla ffill",
             "drop_empty_rows": "boş satır sil kaldır at temizle dolu satır formül aşağı çekilmiş",
+            "drop_totals": "toplam satırı çıkar sil genel toplam alt toplam dip toplam",
             "validate": "doğrula kontrol denetle kalite boş tekrar aralık satır sayısı durdur hata",
             "fill_empty": "boş doldur sıfır yaz eksik değer varsayılan",
             "split": "böl ayır parçala metni sütunlara dönüştür lokasyon tire ayırıcı",

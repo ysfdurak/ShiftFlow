@@ -1770,3 +1770,16 @@ Başlık {n}. satırda bulundu; üstteki {n} satır atlandı ({q}).	Header found
 {q} sütununda saat de var; {q} günün tamamıyla ({n}:{n}–{n}:{n}) karşılaştırıldı.	Column {q} also has times; {q} was compared with the whole day ({n}:{n}–{n}:{n}).
 Uyarı yok sayıldı ({q})	Warning ignored ({q})
 {n} veri uyarısı {q} sayfasına yazıldı.	{n} data warnings were written to the {q} sheet.
+Dosyanın dibindeki TOPLAM satırını çıkarır; toplam satırı yoksa veri değişmez.	Removes the TOTAL row at the bottom of the file; if there is none, the data does not change.
+Toplam satırı bulunmadı; veri değişmedi.	No total row found; the data did not change.
+Toplam satırını çıkar	Remove total row
+{n} toplam satırı çıkarıldı (satır {n}).	{n} total rows removed (row {n}).
+Dosyanın dibinde toplam satırı var (satır {n}); veri gibi sayılırsa toplamlar iki katına çıkar. {q} adımını ekleyin.	There is a total row at the bottom of the file (row {n}); counted as data it would double the totals. Add the {q} step.
+Vardiya gününe göre (gece vardiyası bölünmez), başlangıç:	By shift day (the night shift is not split), starting at:
+@ (vardiya günü 	 (shift day 
+{q} bugünkü çalıştırmada {n} demek.	{q} means {n} in today's run.
+Vardiya günü {n}'de başlar: ertesi gün {n}'den önceki kayıtlar önceki güne sayıldı.	The shift day starts at {n}: records before {n} on the next day were counted in the previous day.
+Dosyanın dibindeki TOPLAM satırını çıkaran adımı akışın başına ekler	Adds a step at the start of the flow that removes the TOTAL row at the bottom of the file
+{q} {n}. adım olarak eklendi.	{q} was added as step {n}.
+Veri uyarısı varsa Excel'e {q} sayfası ekle	Add a {q} sheet to Excel when there are data warnings
+Şablonunuzun sayfa listesi değişmemeliyse kapatın; uyarılar ekranda görünmeye devam eder.	Turn off if your template's sheet list must not change; warnings still appear on screen.

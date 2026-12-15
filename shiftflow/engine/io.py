@@ -14,7 +14,7 @@ import re
 import pandas as pd
 
 from .errors import DataImportError, ExportError
-from .values import infer_types
+from .values import infer_types, total_rows
 
 try:  # Hızlı okuma motoru; yoksa openpyxl kullanılır.
     import python_calamine  # noqa: F401
@@ -113,7 +113,11 @@ def _finish(raw: pd.DataFrame, header: bool) -> pd.DataFrame:
     df = clean_headers(df, header)
     df = df.map(lambda v: v.strip() if isinstance(v, str) else v)
     df = df.replace({"": None})
-    return infer_types(df, mostly_dates=True)
+    totals = total_rows(df)  # tip tespitinden önce: 'TOPLAM' yazan tarih hücresi sonra boşalır
+    out = infer_types(df, mostly_dates=True)
+    if totals:
+        out.attrs["total_rows"] = totals
+    return out
 
 
 def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True) -> pd.DataFrame:
@@ -227,6 +231,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     if not files:
         raise DataImportError(f"Bu desene uyan dosya yok: {pattern}")
     frames, notes, first_cols = [], [], None
+    totals, offset = [], 0  # her dosyanın dibindeki toplam satırı, birleşik tablodaki sırasıyla
     for f in files:
         try:
             df = read_source(f, sheet, header)
@@ -241,12 +246,15 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
                 notes.append(f"{os.path.basename(f)}: " + "; ".join(
                     ([f"eksik sütun: {', '.join(map(str, miss))}"] if miss else [])
                     + ([f"fazla sütun: {', '.join(map(str, extra))}"] if extra else [])))
+        totals += [offset + i for i in df.attrs.get("total_rows", [])]
+        offset += len(df)
         df = df.copy()
         df[FILE_COLUMN] = os.path.basename(f)
         frames.append(df)
     out = pd.concat(frames, ignore_index=True, sort=False)
     cols = [c for c in out.columns if c != FILE_COLUMN] + [FILE_COLUMN]
     out = out[cols]
+    out.attrs = {"total_rows": totals} if totals else {}
     out.attrs["notes"] = [f"{len(files)} dosya okundu, {len(out):,} satır.".replace(",", ".")] + notes
     out.attrs["files"] = [os.path.basename(f) for f in files]
     return out

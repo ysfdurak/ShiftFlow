@@ -176,16 +176,25 @@ def _add_rules(ws, df, row0, col0, rules, warnings):
 
 # "/" ve "başına": birim başına oran (Adet/Saat, Kg/Adet); toplamı "Hata %" gibi anlamsızdır.
 _NO_SUM_WORDS = ("%", "oran", "yüzde", "yuzde", "ortalama", "ort.", "ratio", "rate", "percent", "skor", "puan",
-                 "/", "başına", "basina", " per ")
+                 "başına", "basina", " per ")
+# Formülü bilinmeyen (kaynaktan gelen) sütunda "Adet/Saat", "Kg/Adet": "/" sonrası tek birim sözcüğüyse orandır.
+# "Giriş/Çıkış Adet" oran değildir, toplanır.
+_UNIT_RATIO = re.compile(r"/\s*(saat|sa|dk|dakika|gün|gun|vardiya|kişi|kisi|personel|adet|koli|palet|sipariş|siparis|satır|"
+                         r"satir|hafta|ay|m2|m²|m3|m³|hour|hr|h|min|day|shift|person|unit|piece|pcs|case|pallet|order|"
+                         r"line|week|month)\s*(\(.*\))?$")
 _ID_SUFFIX = (" no", "no", " id", "id", " kodu", " kod", " numarası", " numarasi")
 
 
-def _summable(name) -> bool:
-    """Toplamı anlamlı sütun mu? Yüzde/oran/ortalama, birim başına oran (Adet/Saat) ve kimlik
+def _summable(name, sums: dict | None = None) -> bool:
+    """sums: formülü bilinen sütunlar için {ad: toplanır mı} (Session.column_sums); ada göre karar yerine geçer.
+
+    Toplamı anlamlı sütun mu? Yüzde/oran/ortalama, birim başına oran (Adet/Saat) ve kimlik
     (No, ID, Kod) sütunları toplanmaz: önceden 'Gerçekleşme %' ve 'Adet/Saat' toplanıp anlamsız
     sayılar (385,50; 21.597,7) yazılıyordu."""
+    if sums and str(name) in sums:
+        return sums[str(name)]
     low = str(name).strip().lower()
-    if any(w in low for w in _NO_SUM_WORDS):
+    if any(w in low for w in _NO_SUM_WORDS) or _UNIT_RATIO.search(low):
         return False
     return not any(low == s.strip() or low.endswith(s) for s in _ID_SUFFIX)
 
@@ -211,7 +220,7 @@ def year_columns(df: pd.DataFrame, extra=()) -> set[str]:
     return out
 
 
-def _add_totals(ws, df, row0, col0, label: str = "Toplam", skip=()):
+def _add_totals(ws, df, row0, col0, label: str = "Toplam", skip=(), sums=None):
     """Tablonun altına toplam satırı: ALTTOPLAM(109; …) — Excel'de filtrelenince yalnız görünenleri toplar."""
     from openpyxl.styles import Border, Font, Side
     from openpyxl.utils import get_column_letter
@@ -219,7 +228,7 @@ def _add_totals(ws, df, row0, col0, label: str = "Toplam", skip=()):
         return
     # Toplanacak sayı sütunu yoksa (personel listesi gibi) boş "Toplam" satırı yazılmaz (M40).
     if not any(pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
-               and _summable(c) and str(c) not in skip for c in df.columns):
+               and _summable(c, sums) and str(c) not in skip for c in df.columns):
         return
     r = row0 + len(df) + 1
     first, last = row0 + 1, row0 + len(df)
@@ -229,7 +238,7 @@ def _add_totals(ws, df, row0, col0, label: str = "Toplam", skip=()):
         cell = ws.cell(row=r, column=col0 + j)
         s = df[c]
         if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
-            if not _summable(c) or str(c) in skip:
+            if not _summable(c, sums) or str(c) in skip:
                 cell.border = top
                 continue
             L = get_column_letter(col0 + j)
@@ -492,7 +501,7 @@ def write_excel(path: str, sheets: list, protected_paths=(), template: dict | No
         if opts.get("rules"):
             _add_rules(ws, out, row0, col0, opts["rules"], warnings)
         if opts.get("totals"):
-            _add_totals(ws, out, row0, col0, labels["total"], skip=plain)
+            _add_totals(ws, out, row0, col0, labels["total"], skip=plain, sums=opts.get("sums"))
         if opts.get("chart"):
             _add_chart(ws, out, row0, col0, opts["chart"], sname, warnings)
         if period and not in_template:

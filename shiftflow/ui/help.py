@@ -21,7 +21,7 @@ SECTION_FOR = {
     "calc": "4.1 Formüller", "conditional": "4. İşlem ekleme", "lookup": "4.2 Eşleştir", "rules": "4.3 Kural",
     "unify": "4.6 Aynı değerin", "filter": "4. İşlem ekleme", "split": "4. İşlem ekleme",
     "fill_down": "4. İşlem ekleme", "fill_empty": "4. İşlem ekleme", "unpivot": "4. İşlem ekleme",
-    "drop_empty_rows": "4. İşlem ekleme", "join": "6. Birleştirme", "append": "6. Birleştirme",
+    "drop_empty_rows": "4. İşlem ekleme", "drop_totals": "4. İşlem ekleme", "join": "6. Birleştirme", "append": "6. Birleştirme",
     "group": "7. Grupla", "pivot": "7. Grupla", "period_filter": "9.5 Dönem", "validate": "4.7 Doğrulama",
     "excel_formula": "4.1 Formüller", "palette": "4.5 İşlem ara", "build": "9. Açık raporlar",
     "archive": "9.6 Rapor arşivi", "mail": "9.7 Vardiya maili", "steps": "5. Adımları yönetme",

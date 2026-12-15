@@ -28,7 +28,14 @@ from PySide6.QtWidgets import (
 
 from ..engine import operations as ops
 from ..engine.errors import ShiftFlowError
+from ..engine.values import en_number
 from .table_model import DataFrameModel, copy_value
+
+
+def typed_number(value):
+    """İngilizce arayüzde yazılan '1,000' bindir; Türkçede değer değişmez (tarayıcı demosuyla aynı kural)."""
+    from . import dil
+    return en_number(value) if dil.LANG == "en" else value
 
 
 def show_error(parent, exc: Exception, title="İşlem yapılamadı"):
@@ -378,6 +385,7 @@ class ConditionRow(QWidget):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         cond = cond or {}
+        self._day_start, self._day_column = cond.get("day_start"), cond.get("column")
         self.col = column_combo(df.columns, cond.get("column"))
         self.op = QComboBox()
         for k, v in ops.CONDITION_OPS.items():
@@ -419,7 +427,10 @@ class ConditionRow(QWidget):
     def condition(self) -> dict:
         c = {"column": self.col.currentText(), "op": self.op.currentData()}
         if c["op"] not in ops.NO_VALUE_OPS:
-            c["value"] = self.value.text()
+            text = self.value.text()
+            c["value"] = typed_number(text) if c["op"] in ("eq", "ne", "gt", "ge", "lt", "le") else text
+        if self._day_start and c["column"] == self._day_column:
+            c["day_start"] = self._day_start  # tarayıcı demosunda seçilen vardiya günü, düzenlemede korunur
         return c
 
 
