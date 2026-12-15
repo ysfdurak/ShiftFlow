@@ -109,9 +109,9 @@ def test_upload_csv_and_xlsx(sf, tmp_path):
     assert sf("state", {"dataset": "test"})["preview"]["rows"] == [["Kalem", 10], ["Defter", 5]]
     sf("build_demo_flow")
     x = sf("export")["path"]
-    # 4 veri kümesi + örnek akışın yazım uyarısı için "Uyarılar" sayfası (M13)
-    assert sf("sheets", {"path": x})["sheets"][-1] == "Uyarılar"
-    assert len(sf("sheets", {"path": x})["sheets"]) == 5
+    # 4 veri kümesi + örnek akışın uyarıları için "Uyarılar" (M13) + "Rapor bilgisi" (ciddiyet 1, M15)
+    assert sf("sheets", {"path": x})["sheets"][-2:] == ["Uyarılar", "Rapor bilgisi"]
+    assert len(sf("sheets", {"path": x})["sheets"]) == 6
     r = sf("load_file", {"path": x, "name": "rapor", "sheet": "Bölge özeti"})
     assert r["ok"]
 

@@ -29,6 +29,7 @@ import shiftflow
 from shiftflow.engine import Session, ShiftFlowError, operations, variants
 from shiftflow.engine import excel_out
 from shiftflow.engine import io as sio
+from shiftflow.engine.session import data_period
 from shiftflow.engine.values import type_kind
 
 WORK_DIR = os.environ.get("SFWEB_DIR", "/tmp/sfweb")
@@ -367,7 +368,9 @@ def state(a):
         conv = [_col_cell(df[c]) for c in df.columns]
         years = _year_columns(focus, df)
         out["preview"] = {
-            "columns": [{"name": str(c), "type": type_kind(df[c]), **({"plain": True} if str(c) in years else {})}
+            "columns": [{"name": str(c), "type": type_kind(df[c]), **({"plain": True} if str(c) in years else {}),
+                         # Ondalık: veride kaç basamak varsa (YUVARLA(…;3) 0,409 kalır; önceden 0,41: M77)
+                         **({"decimals": excel_out.decimals(df[c])} if type_kind(df[c]) == "number" else {})}
                         for c in df.columns],
             "rows": [[f(v) for f, v in zip(conv, row)]
                      for row in df.head(PREVIEW_ROWS).itertuples(index=False, name=None)],
@@ -499,13 +502,45 @@ def step_params(a):
     return {"op": st.op, "params": st.params}
 
 
+LABELS_EN = {"total": "Total", "grand_total": "Grand Total", "notes_sheet": "Warnings",
+             "notes_head": ("Dataset", "Step", "Warning"), "info_sheet": "Report info",
+             "info_head": ("Section", "Item", "Value"), "period": "Data period"}
+
+
+def _where_en(where: str) -> str:
+    return re.sub(r"(^|› )başlangıç$", r"\1start", re.sub(r"(^|› )(\d+)\. adım$", r"\1step \2", where))
+
+
 def _notes_en(notes):
     """Uyarılar sayfasının 'Adım' sütunu İngilizcede: başlangıç → start, 3. adım → step 3."""
+    return [(ds, _where_en(where), text) for ds, where, text in notes]
+
+
+_INFO_EN = {"Rapor": "Report", "Oluşturuldu": "Created", "Kaynak": "Source", "Veri dönemi": "Data period",
+            "Adım": "Step", "Doğrulama": "Validation", "yapıştırılan / örnek veri": "pasted / sample data",
+            "Vardiya günü": "Shift day"}
+
+
+def _info_en(rows):
+    """Rapor bilgisi sayfasının sistem metinleri İngilizcede; adım etiketleri ve veri olduğu gibi kalır."""
     out = []
-    for ds, where, text in notes:
-        where = "start" if where == "başlangıç" else re.sub(r"^(\d+)\. adım$", r"step \1", where)
-        out.append((ds, where, text))
+    for sec, item, val in rows:
+        val = re.sub(r"\((\d+) uyarı\)$", lambda m: f"({m.group(1)} warning{'' if m.group(1) == '1' else 's'})", re.sub(r"\(tamam\)$", "(ok)", re.sub(r"\(kapalı\)$", "(off)", val)))
+        val = val.replace("aralık dışında (kırmızı): Excel satırı", "out of range (red): Excel row")
+        out.append((_INFO_EN.get(sec, sec), _INFO_EN.get(item, _where_en(item)), _INFO_EN.get(val, val)))
     return out
+
+
+def _report_date() -> str:
+    """Dosya adındaki tarih: verinin (ilk kaynağın ilk tarih sütununun) başladığı gün; örnek veride vardiya günü.
+    Her dışa aktarma 'ShiftFlow_rapor.xlsx' adını alıyor, günlük dosyalar birbirini eziyordu (M16)."""
+    if "Vardiya verisi" in _sample_bound:
+        return (datetime(2026, 11, 2) + timedelta(days=_day)).strftime("%Y-%m-%d")
+    for name in _session.workflow.sources:
+        per = data_period(_session.data.get(name))
+        if per:
+            return per[0].strftime("%Y-%m-%d")
+    return ""
 
 
 def export(a):
@@ -517,19 +552,27 @@ def export(a):
     en = a.get("lang") == "en"
     names = a.get("datasets") or list(_session.workflow.datasets)
     os.makedirs(WORK_DIR, exist_ok=True)
-    fname = "ShiftFlow_report.xlsx" if en else "ShiftFlow_rapor.xlsx"
+    day = _report_date()
+    fname = f"ShiftFlow_{'report' if en else 'rapor'}{'_' + day if day else ''}.xlsx"
     path = os.path.join(WORK_DIR, fname)
     _session.strict_validation = True
     try:
         sheets_ = []
         for n in names:
             df = _session.result(n)
+            rules = [r for r in _session.validation_rules(n, df) if not r["value"].startswith("{")]
             sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source",
-                                    "year_columns": _year_columns(n, df)}))
+                                    "year_columns": _year_columns(n, df), "rules": rules}))
         warnings: list[str] = []
-        notes = _session.export_notes(names)
+        notes = _session.export_notes(names, all_warnings=True)
+        info = _session.export_info(names)
+        if "Vardiya verisi" in _sample_bound:
+            info.insert(1, ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → ertesi gün 07:00 (örnek veri)"))
+            if en:
+                info[1] = ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → next day 07:00 (sample data)")
         excel_out.write_excel(path, sheets_, warnings=warnings, notes=_notes_en(notes) if en else notes,
-                              labels=excel_out.LABELS_EN if en else None)
+                              labels=LABELS_EN if en else None, info=_info_en(info) if en else info,
+                              period=_session.data_period_text())
     finally:
         _session.strict_validation = False
     return {"path": path, "file": fname, "warnings": warnings}

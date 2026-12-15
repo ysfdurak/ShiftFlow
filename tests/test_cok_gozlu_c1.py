@@ -223,3 +223,49 @@ def test_ters_aralik_formul_esittiri_ve_sayi_olmayan_deger_iletisi(sf):
                            "params": {"by": ["Bölge"], "values": [{"column": "Toplanan Adet", "func": "sum"}]}})
     assert not r["ok"] and "'Bölge özeti' adlı bir veri kümesi zaten var" in r["error"]
     assert "Bölge özeti 2" not in [d["name"] for d in sf("state", {})["datasets"]]
+
+
+# ---------------------------------------------------------------- Excel biçimi
+def test_excel_kontroller_donem_ve_dosya_adi(sf):
+    """M15: aralık dışı hücre Excel'de kırmızı (koşullu biçim), bütün adım uyarıları 'Uyarılar'da, 'Rapor bilgisi'
+    sayfasında kaynak, veri dönemi, adımlar ve aralık dışı satırın Excel satır numarası (M70: 175. önizleme satırı =
+    Excel 176). M16: dosya adında verinin günü, alt bilgide dönem. M40: personel listesine boş Toplam satırı yazılmaz."""
+    sf("build_demo_flow")
+    r = sf("export")
+    assert r["file"] == "ShiftFlow_rapor_2026-11-02.xlsx"
+    sf("next_day")
+    assert sf("export")["file"] == "ShiftFlow_rapor_2026-11-03.xlsx"
+    sf("next_day", {"delta": -1})
+    wb = load_workbook(sf("export")["path"])
+    ws = wb["Vardiya verisi"]
+    head = [c.value for c in ws[1]]
+    harf = ws.cell(row=1, column=head.index("Hata %") + 1).column_letter
+    kurallar = [(str(rng.sqref), [x.operator for x in rules]) for rng, rules in ws.conditional_formatting._cf_rules.items()]
+    assert any(rng.startswith(f"{harf}2:") and {"lessThan", "greaterThan"} <= set(ops) for rng, ops in kurallar), kurallar
+    assert ws.oddFooter.left.text.startswith("Veri dönemi: 02.11.2026")
+    uyarilar = [row[2] for row in wb["Uyarılar"].iter_rows(min_row=2, values_only=True)]
+    assert any("arama tablosunda yok" in u for u in uyarilar) and any("Hata %" in u for u in uyarilar)
+    bilgi = list(wb["Rapor bilgisi"].iter_rows(min_row=2, values_only=True))
+    assert ("Veri dönemi", "Vardiya verisi", "02.11.2026 07:06 – 03.11.2026 06:50") in bilgi
+    assert any(b[0] == "Adım" and b[2].startswith("Eşleştir:") and "1 uyarı" in b[2] for b in bilgi)
+    satir = next(b[2] for b in bilgi if b[0] == "Doğrulama")
+    assert satir.endswith("Excel satırı 176")
+    assert ws.cell(row=176, column=head.index("Hata %") + 1).value > 10
+    assert list(wb["Personel listesi"].values)[-1][0] != "Toplam"
+
+
+def test_ondalik_sayisi_veriden_ortalama_en_cok_iki(sf, tmp_path):
+    """M77: YUVARLA(…;3) Excel'de 3 ondalık (#,##0.000) ve önizlemede 3 ondalık; yuvarlanmamış ortalama 2."""
+    from shiftflow.engine import excel_out
+    assert excel_out.number_format(pd.Series([0.409, 4.752, 1.0])) == "#,##0.000"
+    assert excel_out.number_format(pd.Series([122.7, 98.0])) == "#,##0.0"
+    assert excel_out.number_format(pd.Series([120.4625, 128.7428571428572], name="Ort. Adet/Saat")) == "#,##0.00"
+    assert excel_out.number_format(pd.Series([1 / 3, 2 / 3])) == "#,##0.00"
+    sf("load_sample")
+    sf("add_step", {"dataset": "Vardiya verisi", "op": "calc",
+                    "params": {"name": "Kg/Adet", "formula": "YUVARLA([Süre (dk)]/[Toplanan Adet];3)"}})
+    st = sf("state", {"dataset": "Vardiya verisi"})
+    assert next(c for c in st["preview"]["columns"] if c["name"] == "Kg/Adet")["decimals"] == 3
+    ws = load_workbook(sf("export")["path"])["Vardiya verisi"]
+    j = [c.value for c in ws[1]].index("Kg/Adet") + 1
+    assert ws.cell(row=2, column=j).number_format == "#,##0.000"

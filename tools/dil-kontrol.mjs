@@ -59,8 +59,8 @@ const ornek = [
    "Column 'Tarih' also has times; '03.11.2026' was compared with the whole day (00:00–23:59)."],
   ["'Adet/Saat' adlı sütun zaten var. Başka bir ad seçin veya 'üzerine yaz'ı işaretleyin.",
    "A column named 'Adet/Saat' already exists. Choose another name or tick 'overwrite'."],
-  ["1 veri uyarısı 'Uyarılar' sayfasına yazıldı (farklı yazılışlar ayrı gruplanmış olabilir).",
-   "1 data warning were written to the 'Uyarılar' sheet (different spellings may be grouped separately)."],
+  ["1 veri uyarısı 'Uyarılar' sayfasına yazıldı.",
+   "1 data warning was written to the 'Uyarılar' sheet."],
   // Çok gözlü tarama ciddiyet 1: motor iletisi İngilizce (M24, sözlük dil_en.tsv'den), tekil (M48), virgül ipucu (M23)
   ["Formül anlaşılamadı, şu kısımda sorun var: ', 1)'. Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır). Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.",
    "Could not understand the formula; there is a problem at: ', 1)'. Separate arguments with ';', not a comma (the comma is the decimal separator). Write column names in square brackets, e.g. [Miktar] * 2; separate function arguments with ';'."],

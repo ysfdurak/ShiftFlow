@@ -292,7 +292,7 @@ async function stepTool(t, index, el) {
 function fmt(v, type, col = {}) {
   if (v === null || v === undefined || v === "") return null;
   if (typeof v === "number" && col.plain) return String(v);
-  if (typeof v === "number") return v.toLocaleString(window.SF_LOCALE || "tr-TR", { maximumFractionDigits: 2 });
+  if (typeof v === "number") return v.toLocaleString(window.SF_LOCALE || "tr-TR", { maximumFractionDigits: col.decimals ?? 2 });
   if (typeof v === "boolean") return v ? "DOĞRU" : "YANLIŞ";
   return String(v);
 }
