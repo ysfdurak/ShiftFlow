@@ -46,7 +46,8 @@
         <button class="btn primary" data-act="demo">Örnek akışı kur</button>
         <button class="btn" data-act="sample">Örnek veriyle boş başla</button>
         <button type="button" class="btn" data-act="pick-file" data-input="file">Kendi dosyanı yükle</button>
-        <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm" hidden>
+        <button type="button" class="btn" data-act="flow-load" title="'Akışı indir' ile kaydedilen JSON dosyasını açar">Akışı yükle (.json)</button>
+        <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
       </div>
       <p id="lazy-note" class="muted small" hidden>İlk işlemde hesaplama motoru (Python, yaklaşık 20 MB) indirilir; Wi-Fi'de açmanız önerilir. Sonraki açılışlar önbellekten gelir.</p>
       <p class="muted small">Örnek veri sentetiktir (gerçek kişi veya şirket verisi değildir). Kendi dosyanızı yüklerseniz dosya bilgisayarınızdan çıkmaz.</p>
@@ -59,7 +60,7 @@
       <ul id="ds-list" class="ds-list"></ul>
       <div class="panel-foot">
         <button type="button" class="btn small" data-act="pick-file" data-input="file2">+ Dosya</button>
-        <input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm" hidden>
+        <input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
         <button class="btn small" data-act="sample-add">+ Örnek veri</button>
       </div>
       <div class="repeat">
@@ -91,6 +92,7 @@
         <div class="tools">
           <span id="preview-count" class="muted small"></span>
           <button class="btn small" data-act="flow-json" title="Akış tanımını JSON olarak indir">Akışı indir</button>
+          <button class="btn small" data-act="flow-load" title="'Akışı indir' ile kaydedilen JSON dosyasını açar">Akışı yükle</button>
           <button class="btn small primary" data-act="export">Excel'e aktar</button>
         </div>
       </div>
@@ -130,6 +132,9 @@
     </div>
   </form>
 </div>
+
+<input type="file" id="bindfile" accept=".csv,.txt,.xlsx,.xlsm" hidden>
+<input type="file" id="flowfile" accept=".json,application/json" hidden>
 
 <div id="busy" class="busy" hidden><div class="spinner small" aria-hidden="true"></div><span>Hesaplanıyor…</span></div>
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>

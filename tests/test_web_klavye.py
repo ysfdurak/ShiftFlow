@@ -77,6 +77,31 @@ def test_dosya_yukleme_klavyeyle_acilir(tarayici, adres, tmp_path):  # noqa: F81
     pg.wait_for_selector("#ds-list .ds-pick:has-text('k')")
 
 
+# ---------------------------------------------------------------- M6
+def test_indirilen_akis_geri_yuklenir(tarayici, adres, tmp_path):  # noqa: F811
+    """M6: 'Akışı indir' ile alınan JSON 'Akışı yükle' ile geri gelir; kaynak verisi bağlanınca hesaplanır."""
+    pg = _ac(tarayici, adres)
+    _demo(pg)
+    with pg.expect_download() as dl:
+        pg.click("[data-act=flow-json]")
+    js = tmp_path / "akis.json"
+    dl.value.save_as(js)
+    assert json.loads(js.read_text(encoding="utf-8"))["datasets"]
+    pg.on("dialog", lambda d: d.accept())
+    pg.click("[data-act=sample]")  # akışı silen başka bir iş
+    pg.wait_for_function("() => document.querySelectorAll('#ds-list li').length === 2")
+    with pg.expect_file_chooser() as fc:
+        pg.click("#work [data-act=flow-load]")
+    fc.value.set_files(str(js))
+    pg.wait_for_selector("text=Akış yüklendi; kaynak verisi bekleniyor.")
+    assert pg.locator("#ds-list li").count() == 4
+    pg.click("[data-x=bind-sample]")
+    pg.wait_for_function("() => !document.querySelector('[data-x=bind-sample]')")
+    _kume(pg, "Vardiya verisi")
+    assert pg.locator("#step-list .step").count() == 7
+    assert pg.locator("#step-list .st-err").count() == 0
+
+
 # ---------------------------------------------------------------- M35
 def test_adim_menusu_ekrana_sigar(tarayici, adres):  # noqa: F811
     """M35: 1366x800'de yalnız kaynak adımıyla '+ Adım ekle' menüsü ekran dışına taşmaz."""

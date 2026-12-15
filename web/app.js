@@ -301,6 +301,19 @@ function renderNotice() {
     d.querySelector("[data-x=close]").onclick = () => { pendingError = null; renderNotice(); };
     box.appendChild(d);
   }
+  if (ui.st && (ui.st.unbound || []).length) {
+    // Yüklenen akışın kaynaklarının verisi JSON'da yok: her biri için dosya (ya da örnek veri) istenir (M6).
+    const d = document.createElement("div");
+    d.className = "notice warn";
+    const sample = (ui.st.sample_sources || []).some((n) => ui.st.unbound.includes(n));
+    d.innerHTML = `<strong>Akış yüklendi; kaynak verisi bekleniyor.</strong> Akış dosyası veriyi taşımaz. Şu kaynaklar için dosya seçin: ${ui.st.unbound.map((n) => `<b translate="no">${esc(n)}</b>`).join(", ")}.
+      <div class="actions">${ui.st.unbound.map((n) => `<button class="btn small" data-bind="${esc(n)}">Dosya seç: <span translate="no">${esc(n)}</span></button>`).join("")}
+      ${sample ? '<button class="btn small" data-x="bind-sample">Örnek veriyi bağla</button>' : ""}</div>`;
+    d.querySelectorAll("[data-bind]").forEach((b) => (b.onclick = () => pickFile("bindfile", b.dataset.bind)));
+    const bs = d.querySelector("[data-x=bind-sample]");
+    if (bs) bs.onclick = async () => { const r = await cmd("bind_sample"); if (r.ok) refresh({}); };
+    box.appendChild(d);
+  }
   if (!ui.st || !ui.st.steps) return;
   // Farklı yazılış uyarısı: kullanıcıya sorulur, sessizce düzeltilmez.
   const s = ui.st.steps.find((x) => x.enabled && Object.keys(x.variants || {}).length);
@@ -608,12 +621,30 @@ function trapFocus(e) {
 
 // ================================================================ dosya
 // Gizli dosya seçiciler görünür düğmelerden açılır: <label> + hidden input klavyeyle açılamıyordu (M4).
-function pickFile(id) {
+let bindTarget = null;
+function pickFile(id, bind) {
+  bindTarget = bind || null;
   $("#" + id).click();
+}
+
+async function loadFlow(input) {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  if (hasWork() && !confirm("Akış yüklenirse mevcut veri ve adımlar silinir. Devam edilsin mi?")) return;
+  const text = await file.text();
+  const r = await cmd("load_workflow", { json: text }, { quiet: true });
+  if (!r.ok) return showErrorTop(r.error, r.detail);
+  pendingError = null;
+  await refresh({ focus: r.focus });
+  toast(r.unbound.length ? "Akış yüklendi. Kaynaklar için dosya seçin ↑" : "Akış yüklendi.", 6000);
 }
 
 async function uploadFile(input) {
   const file = input.files[0];
+  const bind = bindTarget;
+  bindTarget = null;
+  if (file && /\.json$/i.test(file.name) && !bind) return loadFlow(input);
   input.value = "";
   if (!file) return;
   if (file.size > 30 * 1024 * 1024) return showErrorTop("Demo en fazla 30 MB dosya kabul eder.");
@@ -629,6 +660,13 @@ async function uploadFile(input) {
       if (pick === null) return;
       sheet = sh.sheets[Math.max(0, Math.min(sh.sheets.length - 1, (parseInt(pick, 10) || 1) - 1))];
     }
+  }
+  if (bind) {
+    const r = await cmd("bind_file", { source: bind, path, sheet }, { quiet: true });
+    if (!r.ok) return showErrorTop(r.error, r.detail);
+    pendingError = null;
+    toast([`'${bind}' kaynağına dosya bağlandı.`, ...r.notes], 6000);
+    return refresh({});
   }
   const name = file.name.replace(/\.[^.]+$/, "");
   const r = await cmd("load_file", { path, name, sheet }, { quiet: true });
@@ -682,6 +720,7 @@ const ACTIONS = {
   async redo() { const r = await cmd("redo"); if (r.ok) refresh({ upto: null }); },
   "add-menu"() { toggleMenu($("#add-menu").hidden); },
   "pick-file"(b) { pickFile(b.dataset.input); },
+  "flow-load"() { pickFile("flowfile"); },
   "modal-cancel"() { closeForm(); },
   async export() {
     const r = await cmd("export", null, { quiet: true });
@@ -717,6 +756,8 @@ document.addEventListener("keydown", (e) => {
 $("#modal-form").addEventListener("submit", submitForm);
 $("#file").addEventListener("change", (e) => uploadFile(e.target));
 $("#file2").addEventListener("change", (e) => uploadFile(e.target));
+$("#bindfile").addEventListener("change", (e) => uploadFile(e.target));
+$("#flowfile").addEventListener("change", (e) => loadFlow(e.target));
 
 // ================================================================ başlat
 // Motor (Pyodide + pandas, ~20 MB) sayfa açılır açılmaz değil, gerektiğinde yüklenir:

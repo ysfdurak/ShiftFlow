@@ -170,3 +170,25 @@ def test_ingilizce_binlik_virgul_bin_okunur(sf):
     rng = {"checks": [{"check": "range", "column": "Toplanan Adet", "min": "0", "max": "1,000", "on_fail": "warn"}]}
     sf("add_step", {"dataset": "Vardiya verisi", "op": "validate", "params": rng, "lang": "en"})
     assert sf("step_params", {"dataset": "Vardiya verisi", "index": 0})["params"]["checks"][0]["max"] == "1000"
+
+
+def test_akis_json_geri_yuklenir_ve_kaynak_baglanir(sf, tmp_path):
+    """M6: 'Akışı indir' JSON'u geri yüklenir; veri dosyada olmadığı için kaynaklar bağlanmayı bekler."""
+    assert sf("build_demo_flow")["ok"]
+    js = sf("workflow_json")["json"]
+    before = sf("state", {"dataset": "Bölge özeti"})["preview"]["rows"]
+    sf("reset")
+    r = sf("load_workflow", {"json": js})
+    assert r["ok"] and r["unbound"] == ["Vardiya verisi", "Personel listesi"]
+    st = sf("state", {"dataset": "Vardiya verisi"})
+    assert [d["name"] for d in st["datasets"]] == ["Vardiya verisi", "Personel listesi", "Bölge özeti",
+                                                   "Personel performansı"]
+    assert len(st["steps"]) == 7 and st["unbound"]
+    assert sf("bind_sample")["ok"]
+    st = sf("state", {"dataset": "Bölge özeti"})
+    assert st["unbound"] == [] and st["preview"]["rows"] == before
+    # Kişinin kendi dosyası da bağlanabilir
+    p = tmp_path / "personel.csv"
+    p.write_text("Personel ID;Ad Soyad;Ekip\nP001;Deneme Kişi;Toplama 1\n", encoding="utf-8")
+    assert sf("bind_file", {"source": "Personel listesi", "path": str(p)})["ok"]
+    assert not sf("load_workflow", {"json": "{}"})["ok"]

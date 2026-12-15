@@ -189,6 +189,43 @@ def load_file(a):
     return {"focus": name, "notes": _read_notes(df)}
 
 
+def load_workflow(a):
+    """'Akışı indir' ile alınan JSON'u geri yükler (M6). Kaynakların verisi dosyada yoktur:
+    arayüz eksik kaynakları listeler, kullanıcı her biri için dosya (ya da örnek veri) bağlar."""
+    global _day
+    from shiftflow.engine.workflow import Workflow
+    wf = Workflow.from_json(a["json"])
+    wf.validate()
+    reset()
+    _session.workflow = wf
+    _day = 0
+    names = list(wf.datasets)
+    return {"focus": names[0] if names else None, "unbound": _session.unbound_sources()}
+
+
+_SAMPLE_SOURCES = ("Vardiya verisi", "Personel listesi")
+
+
+def bind_file(a):
+    """Yüklenen akıştaki bir kaynağa dosya bağlar."""
+    df = _read_upload(a["path"], a.get("sheet"))
+    _session.bind_source(a["source"], df)
+    return {"notes": _read_notes(df)}
+
+
+def bind_sample(_=None):
+    """Yüklenen akışın örnek kaynaklarına (Vardiya verisi, Personel listesi) örnek veriyi bağlar."""
+    data, staff = sample_frames(_day)
+    done = []
+    for name, df in zip(_SAMPLE_SOURCES, (data, staff)):
+        if name in _session.workflow.sources:
+            _session.bind_source(name, df)
+            done.append(name)
+    if not done:
+        raise ShiftFlowError("Bu akışta örnek veri kaynağı yok; kaynaklar için dosya seçin.")
+    return {"bound": done}
+
+
 def sheets(a):
     return {"sheets": sio.list_sheets(a["path"])}
 
@@ -237,7 +274,9 @@ def next_day(_=None):
 def state(a):
     s = _session
     names = list(s.workflow.datasets)
-    out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None}
+    out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None,
+           "unbound": s.unbound_sources(),
+           "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources]}
     for n in names:
         ds = s.workflow.datasets[n]
         out["datasets"].append({"name": n, "origin": ds.origin.type, "inputs": list(ds.origin.inputs),
@@ -409,7 +448,8 @@ def workflow_json(_=None):
 
 
 COMMANDS = {f.__name__: f for f in (
-    meta, reset, load_sample, load_file, sheets, build_demo_flow, next_day, state, columns, add_step,
+    meta, reset, load_sample, load_file, load_workflow, bind_file, bind_sample, sheets, build_demo_flow, next_day,
+    state, columns, add_step,
     edit_step, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
     ignore_variants, undo, redo, step_params, export, workflow_json)}
 
