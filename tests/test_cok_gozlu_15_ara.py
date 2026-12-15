@@ -55,3 +55,33 @@ def test_toplam_satiri_birim_basina_oranlari_toplamaz(tmp_path):
     s.export(str(p), [("T", "S", {"totals": True})])
     ws = load_workbook(p)["S"]
     assert [c.value for c in ws[4]] == ["Toplam", "=SUBTOTAL(109,B2:B3)", None, None, None, None]
+
+
+# ---------------------------------------------------------------- M38
+def test_adim_kapatilinca_bagli_ozet_eski_sonucu_gostermez():
+    """M38: üst adım kapatılınca ona bağlı özet yeniden hesaplanır; eski (önbellekteki) sonuç kalmaz.
+
+    Kapatma özeti bozuyorsa (gruplanan sütun kalkıyor) değişiklik, adım silmedeki gibi
+    açık iletiyle reddedilir; adım açık ve özet tutarlı kalır.
+    """
+    import pytest
+
+    from shiftflow.engine.errors import ShiftFlowError
+    from shiftflow.engine.session import Session
+
+    s = Session()
+    s.add_source("Veri", pd.DataFrame({"ID": ["P1", "P2", "P1"], "Adet": [5, 7, 3]}))
+    s.add_source("Liste", pd.DataFrame({"ID": ["P1", "P2"], "Ad": ["Ayşe", "Mehmet"]}))
+    s.add_step("Veri", "filter", {"conditions": [{"column": "Adet", "op": "gt", "value": "4"}]})
+    s.add_step("Veri", "lookup", {"table": "Liste", "keys": [["ID", "ID"]],
+                                  "columns": [{"column": "Ad", "as": "Ad"}], "on_duplicate": "first"})
+    s.add_derived("Özet", "group", ["Veri"], {"by": ["Ad"], "values": [{"column": "Adet", "func": "sum"}]})
+    assert s.result("Özet").set_index("Ad").iloc[:, 0].to_dict() == {"Ayşe": 5, "Mehmet": 7}
+
+    s.set_step_enabled("Veri", 0, False)  # filtre kapalı: Ayşe'nin 3'lük satırı da girer
+    assert s.result("Özet").set_index("Ad").iloc[:, 0].to_dict() == {"Ayşe": 8, "Mehmet": 7}
+
+    with pytest.raises(ShiftFlowError, match="Özet"):
+        s.set_step_enabled("Veri", 1, False)  # Eşleştir kapanırsa 'Ad' kalkar
+    assert s.workflow.dataset("Veri").steps[1].enabled
+    assert s.result("Özet").set_index("Ad").iloc[:, 0].to_dict() == {"Ayşe": 8, "Mehmet": 7}

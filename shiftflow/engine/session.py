@@ -239,13 +239,24 @@ class Session:
         return _h(o.type, o.params, [self._final_sig(i) for i in o.inputs])
 
     def _final_sig(self, name: str) -> str:
+        """Veri kümesinin son hâlinin imzası; bağlı kümelerin önbellek anahtarına girer.
+
+        `_compute` ile aynı parçaları içermeli: kapalı adım, parametreler ve katı doğrulama da
+        sonucu değiştirir. Önceden kapalı adım burada sayılmıyordu; Eşleştir kapatılınca ona
+        göre gruplayan özet önbellekteki eski sonucu gösteriyordu (çok gözlü tarama M38).
+        """
         ds = self.workflow.dataset(name)
         sig = self._origin_sig(ds)
-        for s in ds.steps:
+        for idx, s in enumerate(ds.steps):
+            if not s.enabled:
+                sig = _h(sig, "kapalı", idx)
+                continue
             op = operations.REGISTRY.get(s.op)
             refs = op.refs(s.params) if op and op.refs else []
             ctx = self.context if op and op.uses_context else None
-            sig = _h(sig, s.op, s.params, [self._final_sig(r) for r in refs], ctx)
+            wparams = self.parameters if op and op.uses_params else None
+            strict = self.strict_validation if s.op == "validate" else None
+            sig = _h(sig, s.op, s.params, [self._final_sig(r) for r in refs], ctx, wparams or None, strict)
         return sig
 
     def _cache_get(self, sig):
