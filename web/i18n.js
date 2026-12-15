@@ -98,7 +98,7 @@
   }
 
   // Tekil: Türkçe "1 satır" şablondan "1 rows" çıkıyordu (M48). Sayı tam olarak 1 ise isim tekile döner.
-  const PLURAL = /(^|[^\d.,])1 (data warnings|rows|cells|columns|values|steps|warnings|keys|groups|files|errors|records|days|items|times)\b/g;
+  const PLURAL = /(^|[^\d.,])1 (data warnings|rows|cells|columns|values|steps|warnings|keys|groups|files|errors|records|days|items|times|more columns)\b/g;
   const singular = (t) => t.replace(PLURAL, (all, pre, w) => pre + "1 " + w.slice(0, -1));
 
   /** Metni seçili dile çevirir; Türkçede ya da karşılığı yoksa olduğu gibi döner. */

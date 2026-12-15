@@ -54,7 +54,10 @@ def test_ingilizce_onizleme_sayi_bicimi_ve_genel_toplam(tarayici, adres):  # noq
 
 # ---------------------------------------------------------------- Erişilebilirlik
 def _kontrast(pg, sec):
-    return pg.eval_on_selector(sec, """el => {
+    # Yeniden çizim sırasında öğe kopabilir: bağlı öğede ölçülene kadar beklenir.
+    return pg.wait_for_function("""(sec) => {
+        const el = document.querySelector(sec);
+        if (!el || !el.isConnected || !getComputedStyle(el).color) return null;
         const rgb = (s) => s.match(/\\d+(\\.\\d+)?/g).slice(0, 3).map(Number);
         const lum = ([r, g, b]) => [r, g, b].map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
           .reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
@@ -65,7 +68,7 @@ def _kontrast(pg, sec):
         }
         const L1 = lum(rgb(getComputedStyle(el).color)), L2 = lum(rgb(b));
         return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-    }""")
+    }""", arg=sec).json_value()
 
 
 def test_erisilebilirlik_adlar_hedefler_ve_canli_bolge(tarayici, adres):  # noqa: F811
@@ -99,3 +102,70 @@ def test_erisilebilirlik_adlar_hedefler_ve_canli_bolge(tarayici, adres):  # noqa
     pg.click("#step-list li.step.active [data-t=del]")
     pg.wait_for_selector("#notice .notice.err")
     assert pg.get_attribute("#notice .notice.err", "role") == "alert"
+
+
+# ---------------------------------------------------------------- Telefon düzeni ve açılış
+def _ac_telefon(tarayici, adres, w=390, h=844):  # noqa: F811
+    pg = tarayici.new_page(viewport={"width": w, "height": h})
+    pg.goto(adres + "?dev=1&lang=tr")
+    pg.evaluate("() => window.__sfStart()")  # telefonda motor ilk işlemde yüklenir
+    pg.wait_for_function("() => window.__sfReady === true", timeout=15000)
+    return pg
+
+
+def test_telefonda_tablo_kaydirma_ipucu_ve_bildirim(tarayici, adres):  # noqa: F811
+    """M63: telefonda yana taşan tablo kaç sütunun gizli olduğunu söyler; sona kayınca ipucu kalkar.
+    M64: bildirim yön oku göstermez, diyalog açılınca kapanır ve diyaloğun altında kalır."""
+    pg = _ac_telefon(tarayici, adres)
+    _demo(pg)
+    assert "↑" not in pg.inner_text("#toast")
+    assert pg.is_visible("#scroll-hint")
+    assert "sütun daha" in pg.inner_text("#scroll-hint")
+    pg.eval_on_selector(".table-wrap", "e => { e.scrollLeft = e.scrollWidth; e.dispatchEvent(new Event('scroll')); }")
+    pg.wait_for_selector("#scroll-hint", state="hidden")
+    z = pg.evaluate("() => [getComputedStyle(document.querySelector('#toast')).zIndex, getComputedStyle(document.querySelector('#modal')).zIndex].map(Number)")
+    assert z[0] < z[1], z
+    pg.click("[data-act=add-menu]")
+    pg.click("#add-menu button:has-text('Hesaplanan sütun')")
+    pg.wait_for_selector("#modal:not([hidden])")
+    assert not pg.is_visible("#toast")
+
+
+def test_uzun_veri_kumesi_adi_sayfayi_kaydirmaz(tarayici, adres):  # noqa: F811
+    """M62: 60 karakterlik boşluksuz ad sayfayı yana kaydırmaz; daha uzunu açık iletiyle reddedilir."""
+    for w in (1350, 390):
+        pg = _ac_telefon(tarayici, adres, w=w, h=900)
+        _demo(pg)
+        _kume(pg, "Vardiya verisi")
+        for n, hata in ((200, True), (60, False)):
+            pg.click("[data-act=add-menu]")
+            pg.click("#add-menu button:has-text('Grupla')")
+            pg.wait_for_selector("#f_dname")
+            assert pg.get_attribute("#f_dname", "maxlength") == "60"
+            pg.evaluate(f"() => {{ const i = document.querySelector('#f_dname'); i.value = 'Ç'.repeat({n}); i.dispatchEvent(new Event('input')); }}")
+            pg.check("[data-multi=by][value='Bölge']")
+            pg.select_option("#f_vcol", "Toplanan Adet")
+            pg.click("#modal-form button[type=submit]")
+            if hata:
+                pg.wait_for_selector("#modal-error:has-text('en fazla 60 karakter')")
+                pg.click("[data-act=modal-cancel]")
+            else:
+                pg.wait_for_selector("#modal", state="hidden")
+                pg.wait_for_selector(f"#steps-title:has-text('{'Ç' * 60}')")
+        assert pg.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), w
+
+
+def test_arka_planda_yukleme_karsilamayi_kapatmaz(tarayici, adres):  # noqa: F811
+    """M78: masaüstünde motor arka planda iner; tam ekran yükleyici karşılama metninin yerini almaz."""
+    pg = tarayici.new_page(viewport={"width": 1366, "height": 800})
+    pg.add_init_script("""
+        window.__loaderGoruldu = false;
+        document.addEventListener('DOMContentLoaded', () => {
+          const l = document.querySelector('#loader');
+          new MutationObserver(() => { if (!l.hidden) window.__loaderGoruldu = true; })
+            .observe(l, { attributes: true, attributeFilter: ['hidden'] });
+        });""")
+    pg.goto(adres + "?dev=1&lang=tr")
+    pg.wait_for_function("() => window.__sfReady === true", timeout=15000)
+    assert pg.evaluate("() => window.__loaderGoruldu") is False
+    assert pg.is_visible("#welcome h2")

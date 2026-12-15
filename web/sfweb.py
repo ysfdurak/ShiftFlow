@@ -410,7 +410,12 @@ def edit_step(a):
     return {}
 
 
+NAME_MAX = 60  # veri kümesi adı (app.js NAME_MAX); 200 karakterlik ad sayfayı yana kaydırıyordu (M62)
+
+
 def add_derived(a):
+    if len(str(a.get("name") or "").strip()) > NAME_MAX:
+        raise ShiftFlowError(f"Veri kümesinin adı en fazla {NAME_MAX} karakter olabilir.")
     name = _session.add_derived(a["name"], a["op"], a["inputs"], _params(a))
     return {"focus": name}
 

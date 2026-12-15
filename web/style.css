@@ -157,6 +157,12 @@ a { color: var(--accent); }
 .grid td.rownum, .grid th.rownum { color: var(--muted); text-align: right; width: 1%; font-size: 12px; }
 .grid tr.total td { font-weight: 600; background: #fafbfc; }
 .empty-state { padding: 40px; text-align: center; color: var(--muted); }
+/* Yana taşan tablo: sağ kenarda gölge ve "→ n sütun daha" (M63) */
+.table-wrap.more { box-shadow: inset -14px 0 12px -12px rgba(20, 30, 50, .35); }
+.scroll-hint { margin: 4px 14px 8px; text-align: right; }
+/* Uzun veri kümesi adı sayfayı yana kaydırmasın (M62) */
+h3, .modal-box h3, .notice, .toast, .step-msg { overflow-wrap: anywhere; }
+.panel-head h3 { min-width: 0; }
 
 .notice { margin: 10px 14px 0; padding: 10px 12px; border-radius: 6px; font-size: 13px; }
 .notice.warn { background: var(--warn-soft); color: #5e3d00; }
@@ -191,7 +197,7 @@ label.check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
         border-radius: 999px; display: flex; gap: 8px; align-items: center; font-size: 13px; z-index: 60; }
 .busy .spinner { border-color: rgba(255,255,255,.3); border-top-color: #fff; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px;
-         border-radius: 8px; font-size: 13px; z-index: 60; max-width: min(640px, 92vw); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+         border-radius: 8px; font-size: 13px; z-index: 40; /* diyaloğun (50) altında: M64 */ max-width: min(640px, 92vw); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 .about { margin: 24px 0 8px; padding: 22px 26px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .about h2 { font-size: 17px; margin-bottom: 10px; }
 .about-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
@@ -209,6 +215,7 @@ label.check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
   .app { padding: 14px; }
   .welcome { padding: 20px; }
   .step-list, .table-wrap { max-height: none; }
+  .toast { bottom: 10px; width: calc(100vw - 20px); max-width: none; }
 }
 
 /* Hareket hassasiyeti olan kullanıcı: animasyon ve kaydırma efektleri kapanır */

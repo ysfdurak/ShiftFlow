@@ -46,7 +46,8 @@ const ornek = [
   ["21 satırın karşılığı arama tablosunda yok (örn. P020, P019).", "21 rows have no match in the lookup table (e.g. P020, P019)."],
   ["Pivot: satır [Bölge], sütun [Vardiya], değer [Toplanan Adet (Toplam)]", "Pivot: rows [Bölge], columns [Vardiya], values [Toplanan Adet (Sum)]"],
   ["'Yeni sütunun adı' alanını doldurun.", "Fill in 'New column name'."],
-  ["Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Uyarıya bakın ↑", "Sample flow set up: 6 steps on 'Vardiya verisi' and two summary tables. See the warning ↑"],
+  ["Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Önizlemedeki sarı uyarıya bakın.", "Sample flow set up: 6 steps on 'Vardiya verisi' and two summary tables. See the yellow warning in the preview."],
+  ["→ 1 sütun daha: tabloyu yana kaydırın", "→ 1 more column: scroll the table sideways"],
   ["Dil değişince sayfa yeniden yüklenir; yüklediğiniz veri ve akış adımları silinir. Gerekirse önce Excel'e aktarın. Devam edilsin mi?", "Changing the language reloads the page; your uploaded data and flow steps will be deleted. Export to Excel first if needed. Continue?"],
   ["Bu değişiklik 'Personel performansı' veri kümesini bozuyor", "This change breaks dataset 'Personel performansı'"],
   // Çok gözlü tarama (15 Aralık 2026) ile gelen motor iletileri

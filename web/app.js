@@ -95,6 +95,7 @@ async function cmd(name, args, { quiet = false } = {}) {
 }
 
 let toastTimer;
+// Bildirim altta durur, diyalog açılınca kapanır (önceden diyaloğun üstünde kalıyordu: M64).
 function toast(text, ms = 4000) {
   const el = $("#toast");
   // Birden çok ileti ayrı satırda: her biri ayrı metin düğümü olarak çevrilir (i18n.js).
@@ -278,6 +279,7 @@ function renderPreview() {
   if (!p) {
     grid.innerHTML = `<tr><td class="empty-state">${esc(ui.st.preview_error || "Bu adımda önizleme yok.")}</td></tr>`;
     $("#preview-count").textContent = "";
+    scrollHint();
     return;
   }
   $("#preview-count").textContent = p.total > p.rows.length
@@ -299,6 +301,18 @@ function renderPreview() {
     }).join("")}</tr>`;
   }).join("");
   grid.innerHTML = cap + head + `<tbody>${body}</tbody>`;
+  scrollHint();
+}
+
+// Tablo yana taşıyorsa görünmeyen sütun sayısı yazılır; telefonda "Genel Toplam" sessizce ekran dışında kalıyordu (M63).
+function scrollHint() {
+  const wrap = $(".table-wrap");
+  const hint = $("#scroll-hint");
+  const right = wrap.scrollLeft + wrap.clientWidth;
+  const hidden = [...wrap.querySelectorAll("#grid thead th")].filter((th) => th.offsetLeft + th.offsetWidth / 2 > right).length;
+  wrap.classList.toggle("more", hidden > 0);
+  hint.hidden = hidden === 0;
+  if (hidden) hint.textContent = `→ ${hidden} sütun daha: tabloyu yana kaydırın`;
 }
 
 // #notice canlı bölgedir (aria-live=polite; engelleyen hata role=alert): ekran okuyucu uyarıyı duyurur (M58).
@@ -363,6 +377,7 @@ function buildNotice(box) {
 }
 
 // ================================================================ adım formları
+const NAME_MAX = 60; // veri kümesi adı (sfweb.NAME_MAX ile aynı; Excel sayfa adı zaten 31 karakter)
 // Her işlem: hangi alanları sorduğu + bu alanlardan motor parametresini nasıl kurduğu.
 const OPS = [
   { group: "Temizle ve düzenle" },
@@ -419,13 +434,13 @@ const OPS = [
       formula: v.formula, on_fail: v.on_fail }] }) },
   { group: "Özetle (yeni veri kümesi)" },
   { op: "group", title: "Grupla", derived: true, help: "Seçilen sütunlara göre gruplar ve toplam/adet/ortalama hesaplar. Değerler yazıldığı gibi gruplanır; farklı yazılışlar uyarıyla gösterilir.",
-    fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", default: () => `${ui.focus} grup` },
+    fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", max: NAME_MAX, default: () => `${ui.focus} grup` },
       { k: "by", type: "columns", label: "Gruplanacak sütunlar" },
       { k: "vcol", type: "column", label: "Hesaplanacak sütun" },
       { k: "func", type: "select", label: "Hesaplama", options: () => ui.meta.aggs }],
     build: (v) => ({ by: v.by, values: [{ column: v.vcol, func: v.func }] }) },
   { op: "pivot", title: "Pivot", derived: true, help: "Excel pivot tablosu gibi: satır alanı × sütun alanı, genel toplamlarla.",
-    fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", default: () => `${ui.focus} pivot` },
+    fields: [{ k: "dname", type: "text", label: "Yeni veri kümesinin adı", max: NAME_MAX, default: () => `${ui.focus} pivot` },
       { k: "rows", type: "column", label: "Satır alanı" },
       { k: "cols", type: "column", label: "Sütun alanı", optional: true, blank: "(yok)" },
       { k: "vcol", type: "column", label: "Değer alanı" },
@@ -485,6 +500,7 @@ async function openForm(def, opener) {
   $("#modal-error").hidden = true;
   await renderForm();
   $("#modal").hidden = false;
+  $("#toast").hidden = true;
   const first = $("#modal-body input, #modal-body select, #modal-body textarea");
   if (first) first.focus();
 }
@@ -523,7 +539,7 @@ async function renderForm() {
     const lab = f.label ? `<label for="${id}">${esc(f.label)}${f.optional ? ' <span class="muted">(isteğe bağlı)</span>' : ""}</label>` : "";
     const v = values[f.k];
     if (f.type === "text") {
-      html.push(`<div class="field">${lab}<input type="text" id="${id}" data-k="${f.k}" value="${esc(v ?? "")}" placeholder="${esc(f.placeholder || "")}"></div>`);
+      html.push(`<div class="field">${lab}<input type="text" id="${id}" data-k="${f.k}" value="${esc(v ?? "")}" placeholder="${esc(f.placeholder || "")}"${f.max ? ` maxlength="${f.max}"` : ""}></div>`);
     } else if (f.type === "check") {
       html.push(`<div class="field"><label class="check"><input type="checkbox" id="${id}" data-check="${f.k}"${v ? " checked" : ""}> ${esc(f.label)}</label></div>`);
     } else if (f.type === "formula") {
@@ -668,7 +684,7 @@ async function loadFlow(input) {
   if (!r.ok) return showErrorTop(r.error, r.detail);
   pendingError = null;
   await refresh({ focus: r.focus });
-  toast(r.unbound.length ? "Akış yüklendi. Kaynaklar için dosya seçin ↑" : "Akış yüklendi.", 6000);
+  toast(r.unbound.length ? "Akış yüklendi. Kaynaklar için önizlemedeki uyarıdan dosya seçin." : "Akış yüklendi.", 6000);
 }
 
 async function uploadFile(input) {
@@ -731,7 +747,7 @@ const ACTIONS = {
     if (r.ok) {
       pendingError = null;
       await refresh({ focus: r.focus });
-      toast("Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Uyarıya bakın ↑", 6000);
+      toast("Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Önizlemedeki sarı uyarıya bakın.", 6000);
     }
   },
   async sample() {
@@ -772,7 +788,8 @@ document.addEventListener("click", (e) => {
   const m = $("#add-menu");
   if (!m.hidden && !e.target.closest(".add-step")) toggleMenu(false);
 });
-window.addEventListener("resize", () => { const m = $("#add-menu"); if (!m.hidden) placeMenu(m); });
+window.addEventListener("resize", () => { const m = $("#add-menu"); if (!m.hidden) placeMenu(m); scrollHint(); });
+$(".table-wrap").addEventListener("scroll", () => scrollHint(), { passive: true });
 document.addEventListener("keydown", (e) => {
   trapFocus(e);
   if (e.key === "Escape") {
@@ -794,14 +811,28 @@ $("#flowfile").addEventListener("change", (e) => loadFlow(e.target));
 // Motor (Pyodide + pandas, ~20 MB) sayfa açılır açılmaz değil, gerektiğinde yüklenir:
 // masaüstünde sayfa boşa çıkınca arka planda; telefonda ve veri tasarrufu açıkken ilk işlemde.
 // Böylece karşılama ekranı hemen görünür, telefonda kullanıcı habersiz 20 MB indirmez.
+// Arka planda başlayan yükleme karşılama ekranını kapatmaz: ziyaretçi ürünün ne yaptığını okurken motor iner.
+// Önceden sayfa açılır açılmaz tam ekran yükleyici karşılamanın yerini alıyordu (çok gözlü tarama M78).
+// Yükleyici yalnız kullanıcı bir işlem başlattığında ve motor henüz hazır değilken görünür.
 let enginePromise = null;
-function startEngine() {
-  if (enginePromise) return enginePromise;
+let engineInBackground = false;
+function showLoader() {
+  engineInBackground = false;
   const onPlan = !$("#app").hidden && !hasWork();
   $("#loader").classList.remove("failed");
   $("#loader h2").textContent = "Hesaplama motoru yükleniyor";
   $("#loader").hidden = false;
   if (onPlan) $("#app").hidden = true;
+}
+function startEngine({ background = false } = {}) {
+  if (enginePromise) {
+    if (!background && engineInBackground) showLoader();
+    return enginePromise;
+  }
+  if (background) {
+    engineInBackground = true;
+    $("#ver").textContent = "motor arka planda yükleniyor…";
+  } else showLoader();
   enginePromise = (async () => {
     await backend.init((t) => ($("#loader-step").textContent = t));
     const m = await backend.call("meta");
@@ -809,11 +840,13 @@ function startEngine() {
     ui.meta = m;
     $("#ver").textContent = "motor sürümü " + m.version;
     buildMenu();
+    engineInBackground = false;
     $("#loader").hidden = true;
     $("#app").hidden = false;
     window.__sfReady = true;
   })().catch((e) => {
     enginePromise = null;
+    if (engineInBackground) { engineInBackground = false; $("#ver").textContent = "motor ilk işlemde yüklenir"; throw e; }
     $("#loader").classList.add("failed");
     $("#loader h2").textContent = "Demo başlatılamadı";
     $("#loader-step").textContent = e.message;
@@ -827,7 +860,7 @@ window.__sfStart = startEngine;
 const otomatik = matchMedia("(pointer: fine) and (min-width: 900px)").matches && !navigator.connection?.saveData;
 if (otomatik) {
   const bosta = window.requestIdleCallback || ((f) => setTimeout(f, 300));
-  const basla = () => bosta(() => startEngine().catch(() => {}));
+  const basla = () => bosta(() => startEngine({ background: true }).catch(() => {}));
   if (document.readyState === "complete") basla(); else addEventListener("load", basla, { once: true });
 } else {
   $("#ver").textContent = "motor ilk işlemde yüklenir";
