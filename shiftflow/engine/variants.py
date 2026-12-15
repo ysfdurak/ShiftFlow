@@ -96,12 +96,29 @@ def concern_columns(op: str, p: dict) -> list[str]:
     return out
 
 
+def _eq_only_cols(op: str, p: dict) -> set[str]:
+    """Filtrede yalnız 'eşittir/eşit değildir' ile karşılaştırılan sütunlar."""
+    if op != "filter":
+        return set()
+    by: dict[str, set] = {}
+    for c in p.get("conditions") or []:
+        if c.get("column"):
+            by.setdefault(c["column"], set()).add(c.get("op"))
+    return {c for c, ops in by.items() if ops <= {"eq", "ne"}}
+
+
 def check(df: pd.DataFrame, op: str, p: dict) -> dict[str, dict[str, list[str]]]:
-    """{sütun: {en_sık: [yazılışlar]}} — yalnız farklı yazılış bulunan sütunlar."""
+    """{sütun: {en_sık: [yazılışlar]}} — yalnız farklı yazılış bulunan sütunlar.
+
+    Filtrenin 'eşittir'i büyük/küçük harf ve baştaki/sondaki boşluğu zaten yok sayar (Eşleştir ile
+    aynı kural); orada yalnız bunlardan başka farkı olan (iç boşluk) yazılışlar uyarılır."""
     out = {}
+    eq_only = _eq_only_cols(op, p)
     for c in concern_columns(op, p):
         if c in df.columns:
             v = find_variants(df[c])
+            if c in eq_only:
+                v = {k: g for k, g in v.items() if len({tr_lower(x.strip()) for x in g}) > 1}
             if v:
                 out[c] = v
     return out

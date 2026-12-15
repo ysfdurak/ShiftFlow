@@ -1380,6 +1380,8 @@ KÜMÜLATİF([Sütun]; [grup sütunu]) en az bir bağımsız değişken alır.	K
 SIRA([Sütun]; [0: büyükten küçüğe, 1: küçükten büyüğe]; [grup sütunu]) en az bir bağımsız değişken alır.	SIRA([Column]; [0: largest first, 1: smallest first]; [group column]) (RANK) takes at least one argument.
 Formülde beklenmeyen işaret	Unexpected character in the formula
 Formül anlaşılamadı, şu kısımda sorun var: {q}.	Could not understand the formula; there is a problem at: {q}.
+Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır).	Separate arguments with ';', not a comma (the comma is the decimal separator).
+Yüzde işareti (%) formülde kullanılmaz; /100 yazın, örn. [Toplanan Adet] * 10 / 100.	The percent sign (%) is not used in formulas; write /100, e.g. [Toplanan Adet] * 10 / 100.
 Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.	Write column names in square brackets, e.g. [Miktar] * 2; separate function arguments with ';'.
 {q} tablosunda {n}. sütun yok ({n} sütun var).	table {q} has no column {n} ({n} columns exist).
 {n} satırın karşılığı {q} tablosunda yok (boş bırakıldı; EĞERHATA ile başka değer verebilirsiniz).	{n} rows have no match in table {q} (left empty; you can give another value with EĞERHATA/IFERROR).
@@ -1408,6 +1410,23 @@ Excel (.xlsx) veya CSV seçin.	Choose Excel (.xlsx) or CSV.
 Seçilen kaynakta veri bulunamadı (tablo boş).	No data found in the chosen source (the table is empty).
 CSV dosyasının karakter kodlaması tanınamadı.	The character encoding of the CSV file was not recognised.
 Yapıştırılan içerik boş.	The pasted content is empty.
+{q} sütununda sayı olmayan {n} değer var; toplam hesaplanamaz. Sayısal bir değer sütunu seçin ya da satırları saymak için hesaplamayı {q} (satır sayısı) yapın.	Column {q} has {n} non-numeric values; the sum cannot be calculated. Choose a numeric value column, or set the calculation to {q} (row count) to count rows.
+{q} sütununda sayı olmayan {n} değer var; ortalama hesaplanamaz. Sayısal bir değer sütunu seçin ya da satırları saymak için hesaplamayı {q} (satır sayısı) yapın.	Column {q} has {n} non-numeric values; the average cannot be calculated. Choose a numeric value column, or set the calculation to {q} (row count) to count rows.
+{q} sütununda sayı olmayan {n} değer var; min hesaplanamaz. Sayısal bir değer sütunu seçin ya da satırları saymak için hesaplamayı {q} (satır sayısı) yapın.	Column {q} has {n} non-numeric values; the minimum cannot be calculated. Choose a numeric value column, or set the calculation to {q} (row count) to count rows.
+{q} sütununda sayı olmayan {n} değer var; maks hesaplanamaz. Sayısal bir değer sütunu seçin ya da satırları saymak için hesaplamayı {q} (satır sayısı) yapın.	Column {q} has {n} non-numeric values; the maximum cannot be calculated. Choose a numeric value column, or set the calculation to {q} (row count) to count rows.
+{q} aralığı ters: en az ({n}) en çoktan ({n}) büyük. Değerleri yer değiştirin.	The range of {q} is reversed: the minimum ({n}) is greater than the maximum ({n}). Swap the values.
+Bu değişiklik {q} veri kümesini bozuyor: özet {q} sütununu kullanıyor; değişiklikten sonra bu sütun yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: the summary uses column {q}, which no longer exists after the change. Change or delete dataset {q} first.
+Bu değişiklik {q} veri kümesini bozuyor: özet {q} sütunlarını kullanıyor; değişiklikten sonra bu sütunlar yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: the summary uses columns {q}, which no longer exist after the change. Change or delete dataset {q} first.
+Sütun bulunamadı (özet): {q}. Bunu mu demek istediniz: {q}?	Column not found (the summary): {q}. Did you mean {q}?
+Sütun bulunamadı (özet): {q}. Bu noktada böyle bir sütun yok: sütunu üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.	Column not found (the summary): {q}. There is no such column at this point: the step that creates it may come later, or be deleted or turned off.
+Bu değişiklik {q} veri kümesini bozuyor: {n}. adım {q} sütununu kullanıyor; değişiklikten sonra bu sütun yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: step {n} uses column {q}, which no longer exists after the change. Change or delete dataset {q} first.
+Bu değişiklik {q} veri kümesini bozuyor: {n}. adım {q} sütunlarını kullanıyor; değişiklikten sonra bu sütunlar yok. Önce {q} veri kümesini değiştirin ya da silin.	This change breaks dataset {q}: step {n} uses columns {q}, which no longer exist after the change. Change or delete dataset {q} first.
+Sütun bulunamadı ({n}. adım): {q}. Bunu mu demek istediniz: {q}?	Column not found (step {n}): {q}. Did you mean {q}?
+Sütun bulunamadı ({n}. adım): {q}. Bu noktada böyle bir sütun yok: sütunu üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.	Column not found (step {n}): {q}. There is no such column at this point: the step that creates it may come later, or be deleted or turned off.
+Sütun bulunamadı: {q}. Bunu mu demek istediniz: {q}?	Column not found: {q}. Did you mean {q}?
+Sütun bulunamadı: {q}. Bu noktada böyle bir sütun yok: sütunu üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.	Column not found: {q}. There is no such column at this point: the step that creates it may come later, or be deleted or turned off.
+Dosya boş: {q}. İçinde okunacak satır yok.	The file is empty: {q}. There are no rows to read.
+Dosyada başlık satırından başka satır yok: {n} veri satırı okundu.	The file has no rows besides the header: {n} data rows were read.
 Dosya bulunamadı	File not found
 Excel dosyası açılamadı	Could not open the Excel file
 Dosya bozuk, parola korumalı veya başka bir programda kilitli olabilir.	The file may be damaged, password protected or locked by another program.
@@ -1745,3 +1764,9 @@ Adres kopyalandı	Address copied
 E-posta programınız açılmazsa adres:	If your email program does not open, the address is:
 Bağlantı açılamadı. Adresi kopyalayıp e-postanıza yapıştırın.	The link could not be opened. Copy the address and paste it into your email.
 ShiftFlow geri bildirimi	ShiftFlow feedback
+Başlık {n}. satırda bulundu; üstteki {n} satır atlandı ({q}).	Header found in row {n}; the {n} rows above were skipped ({q}).
+{q} sütununda {n} hücre tarih olarak okunamadı ve boş bırakıldı: satır {n} ({q}). Sütun tarih olarak kaldı.	{n} cells in column {q} could not be read as dates and were left empty: row {n} ({q}). The column stays a date column.
+{q} sütununda {n} hücre tarih olarak okunamadı ve boş bırakıldı: satır {n} … ({q}). Sütun tarih olarak kaldı.	{n} cells in column {q} could not be read as dates and were left empty: row {n} … ({q}). The column stays a date column.
+{q} sütununda saat de var; {q} günün tamamıyla ({n}:{n}–{n}:{n}) karşılaştırıldı.	Column {q} also has times; {q} was compared with the whole day ({n}:{n}–{n}:{n}).
+Uyarı yok sayıldı ({q})	Warning ignored ({q})
+{n} veri uyarısı {q} sayfasına yazıldı.	{n} data warnings were written to the {q} sheet.

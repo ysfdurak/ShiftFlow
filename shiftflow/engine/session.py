@@ -25,8 +25,8 @@ import pandas as pd
 from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
-from .errors import Cancelled, JoinConfirmationRequired, ShiftFlowError, WorkflowError
-from .values import type_kind
+from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
+from .values import to_number, type_kind
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
 CACHE_SIZE = 48
@@ -43,6 +43,21 @@ class StepStatus:
     warnings: list[str] = field(default_factory=list)
     error: ShiftFlowError | None = None
     variants: dict = field(default_factory=dict)  # {sütun: {en_sık: [yazılışlar]}}
+    # "Bu adım için sorma" ile gizlenen yazım uyarıları: adım temiz (✓) sayılmasın, çıktıya da gitsin.
+    ignored: list[str] = field(default_factory=list)
+
+
+IGNORED_PREFIX = "Uyarı yok sayıldı ('Bu adım için sorma'): "
+
+
+def _variant_status(df, op: str, params: dict):
+    """(bulunan yazılışlar, uyarı satırları, yok sayılan uyarı satırları)."""
+    found = variants.check(df, op, params)
+    ignored = []
+    if params.get("ignore_variants"):
+        hidden = variants.check(df, op, {k: v for k, v in params.items() if k != "ignore_variants"})
+        ignored = [IGNORED_PREFIX + x for x in variants.describe(hidden)]
+    return found, variants.describe(found), ignored
 
 
 class StepFailure(ShiftFlowError):
@@ -56,6 +71,51 @@ class StepFailure(ShiftFlowError):
 
 class UpstreamFailure(ShiftFlowError):
     pass
+
+
+def data_period(df) -> tuple | None:
+    """İlk tarih sütununun en küçük ve en büyük değeri: (min, max, '02.11.2026 07:06 – 03.11.2026 06:50')."""
+    if df is None:
+        return None
+    for c in df.columns:
+        s = df[c]
+        if pd.api.types.is_datetime64_any_dtype(s) and s.notna().any():
+            lo, hi = s.min(), s.max()
+            f = "%d.%m.%Y %H:%M" if ((s.dropna().dt.floor("D") != s.dropna()).any()) else "%d.%m.%Y"
+            return lo, hi, f"{lo.strftime(f)} – {hi.strftime(f)}"
+    return None
+
+
+def _edit_error(exc: ShiftFlowError, target: str, focus: str | None) -> ShiftFlowError:
+    """Düzenleme sırasında eksik sütun hatasını bağlamına göre anlatır (çok gözlü tarama M65).
+
+    MissingColumnError "Rapor biçimi değişmiş olabilir…" der: yeni dosyayla çalışırken doğru, ama
+    adım silme/taşıma ya da formül yazımı sırasında yeni dosya yoktur. Adım açıklaması da iki kez
+    yazılıyordu (StepFailure öneki + hata içindeki etiket)."""
+    cause = exc.cause if isinstance(exc, StepFailure) else exc
+    if not isinstance(cause, MissingColumnError):
+        if target != focus and focus:
+            return ShiftFlowError(f"Bu değişiklik '{target}' veri kümesini bozuyor: {exc.message}", detail=exc.detail)
+        return exc
+    cols = ", ".join(f"'{c}'" for c in cause.columns)
+    many = len(cause.columns) > 1
+    hints = [f"'{x}'" for x in cause.suggestions.values() if x]
+    ref, detail = "", cause.detail
+    if isinstance(exc, StepFailure):
+        ref = "özet" if exc.index < 0 else f"{exc.index + 1}. adım"
+        detail = f"{target if exc.index < 0 else ref}: {exc.label}\n{cause.detail}"
+    if target != focus and focus:
+        msg = (f"Bu değişiklik '{target}' veri kümesini bozuyor: {ref or 'özet'} {cols} "
+               f"{'sütunlarını' if many else 'sütununu'} kullanıyor; değişiklikten sonra "
+               f"{'bu sütunlar' if many else 'bu sütun'} yok. Önce '{target}' veri kümesini değiştirin ya da silin.")
+    elif hints:
+        msg = f"Sütun bulunamadı{f' ({ref})' if ref else ''}: {cols}. Bunu mu demek istediniz: {', '.join(hints)}?"
+    else:
+        msg = (f"Sütun bulunamadı{f' ({ref})' if ref else ''}: {cols}. Bu noktada böyle bir sütun yok: sütunu "
+               "üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.")
+    err = ShiftFlowError(msg, detail=detail)
+    err.cause = None
+    return err
 
 
 def _h(*parts) -> str:
@@ -239,13 +299,24 @@ class Session:
         return _h(o.type, o.params, [self._final_sig(i) for i in o.inputs])
 
     def _final_sig(self, name: str) -> str:
+        """Veri kümesinin son hâlinin imzası; bağlı kümelerin önbellek anahtarına girer.
+
+        `_compute` ile aynı parçaları içermeli: kapalı adım, parametreler ve katı doğrulama da
+        sonucu değiştirir. Önceden kapalı adım burada sayılmıyordu; Eşleştir kapatılınca ona
+        göre gruplayan özet önbellekteki eski sonucu gösteriyordu (çok gözlü tarama M38).
+        """
         ds = self.workflow.dataset(name)
         sig = self._origin_sig(ds)
-        for s in ds.steps:
+        for idx, s in enumerate(ds.steps):
+            if not s.enabled:
+                sig = _h(sig, "kapalı", idx)
+                continue
             op = operations.REGISTRY.get(s.op)
             refs = op.refs(s.params) if op and op.refs else []
             ctx = self.context if op and op.uses_context else None
-            sig = _h(sig, s.op, s.params, [self._final_sig(r) for r in refs], ctx)
+            wparams = self.parameters if op and op.uses_params else None
+            strict = self.strict_validation if s.op == "validate" else None
+            sig = _h(sig, s.op, s.params, [self._final_sig(r) for r in refs], ctx, wparams or None, strict)
         return sig
 
     def _cache_get(self, sig):
@@ -282,6 +353,9 @@ class Session:
             if o.type == "source":
                 df = self.source_frame(o.source)
                 st.messages.append(f"{len(df):,} satır × {df.shape[1]} sütun".replace(",", "."))
+                # Okurken bulunanlar (atlanan başlık satırları, okunamayan tarih hücreleri) kaynakta görünsün.
+                st.messages += list(df.attrs.get("read_messages", []))
+                st.warnings += list(df.attrs.get("read_warnings", []))
             else:
                 inputs = []
                 for i in o.inputs:
@@ -302,8 +376,9 @@ class Session:
                 st.rows_before = sum(len(x) for x in inputs) if o.type == "append" else len(inputs[0])
                 st.messages, st.warnings = res.messages, list(res.warnings)
                 if inputs:
-                    st.variants = variants.check(inputs[0], o.type, o.params)
-                    st.warnings += variants.describe(st.variants)
+                    st.variants, vwarn, st.ignored = _variant_status(inputs[0], o.type, o.params)
+                    st.warnings += vwarn
+                    st.messages = list(st.messages) + st.ignored
             st.rows_after, st.cols_after = len(df), df.shape[1]
             self._cache_put(sig, (df, st))
         statuses.append(st)
@@ -345,10 +420,10 @@ class Session:
                     res = op.run([df] + extra, params, label)
                 except ShiftFlowError as exc:
                     raise StepFailure(name, idx, label, exc) from exc
-                found = variants.check(df, step.op, step.params)
+                found, vwarn, ignored = _variant_status(df, step.op, step.params)
                 st = StepStatus(label=label, rows_before=len(df), rows_after=len(res.df),
-                                cols_after=res.df.shape[1], messages=res.messages,
-                                warnings=list(res.warnings) + variants.describe(found), variants=found)
+                                cols_after=res.df.shape[1], messages=list(res.messages) + ignored,
+                                warnings=list(res.warnings) + vwarn, variants=found, ignored=ignored)
                 df = res.df
                 self._cache_put(sig, (df, st))
             statuses.append(st)
@@ -419,11 +494,10 @@ class Session:
                 raise
             except ShiftFlowError as exc:
                 self.workflow = old
-                if t != focus and focus:
-                    raise ShiftFlowError(
-                        f"Bu değişiklik '{t}' veri kümesini bozuyor: {exc.message}", detail=exc.detail
-                    ) from exc
-                raise
+                new = _edit_error(exc, t, focus)
+                if new is exc:
+                    raise
+                raise new from exc
         if self.cancel_event is not None and self.cancel_event.is_set():
             self.workflow = old
             raise Cancelled()
@@ -592,6 +666,7 @@ class Session:
             target, pos = dataset, index
         tds = self.workflow.dataset(target)
         prev_i = (len(tds.steps) if pos is None else pos) - 1
+        merged = prev_i >= 0 and tds.steps[prev_i].op == "unify"
 
         def mut(wf):
             steps = wf.dataset(target).steps
@@ -602,6 +677,9 @@ class Session:
             else:
                 steps.insert(len(steps) if pos is None else pos, Step(op="unify", params={"columns": list(columns)}))
         self._commit(mut, focus=dataset)
+        # Arayüz adımın nereye eklendiğini söyler (M71): kullanıcı Bölge özeti'ndeyken adım Vardiya verisi'ne gider.
+        return {"dataset": target, "step": prev_i + 1 if merged else (len(tds.steps) + 1 if pos is None else pos + 1),
+                "merged": merged}
 
     def ignore_variants(self, dataset: str, index: int):
         """Bu adım için farklı yazılış uyarısını kapatır."""
@@ -835,6 +913,9 @@ class Session:
                 f = self.excel_formulas(ds, df)
                 if f:
                     opts = dict(opts, formulas=f)
+                vr = self.validation_rules(ds, df)
+                if vr:  # aralık dışı hücreler kırmızı (M15)
+                    opts = dict(opts, rules=list(opts.get("rules") or []) + vr)
                 if opts.get("rules"):  # kural değeri parametre olabilir: {Hedef Oran}
                     pr = {k.lower(): v for k, v in self.parameters.items()}
                     opts = dict(opts, rules=[dict(r, value=pr.get(str(r.get("value", "")).strip()[1:-1].lower(),
@@ -846,5 +927,101 @@ class Session:
                 raise ShiftFlowError(f"'{ds}' hesaplanamadığı için dışa aktarılamadı: {exc.message}") from exc
         rs = self.workflow.run_settings
         protected = self.source_paths() + ([rs["template"]["path"]] if rs.get("template", {}).get("path") else [])
+        names = [it[0] for it in items]
+        # "Rapor bilgisi" sayfası yalnız tarayıcı demosunda: masaüstü çıktısı kurum şablonuna yazılır,
+        # sayfa listesi değişmez (soru olarak bırakıldı). Alt bilgideki veri dönemi sayfa eklemez.
         return sio.write_excel(path, sheets, protected_paths=protected, template=rs.get("template"),
-                               context=context, warnings=warnings)
+                               context=context, warnings=warnings, notes=self.export_notes(names),
+                               period=self.data_period_text())
+
+    def data_period_text(self) -> str | None:
+        """Kaynakların veri dönemi (ilk tarih sütunu): '02.11.2026 07:06 – 03.11.2026 06:50'."""
+        for name in self.workflow.sources:
+            per = data_period(self.data.get(name))
+            if per:
+                return per[2]
+        return None
+
+    def export_notes(self, datasets: list[str], all_warnings: bool = False) -> list[tuple[str, str, str]]:
+        """Çıktıya taşınacak uyarılar: (veri kümesi, adım, uyarı).
+
+        Ekranda "Aynı değerin farklı yazılışları var" denen tablo Excel'de notsuz çıkıyordu;
+        "Bu adım için sorma" ile gizlenen uyarı da burada "yok sayıldı" diye yazılır (M13, M14).
+        all_warnings: adımların bütün uyarıları (eşleşmeyen anahtar, doğrulama…) da yazılır (tarayıcı
+        demosu, M15). Masaüstü çıktısı (şablonlu kurum raporları) yalnız yazım uyarılarını taşır."""
+        out = []
+        for ds in dict.fromkeys(datasets):
+            try:
+                sts = self._compute(ds, None)[1]
+            except ShiftFlowError:
+                continue
+            for i, st in enumerate(sts):
+                where = "başlangıç" if i == 0 else f"{i}. adım"
+                extra = list(st.warnings) if all_warnings else []
+                for w in dict.fromkeys(extra + variants.describe(st.variants) + list(st.ignored)):
+                    out.append((ds, where, w))
+        return out
+
+    def validation_rules(self, dataset: str, df: pd.DataFrame) -> list[dict]:
+        """Doğrula adımlarının aralık kontrolleri Excel'de koşullu biçim olur: aralık dışı hücre kırmızı (M15).
+
+        Excel'in kendi kuralı olduğu için dosyada değer değişince renk de değişir."""
+        rules = []
+        ds = self.workflow.datasets.get(dataset)
+        for st in (ds.steps if ds else []):
+            if st.op != "validate" or not st.enabled:
+                continue
+            for c in st.params.get("checks", []):
+                if c.get("check") != "range" or c.get("column") not in df.columns:
+                    continue
+                for op, k in (("<", "min"), (">", "max")):
+                    if str(c.get(k) if c.get(k) is not None else "").strip():
+                        rules.append({"column": c["column"], "op": op, "value": str(c[k]).strip(), "color": "red"})
+        return rules
+
+    def export_info(self, datasets: list[str]) -> list[tuple[str, str, str]]:
+        """'Rapor bilgisi' sayfası: (bölüm, öğe, değer). Oluşturma anı, kaynak dosyalar, veri dönemi,
+        adımlar ve durumları, aralık dışı satırların Excel satır numaraları (M15, M16, M70).
+
+        Önceden dışa aktarılan kitapta yalnız veri vardı: hangi dosyadan, hangi dönem, hangi adımlarla
+        üretildiği ve hangi satırların kuralı sağlamadığı yazmıyordu."""
+        rows = [("Rapor", "Oluşturuldu", datetime.now().strftime("%d.%m.%Y %H:%M"))]
+        for name, spec in self.workflow.sources.items():
+            rows.append(("Kaynak", name, os.path.basename(spec.path) if spec.path else "yapıştırılan / örnek veri"))
+            per = data_period(self.data.get(name))
+            if per:
+                rows.append(("Veri dönemi", name, per[2]))
+        for ds in dict.fromkeys(datasets):
+            try:
+                df, sts = self._compute(ds, None)
+            except ShiftFlowError:
+                continue
+            steps = self.workflow.datasets[ds].steps
+            for i, st in enumerate(sts):
+                where = "başlangıç" if i == 0 else f"{i}. adım"
+                if i and not steps[i - 1].enabled:
+                    state = "kapalı"
+                else:
+                    state = f"{len(st.warnings)} uyarı" if st.warnings else "tamam"
+                rows.append(("Adım", f"{ds} › {where}", f"{st.label} ({state})"))
+            for st in steps:
+                if st.op != "validate" or not st.enabled:
+                    continue
+                for c in st.params.get("checks", []):
+                    if c.get("check") != "range" or c.get("column") not in df.columns:
+                        continue
+                    x, _ = to_number(df[c["column"]])
+                    bad = pd.Series(False, index=df.index)
+                    try:
+                        lo, hi = (operations._bound(c.get(k), self.parameters) for k in ("min", "max"))
+                    except ShiftFlowError:
+                        continue
+                    if lo is not None:
+                        bad |= x < lo
+                    if hi is not None:
+                        bad |= x > hi
+                    if bad.any():
+                        excel = [str(i + 2) for i, b in enumerate(bad.tolist()) if b]  # 1. satır başlık
+                        rows.append(("Doğrulama", ds, f"'{c['column']}' aralık dışında (kırmızı): Excel satırı "
+                                     + ", ".join(excel[:30]) + ("…" if len(excel) > 30 else "")))
+        return rows

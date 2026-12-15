@@ -20,6 +20,7 @@ from .errors import JoinConfirmationRequired, MissingColumnError, ShiftFlowError
 from .values import (
     _parse_number_text,
     is_empty,
+    parse_dates,
     normalize_key,
     to_number,
     tr_lower,
@@ -109,6 +110,11 @@ def _text(series: pd.Series) -> pd.Series:
     return series.map(f)
 
 
+def _has_time_text(text: str) -> bool:
+    """Filtre değerinde saat yazılmış mı ("03.11.2026 08:00")?"""
+    return bool(re.search(r"\d{1,2}:\d{2}", str(text)))
+
+
 def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
     col, op, value = cond.get("column"), cond.get("op"), cond.get("value")
     _need(df, [col], label)
@@ -144,15 +150,21 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
 
     # eşitlik ve büyüklük karşılaştırmaları
     if pd.api.types.is_datetime64_any_dtype(s):
-        target = pd.to_datetime(sval, dayfirst=True, errors="coerce")
+        target = parse_dates(sval.strip())
         if pd.isna(target):
             raise TypeMismatchError(f"'{col}' bir tarih sütunu; '{sval}' tarih olarak anlaşılamadı (örn. 31.12.2026).")
         left = s
+        if op in ("eq", "ne") and not _has_time_text(sval):
+            # "Tarih eşittir 03.11.2026": saatli sütunda günün tamamı (00:00–23:59) eşleşir;
+            # yoksa saat 00:00 aranır ve 08:15'teki kayıt hiç tutmaz (çok gözlü tarama M17).
+            left, target = s.dt.normalize(), target.normalize()
     else:
         num_val = _parse_number_text(sval)
         numeric_col = pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)
         if op in ("eq", "ne") and (num_val is None or not numeric_col):
-            t = _text(s)
+            # Metin eşitliği Eşleştir (DÜŞEYARA) ile aynı kural: büyük/küçük harf ve baştaki/sondaki
+            # boşluk fark etmez ('A Blok ' = 'A Blok' = 'a blok'); çok gözlü tarama M21.
+            t = _text(s).str.strip()
             m = t == tr_lower(sval.strip())
             return m if op == "eq" else ~m
         if num_val is None:
@@ -202,6 +214,12 @@ def _run_filter(inputs, p, label):
     r = OpResult(out)
     removed = len(df) - len(out)
     r.messages.append(f"{_fmt_n(removed)} satır elendi, {_fmt_n(len(out))} satır kaldı.")
+    for c in p.get("conditions", []):
+        col = c.get("column")
+        if (c.get("op") in ("eq", "ne") and col in df.columns and pd.api.types.is_datetime64_any_dtype(df[col])
+                and not _has_time_text(c.get("value", "")) and (df[col].dropna().dt.normalize() != df[col].dropna()).any()):
+            r.messages.append(f"'{col}' sütununda saat de var; '{c.get('value')}' günün tamamıyla (00:00–23:59) "
+                              "karşılaştırıldı.")
     if len(out) == 0:
         r.warnings.append("Filtre sonucunda hiç satır kalmadı. Koşulları kontrol edin.")
     return r
@@ -345,7 +363,8 @@ def _run_calc(inputs, p, label):
 
 
 register(Operation("calc", "Hesaplanan sütun", _run_calc,
-                   lambda p: f"Hesapla: {p.get('name')} = {' '.join(str(p.get('formula', '')).split())}",
+                   # Excel'den yapıştırılan baştaki "=" etikette "C19 = =YUVARLA(…)" yazıyordu (M80).
+                   lambda p: f"Hesapla: {p.get('name')} = {' '.join(re.sub(r'^\s*=\s*', '', str(p.get('formula', ''))).split())}",
                    refs=lambda p: _formula_refs(p, ["formula"]), uses_params=True))
 
 
@@ -413,7 +432,7 @@ def _run_convert(inputs, p, label):
         elif pd.api.types.is_numeric_dtype(s):
             conv = pd.to_datetime(s, unit="D", origin="1899-12-30", errors="coerce")  # Excel seri tarihi
         else:
-            conv = pd.to_datetime(s.astype("string").str.strip(), dayfirst=True, errors="coerce", format="mixed")
+            conv = parse_dates(s)
         bad = int((conv.isna() & ~is_empty(s)).sum())
         out[col] = conv
     else:
@@ -611,6 +630,10 @@ def _check_one(df, c, tables, params, label):
     if kind == "range":
         x, _ = to_number(df[col])
         lo, hi = _bound(c.get("min"), params), _bound(c.get("max"), params)
+        if lo is not None and hi is not None and lo > hi:
+            # 10 – 5 aralığı bütün satırları "dışında" sayıyordu (M75).
+            raise ShiftFlowError(f"'{col}' aralığı ters: en az ({_num_txt(lo)}) en çoktan ({_num_txt(hi)}) büyük. "
+                                 "Değerleri yer değiştirin.")
         bad = pd.Series(False, index=df.index)
         if lo is not None:
             bad |= x < lo
@@ -1086,7 +1109,7 @@ _WEEKDAYS = ["1 Pzt", "2 Sal", "3 Çar", "4 Per", "5 Cum", "6 Cmt", "7 Paz"]
 
 def _date_group(s: pd.Series, how: str) -> pd.Series:
     """Tarih/saat sütununu Excel pivotundaki gibi gruplar (metin etiketler, doğal sırada)."""
-    d = s if pd.api.types.is_datetime64_any_dtype(s) else pd.to_datetime(s, errors="coerce", dayfirst=True)
+    d = s if pd.api.types.is_datetime64_any_dtype(s) else parse_dates(s)
     if how == "hour":
         out = d.dt.hour.map(lambda h: None if pd.isna(h) else f"{int(h):02d}:00")
     elif how == "day":
@@ -1116,8 +1139,7 @@ def _apply_date_groups(df, fields, how):
         is_date = pd.api.types.is_datetime64_any_dtype(s)
         if not is_date and not pd.api.types.is_numeric_dtype(s):
             sample = s.dropna().astype(str).head(50)
-            is_date = len(sample) > 0 and pd.to_datetime(sample, errors="coerce", dayfirst=True,
-                                                         format="mixed").notna().mean() >= 0.9
+            is_date = len(sample) > 0 and parse_dates(sample).notna().mean() >= 0.9
         if is_date:
             out[c] = _date_group(s, how)
             done.append(c)
@@ -1143,10 +1165,54 @@ def _prep_group(df, by, values, label, date_group=None):
                 if bad:
                     raise TypeMismatchError(
                         f"'{v['column']}' sütununda sayı olmayan {_fmt_n(bad)} değer var; "
-                        f"{AGG_FUNCS[v['func']].lower()} hesaplanamaz. 'Adet' seçin veya önce tip dönüştürün."
+                        f"{AGG_FUNCS[v['func']].lower()} hesaplanamaz. Sayısal bir değer sütunu seçin ya da satırları "
+                        "saymak için hesaplamayı 'Adet' (satır sayısı) yapın."
                     )
                 work[v["column"]] = conv
     return work, empty_groups
+
+
+# Türkçe alfabe sırası (büyük/küçük harf ayrımsız): "a blok" "Yüksek Raf"tan sonra gelmesin (M42).
+_TR_ALPHABET = "0123456789aâbcçdefgğhıiîjklmnoöprsştuûüvwxyz"
+_TR_RANK = {ch: i for i, ch in enumerate(_TR_ALPHABET)}
+# Bilinen vardiya sırası: pivotta Sabah, Akşam, Gece (alfabetik Akşam, Gece, Sabah değil: M41).
+_SHIFT_ORDERS = (("sabah", "öğle", "öğlen", "akşam", "gece"), ("morning", "day", "afternoon", "evening", "night"))
+
+
+def tr_collate_key(text: str):
+    t = tr_lower(str(text).strip())
+    return tuple(_TR_RANK.get(ch, 1000 + ord(ch)) for ch in t), str(text)
+
+
+def ordered_labels(values) -> list:
+    """Grup/pivot değerlerinin gösterim sırası. Hepsi metinse: bilinen vardiya adlarıysa vardiya
+    sırası, değilse Türkçe alfabe (harf ayrımsız). Değilse (sayı, tarih) gelen sıra korunur."""
+    vals = list(dict.fromkeys(values))
+    if not vals or not all(isinstance(v, str) for v in vals):
+        return vals
+    low = [tr_lower(v.strip()) for v in vals]
+    for order in _SHIFT_ORDERS:
+        if all(x in order for x in low):
+            return sorted(vals, key=lambda v: order.index(tr_lower(v.strip())))
+    return sorted(vals, key=lambda v: (v == EMPTY_LABEL, tr_collate_key(v)))
+
+
+def _order_rows(out, fields):
+    """Satırları alanların gösterim sırasına dizer (kararlı); Genel Toplam en altta kalır."""
+    fields = [f for f in fields if f in out.columns]
+    if not fields or len(out) < 2:
+        return out
+    first = fields[0]
+    is_total = out[first].astype(str) == TOTAL_LABEL
+    body, total = out[~is_total], out[is_total]
+    ranks = []
+    for f in fields:
+        rank = {v: i for i, v in enumerate(ordered_labels(body[f].tolist()))}
+        ranks.append(body[f].map(lambda v, r=rank: r.get(v, len(r))))
+    key = pd.concat(ranks, axis=1)
+    key.columns = range(len(fields))
+    idx = key.sort_values(list(range(len(fields))), kind="stable").index
+    return pd.concat([body.loc[idx], total]).reset_index(drop=True)
 
 
 def _value_name(v):
@@ -1168,6 +1234,7 @@ def _run_group(inputs, p, label):
             raise ShiftFlowError(f"Aynı hesaplama iki kez eklenmiş: {name}")
         named[name] = pd.NamedAgg(column=v["column"], aggfunc=v["func"])
     out = work.groupby(by, sort=True, dropna=False).agg(**named).reset_index()
+    out = _order_rows(out, by)
     r = OpResult(out)
     r.messages.append(f"{_fmt_n(len(df))} satır {_fmt_n(len(out))} gruba indirildi.")
     out = _sort_top(out, [c for c in out.columns if c not in by][:1], p, r, None)
@@ -1232,6 +1299,16 @@ def _run_pivot(inputs, p, label):
         out = out.reset_index()
     else:
         out = out.reset_index(drop=True)
+    if len(cols) == 1 and len(values) == 1:
+        # Sütun alanı değerleri de aynı sırada: Sabah, Akşam, Gece; Genel Toplam en sağda (M41).
+        src = {_hdr(x): x for x in work[cols[0]].dropna().unique()}
+        heads = [c for c in out.columns if c not in rows and c != TOTAL_LABEL and c in src]
+        order = ordered_labels([src[h] for h in heads])
+        new = {_hdr(x) for x in order}
+        if new == set(heads):
+            rest = [c for c in out.columns if c not in rows and c not in new]
+            out = out[list(rows) + [_hdr(x) for x in order] + rest]
+    out = _order_rows(out, rows)
     # Pivot hücrelerinde değer yoksa adet = 0, diğerleri boş kalır.
     for v in values:
         if v["func"] in ("count", "nunique"):
@@ -1316,8 +1393,12 @@ def _sort_top(out, key_cols, p, r, first_row_field, recompute=False):
 
 register(Operation(
     "pivot", "Pivot", _run_pivot,
-    lambda p: "Pivot: satır [" + ", ".join(p.get("rows", [])) + "], sütun [" + ", ".join(p.get("columns", []))
-              + "], değer [" + ", ".join(_value_name(v) for v in p.get("values", [])) + "]",
+    # Sütun alanı yoksa "sütun []" yazılmaz (M79).
+    lambda p: "Pivot: satır [" + ", ".join(p.get("rows", []))
+              + ("], sütun [" + ", ".join(p.get("columns", [])) if p.get("columns") else "")
+              + "], değer [" + ", ".join(_value_name(v) for v in p.get("values", [])) + "]"
+              + (f" · tarih: {DATE_GROUPS.get(p['date_group'], p['date_group']).lower()}"
+                 if p.get("date_group") not in (None, "", "none") else ""),
     new_dataset=True,
 ))
 
@@ -1358,7 +1439,12 @@ def _run_lookup(inputs, p, label):
     dup = rk2.duplicated(keep=False)
     if dup.any():
         n_keys = rk2[dup].nunique()
-        examples = ", ".join(map(str, list(dict.fromkeys(rk2[dup]))[:3]))
+        # Örnek anahtar tablodaki yazılışıyla (P004), karşılaştırma için küçültülmüş hâli (p004) değil (M46).
+        shown = tab[[b for _, b in keys]].apply(lambda row: " + ".join(str(x).strip() for x in row), axis=1)
+        first_spelling = {}
+        for k, o in zip(rk2[dup], shown[dup]):
+            first_spelling.setdefault(k, o)
+        examples = ", ".join(list(first_spelling.values())[:3])
         if p.get("on_duplicate", "first") == "error":
             raise ShiftFlowError(f"Arama tablosunda {n_keys} anahtar birden çok kez geçiyor (örn. {examples}). "
                                  "Hangi satırın kullanılacağı belirsiz.")
@@ -1463,7 +1549,7 @@ def _run_period_filter(inputs, p, label):
     _need(df, [col], label)
     s = df[col]
     if not pd.api.types.is_datetime64_any_dtype(s):
-        conv = pd.to_datetime(s.astype("string").str.strip(), dayfirst=True, errors="coerce", format="mixed")
+        conv = parse_dates(s)
         if conv.isna().all() and (~is_empty(s)).any():
             raise TypeMismatchError(f"'{col}' sütunu tarih/saat içermiyor; dönem filtresi uygulanamaz.")
         s = conv

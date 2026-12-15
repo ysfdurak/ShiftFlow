@@ -10,6 +10,7 @@
 <link rel="canonical" href="https://shiftflow.ysfdurak.com/">
 <meta property="og:url" content="https://shiftflow.ysfdurak.com/">
 <link rel="stylesheet" href="style.css">
+<script src="i18n-motor-en.js"></script>
 <script src="i18n-en.js"></script>
 <script src="i18n.js"></script>
 </head>
@@ -45,8 +46,11 @@
       <div class="actions">
         <button class="btn primary" data-act="demo">Örnek akışı kur</button>
         <button class="btn" data-act="sample">Örnek veriyle boş başla</button>
-        <label class="btn">Kendi dosyanı yükle<input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm" hidden></label>
+        <button type="button" class="btn" data-act="pick-file" data-input="file">Kendi dosyanı yükle</button>
+        <button type="button" class="btn" data-act="flow-load" title="'Akışı indir' ile kaydedilen JSON dosyasını açar">Akışı yükle (.json)</button>
+        <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
       </div>
+      <div id="welcome-error" class="notice err" role="alert" hidden></div>
       <p id="lazy-note" class="muted small" hidden>İlk işlemde hesaplama motoru (Python, yaklaşık 20 MB) indirilir; Wi-Fi'de açmanız önerilir. Sonraki açılışlar önbellekten gelir.</p>
       <p class="muted small">Örnek veri sentetiktir (gerçek kişi veya şirket verisi değildir). Kendi dosyanızı yüklerseniz dosya bilgisayarınızdan çıkmaz.</p>
     </div>
@@ -57,14 +61,19 @@
       <div class="panel-head"><h3>Veri kümeleri</h3></div>
       <ul id="ds-list" class="ds-list"></ul>
       <div class="panel-foot">
-        <label class="btn small">+ Dosya<input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm" hidden></label>
-        <button class="btn small" data-act="sample-add">+ Örnek veri</button>
+        <button type="button" class="btn small" data-act="pick-file" data-input="file2">+ Dosya</button>
+        <input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
+        <button class="btn small" data-act="sample-add" title="Mevcut veri ve adımlar silinir; örnek veriyle boş başlanır">Örnek veriyle yeniden başla</button>
       </div>
       <div class="repeat">
         <h4>Tekrarlanabilirlik</h4>
         <p class="muted small">Ertesi günün verisi gelir, aynı adımlar yeniden çalışır.</p>
-        <button class="btn small wide" data-act="nextday">Yeni günün verisiyle çalıştır</button>
         <p id="day-info" class="muted small"></p>
+        <div class="day-nav">
+          <button class="btn small" data-act="prevday" title="Örnek verinin bir önceki vardiya günü">← Önceki gün</button>
+          <button class="btn small" data-act="nextday" title="Örnek verinin ertesi vardiya günü; kendi dosyanız değişmez">Örnek veri: ertesi gün →</button>
+        </div>
+        <button class="btn small wide" data-act="rebind" title="Seçili kaynak veri kümesine yeni tarihli dosyayı bağlar; adımlar aynı kalır">Seçili kaynağı yeni dosyayla değiştir</button>
       </div>
     </aside>
 
@@ -78,7 +87,7 @@
       </div>
       <ol id="step-list" class="step-list"></ol>
       <div class="add-step">
-        <button class="btn primary wide" data-act="add-menu" aria-haspopup="true">+ Adım ekle</button>
+        <button class="btn primary wide" data-act="add-menu" aria-haspopup="true" aria-expanded="false" aria-controls="add-menu">+ Adım ekle</button>
         <div id="add-menu" class="menu" hidden></div>
       </div>
     </section>
@@ -89,11 +98,13 @@
         <div class="tools">
           <span id="preview-count" class="muted small"></span>
           <button class="btn small" data-act="flow-json" title="Akış tanımını JSON olarak indir">Akışı indir</button>
+          <button class="btn small" data-act="flow-load" title="'Akışı indir' ile kaydedilen JSON dosyasını açar">Akışı yükle</button>
           <button class="btn small primary" data-act="export">Excel'e aktar</button>
         </div>
       </div>
-      <div id="notice"></div>
+      <div id="notice" aria-live="polite"></div>
       <div class="table-wrap"><table id="grid" class="grid" translate="no"></table></div>
+      <p id="scroll-hint" class="scroll-hint muted small" hidden></p>
     </section>
   </section>
 
@@ -128,6 +139,9 @@
     </div>
   </form>
 </div>
+
+<input type="file" id="bindfile" accept=".csv,.txt,.xlsx,.xlsm" hidden>
+<input type="file" id="flowfile" accept=".json,application/json" hidden>
 
 <div id="busy" class="busy" hidden><div class="spinner small" aria-hidden="true"></div><span>Hesaplanıyor…</span></div>
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>

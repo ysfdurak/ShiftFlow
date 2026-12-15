@@ -19,6 +19,7 @@ import json
 import math
 import os
 import random
+import re
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -28,6 +29,7 @@ import shiftflow
 from shiftflow.engine import Session, ShiftFlowError, operations, variants
 from shiftflow.engine import excel_out
 from shiftflow.engine import io as sio
+from shiftflow.engine.session import data_period
 from shiftflow.engine.values import type_kind
 
 WORK_DIR = os.environ.get("SFWEB_DIR", "/tmp/sfweb")
@@ -36,6 +38,7 @@ MAX_UPLOAD_ROWS = 200_000
 
 _session = Session()
 _day = 0  # örnek verinin kaçıncı günü (Yeni günün verisi düğmesi artırır)
+_sample_bound: set[str] = set()  # örnek veriyle dolu kaynaklar (kişinin dosyası bağlanınca çıkar: M34)
 
 
 # ================================================================ örnek veri
@@ -112,6 +115,36 @@ def _cell(v):
     return str(v)
 
 
+def _date_has_time(series) -> bool:
+    v = series.dropna()
+    return bool(len(v)) and bool((v.dt.floor("D") != v).any())
+
+
+def _col_cell(series):
+    """Sütun başına hücre çevirici: tarih-saat sütununda gece yarısı da saatiyle yazılır.
+
+    Önceden her hücre ayrı biçimleniyordu; 00:00'daki değer '03.11.2026' görünüyor, komşuları
+    '02.11.2026 23:00' gibi saatliydi (çok gözlü tarama M76)."""
+    if pd.api.types.is_datetime64_any_dtype(series) and _date_has_time(series):
+        def f(v):
+            if v is None or v is pd.NaT or (isinstance(v, (pd.Timestamp, datetime)) and pd.isna(v)):
+                return None
+            return v.strftime("%d.%m.%Y %H:%M") if isinstance(v, (pd.Timestamp, datetime)) else _cell(v)
+        return f
+    return _cell
+
+
+_YEAR_FORMULA = re.compile(r"^\s*=?\s*(YIL|YEAR)\s*\(", re.IGNORECASE)
+
+
+def _year_columns(dataset, df) -> set:
+    """YIL()/YEAR() ile üretilen ya da adı 'Yıl' olan sütunlar binlik ayırıcısız gösterilir (M44)."""
+    ds = _session.workflow.datasets.get(dataset)
+    made = {str(st.params.get("name")) for st in (ds.steps if ds else [])
+            if st.op == "calc" and _YEAR_FORMULA.match(str(st.params.get("formula", "")))}
+    return excel_out.year_columns(df, made)
+
+
 def _err(exc: Exception) -> dict:
     if isinstance(exc, ShiftFlowError):
         cause = getattr(exc, "cause", None)
@@ -133,6 +166,7 @@ def _status(st, index: int) -> dict:
         "warnings": list(st.warnings or []),
         "error": None if st.error is None else (st.error.message if isinstance(st.error, ShiftFlowError) else str(st.error)),
         "variants": {c: [{"keep": k, "forms": forms} for k, forms in g.items()] for c, g in found.items()},
+        "ignored": list(getattr(st, "ignored", []) or []),
     }
 
 
@@ -145,6 +179,7 @@ def meta(_=None):
         "aggs": operations.AGG_FUNCS,
         "cases": operations.TEXT_CASES,
         "checks": operations.CHECKS,
+        "date_groups": operations.DATE_GROUPS,
         "labels": {k: o.label for k, o in operations.REGISTRY.items()},
     }
 
@@ -153,6 +188,7 @@ def reset(_=None):
     global _session, _day
     _session = Session()
     _day = 0
+    _sample_bound.clear()
     return {}
 
 
@@ -161,33 +197,94 @@ def load_sample(_=None):
     data, staff = sample_frames(0)
     _session.add_source("Vardiya verisi", data, kind="paste")
     _session.add_source("Personel listesi", staff, kind="paste")
+    _sample_bound.update(_SAMPLE_SOURCES)
     return {"focus": "Vardiya verisi"}
+
+
+def _read_upload(path, sheet):
+    """Yüklenen dosyayı okur. Excel'de üstteki rapor başlığı satırları atlanır (M7)."""
+    if os.path.splitext(path)[1].lower() in sio.EXCEL_EXT:
+        df = sio.read_excel_find_header(path, sheet)
+    else:
+        df = sio.read_source(path, sheet)
+    if len(df) == 0:
+        # Yalnız başlık satırı olan dosya sessizce "0 satır ✓" yükleniyordu (M5): kaynak adımı uyarır.
+        df.attrs["read_warnings"] = list(df.attrs.get("read_warnings", [])) + [
+            "Dosyada başlık satırından başka satır yok: 0 veri satırı okundu."]
+    if len(df) > MAX_UPLOAD_ROWS:
+        raise ShiftFlowError(f"Demo en fazla {MAX_UPLOAD_ROWS:,} satır kabul eder; dosyada {len(df):,} satır var."
+                             .replace(",", "."))
+    return df
+
+
+def _read_notes(df):
+    return list(df.attrs.get("read_messages", [])) + list(df.attrs.get("read_warnings", []))
 
 
 def load_file(a):
     path, name = a["path"], a.get("name") or os.path.splitext(os.path.basename(a["path"]))[0]
-    df = sio.read_source(path, a.get("sheet"))
-    if len(df) > MAX_UPLOAD_ROWS:
-        raise ShiftFlowError(f"Demo en fazla {MAX_UPLOAD_ROWS:,} satır kabul eder; dosyada {len(df):,} satır var."
-                             .replace(",", "."))
+    df = _read_upload(path, a.get("sheet"))
     name = _session.add_source(name, df, kind="file", path="")
-    return {"focus": name}
+    return {"focus": name, "notes": _read_notes(df)}
+
+
+def load_workflow(a):
+    """'Akışı indir' ile alınan JSON'u geri yükler (M6). Kaynakların verisi dosyada yoktur:
+    arayüz eksik kaynakları listeler, kullanıcı her biri için dosya (ya da örnek veri) bağlar."""
+    global _day
+    from shiftflow.engine.workflow import Workflow
+    wf = Workflow.from_json(a["json"])
+    wf.validate()
+    reset()
+    _session.workflow = wf
+    _day = 0
+    names = list(wf.datasets)
+    return {"focus": names[0] if names else None, "unbound": _session.unbound_sources()}
+
+
+_SAMPLE_SOURCES = ("Vardiya verisi", "Personel listesi")
+
+
+def bind_file(a):
+    """Yüklenen akıştaki bir kaynağa dosya bağlar."""
+    df = _read_upload(a["path"], a.get("sheet"))
+    _session.bind_source(a["source"], df)
+    _sample_bound.discard(a["source"])
+    return {"notes": _read_notes(df)}
+
+
+def bind_sample(_=None):
+    """Yüklenen akışın örnek kaynaklarına (Vardiya verisi, Personel listesi) örnek veriyi bağlar."""
+    data, staff = sample_frames(_day)
+    done = []
+    for name, df in zip(_SAMPLE_SOURCES, (data, staff)):
+        if name in _session.workflow.sources:
+            _session.bind_source(name, df)
+            _sample_bound.add(name)
+            done.append(name)
+    if not done:
+        raise ShiftFlowError("Bu akışta örnek veri kaynağı yok; kaynaklar için dosya seçin.")
+    return {"bound": done}
 
 
 def sheets(a):
     return {"sheets": sio.list_sheets(a["path"])}
 
 
-def build_demo_flow(_=None):
-    """Tek tıkla örnek iş akışı: eşleştir, hesapla, doğrula, pivot."""
+def build_demo_flow(a=None):
+    """Tek tıkla örnek iş akışı: eşleştir, hesapla, doğrula, pivot.
+
+    İngilizce arayüzde formüller İngilizce Excel adlarıyla (ROUND) kurulur; motor iki adı da tanır.
+    Önceden İngilizce demoda adımlar "YUVARLA(…)" gösteriyor, yardım ise ROUND diyordu (M49)."""
+    rnd = "ROUND" if (a or {}).get("lang") == "en" else "YUVARLA"
     load_sample()
     s, d = _session, "Vardiya verisi"
     s.add_step(d, "filter", {"conditions": [{"column": "Toplanan Adet", "op": "gt", "value": "0"}], "mode": "and"})
     s.add_step(d, "lookup", {"table": "Personel listesi", "keys": [["Personel ID", "Personel ID"]],
                              "columns": [{"column": "Ad Soyad", "as": "Ad Soyad"}, {"column": "Ekip", "as": "Ekip"}],
                              "if_missing": "Listede yok", "on_duplicate": "first"})
-    s.add_step(d, "calc", {"name": "Adet/Saat", "formula": "YUVARLA([Toplanan Adet] / [Süre (dk)] * 60; 1)"})
-    s.add_step(d, "calc", {"name": "Hata %", "formula": "YUVARLA([Hatalı Adet] / [Toplanan Adet] * 100; 2)"})
+    s.add_step(d, "calc", {"name": "Adet/Saat", "formula": f"{rnd}([Toplanan Adet] / [Süre (dk)] * 60; 1)"})
+    s.add_step(d, "calc", {"name": "Hata %", "formula": f"{rnd}([Hatalı Adet] / [Toplanan Adet] * 100; 2)"})
     s.add_step(d, "conditional", {"name": "Durum", "conditions": [{"column": "Adet/Saat", "op": "ge", "value": "90"}],
                                   "mode": "and", "then": "\"Hedefte\"", "else": "\"Hedef altı\""})
     s.add_step(d, "validate", {"checks": [{"check": "not_empty", "column": "Personel ID", "on_fail": "stop"},
@@ -196,8 +293,9 @@ def build_demo_flow(_=None):
     p = s.add_derived("Bölge özeti", "pivot", [d], {
         "rows": ["Bölge"], "columns": ["Vardiya"],
         "values": [{"column": "Toplanan Adet", "func": "sum"}], "totals": True})
+    # Kimlik anahtarda: listede olmayan kişiler aynı "Listede yok" adı altında birleşmesin.
     s.add_derived("Personel performansı", "group", [d], {
-        "by": ["Ad Soyad", "Ekip"],
+        "by": ["Personel ID", "Ad Soyad", "Ekip"],
         "values": [{"column": "Toplanan Adet", "func": "sum", "name": "Toplam Adet"},
                    {"column": "Adet/Saat", "func": "mean", "name": "Ort. Adet/Saat"},
                    {"column": "Hatalı Adet", "func": "sum", "name": "Hatalı"}]})
@@ -205,23 +303,40 @@ def build_demo_flow(_=None):
     return {"focus": p}
 
 
-def next_day(_=None):
-    """Aynı akışı ertesi günün (yeni) örnek verisiyle tekrar çalıştırır."""
+def _day_label(day: int) -> str:
+    return (datetime(2026, 11, 2) + timedelta(days=day)).strftime("%d.%m.%Y")
+
+
+def next_day(a=None):
+    """Aynı akışı ertesi (delta=-1: önceki) günün örnek verisiyle tekrar çalıştırır.
+
+    Yalnız örnek veriyle dolu kaynakları değiştirir; kişinin kendi dosyası değişmez (M34). Örnek
+    veri vardiya günüdür: 07:00'de başlar, gece vardiyası ertesi gün 07:00'ye kadar sürer (M53)."""
     global _day
-    if "Vardiya verisi" not in _session.workflow.sources:
-        raise ShiftFlowError("Bu düğme örnek veriyle çalışır. Önce 'Örnek veriyi yükle' veya 'Örnek akışı kur'.")
-    _day += 1
+    if "Vardiya verisi" not in _sample_bound:
+        raise ShiftFlowError("Bu düğme örnek veriyle çalışır; 'Vardiya verisi' örnek verisi yüklü değil. Kendi "
+                             "kaynağınızı yenilemek için kaynağı seçip 'Seçili kaynağı yeni dosyayla değiştir'i kullanın.")
+    delta = int((a or {}).get("delta", 1))
+    if _day + delta < 0:
+        raise ShiftFlowError(f"Örnek veri {_day_label(0)} vardiya gününden başlar; daha önceki gün yok.")
+    _day += delta
     data, staff = sample_frames(_day)
     _session.bind_source("Vardiya verisi", data)
-    if "Personel listesi" in _session.workflow.sources:
+    changed = ["Vardiya verisi"]
+    if "Personel listesi" in _sample_bound:
         _session.bind_source("Personel listesi", staff)
-    return {"day": _day, "date": (datetime(2026, 11, 2) + timedelta(days=_day)).strftime("%d.%m.%Y")}
+        changed.append("Personel listesi")
+    return {"day": _day, "date": _day_label(_day), "changed": changed}
 
 
 def state(a):
     s = _session
     names = list(s.workflow.datasets)
-    out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None}
+    out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None,
+           "unbound": s.unbound_sources(),
+           # Örnek verinin vardiya günü baştan yazılır (önceden ilk tıklamaya kadar boştu: M52).
+           "sample_day": _day_label(_day) if "Vardiya verisi" in _sample_bound else None,
+           "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources]}
     for n in names:
         ds = s.workflow.datasets[n]
         out["datasets"].append({"name": n, "origin": ds.origin.type, "inputs": list(ds.origin.inputs),
@@ -250,9 +365,15 @@ def state(a):
     out["upto"] = upto
     try:
         df = s.result(focus, upto)
+        conv = [_col_cell(df[c]) for c in df.columns]
+        years = _year_columns(focus, df)
         out["preview"] = {
-            "columns": [{"name": str(c), "type": type_kind(df[c])} for c in df.columns],
-            "rows": [[_cell(v) for v in row] for row in df.head(PREVIEW_ROWS).itertuples(index=False, name=None)],
+            "columns": [{"name": str(c), "type": type_kind(df[c]), **({"plain": True} if str(c) in years else {}),
+                         # Ondalık: veride kaç basamak varsa (YUVARLA(…;3) 0,409 kalır; önceden 0,41: M77)
+                         **({"decimals": excel_out.decimals(df[c])} if type_kind(df[c]) == "number" else {})}
+                        for c in df.columns],
+            "rows": [[f(v) for f, v in zip(conv, row)]
+                     for row in df.head(PREVIEW_ROWS).itertuples(index=False, name=None)],
             "total": len(df),
         }
     except ShiftFlowError as exc:
@@ -269,19 +390,69 @@ def columns(a):
     return {"columns": [{"name": str(c), "type": type_kind(df[c])} for c in df.columns]}
 
 
+# İngilizce yazımda binlik ayırıcılı sayı: 1,000 / 12,500 / 1,000.5 (baştaki sıfır olamaz).
+_EN_THOUSANDS = re.compile(r"[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?")
+_COMPARE_OPS = {"eq", "ne", "gt", "ge", "lt", "le"}
+
+
+def _en_numbers(params):
+    """İngilizce arayüzde yazılan karşılaştırma değerlerinde virgülü binlik sayar.
+
+    Motor ve kayıtlı akış dilden bağımsızdır (Türkçe: virgül ondalık). İngilizce
+    kullanıcının yazdığı "1,000" motora gitmeden "1000" yapılır; yoksa 1,0 okunur
+    ve filtre uyarısız bütün satırları geçirirdi. Yalnız koşul değeri (sayı
+    karşılaştırması) ve aralık sınırları (min/max) değişir; formül ve metin değil.
+    """
+    def fix(v):
+        if isinstance(v, str) and _EN_THOUSANDS.fullmatch(v.strip()):
+            return v.strip().replace(",", "")
+        return v
+
+    def walk(x):
+        if isinstance(x, list):
+            return [walk(v) for v in x]
+        if not isinstance(x, dict):
+            return x
+        out = {k: walk(v) for k, v in x.items()}
+        if out.get("op") in _COMPARE_OPS and "value" in out:
+            out["value"] = fix(out["value"])
+        for k in ("min", "max"):
+            if k in out:
+                out[k] = fix(out[k])
+        return out
+    return walk(params)
+
+
+def _params(a):
+    return _en_numbers(a["params"]) if a.get("lang") == "en" else a["params"]
+
+
 def add_step(a):
     pos = a.get("position")
-    _session.add_step(a["dataset"], a["op"], a["params"], position=pos)
+    _session.add_step(a["dataset"], a["op"], _params(a), position=pos)
     return {}
 
 
 def edit_step(a):
-    _session.edit_step(a["dataset"], a["index"], a["params"])
+    _session.edit_step(a["dataset"], a["index"], _params(a))
     return {}
 
 
+NAME_MAX = 60  # veri kümesi adı (app.js NAME_MAX); 200 karakterlik ad sayfayı yana kaydırıyordu (M62)
+
+
 def add_derived(a):
-    name = _session.add_derived(a["name"], a["op"], a["inputs"], a["params"])
+    name = str(a.get("name") or "").strip()
+    if len(name) > NAME_MAX:
+        raise ShiftFlowError(f"Veri kümesinin adı en fazla {NAME_MAX} karakter olabilir.")
+    # Aynı ad (harf ve baştaki/sondaki boşluk farkıyla da) sessizce "Bölge özeti 2" ya da ayrı bir
+    # "bölge özeti " oluyordu (M67): kullanıcı adı kendisi seçer.
+    fold = " ".join(operations.tr_lower(name).split())
+    for n in _session.workflow.datasets:
+        if " ".join(operations.tr_lower(n).split()) == fold:
+            raise ShiftFlowError(f"'{n}' adlı bir veri kümesi zaten var. Başka bir ad yazın.")
+    a = dict(a, name=name)
+    name = _session.add_derived(a["name"], a["op"], a["inputs"], _params(a))
     return {"focus": name}
 
 
@@ -307,8 +478,7 @@ def delete_dataset(a):
 
 
 def fix_variants(a):
-    _session.fix_variants(a["dataset"], a["index"], a["columns"])
-    return {}
+    return _session.fix_variants(a["dataset"], a["index"], a["columns"]) or {}
 
 
 def ignore_variants(a):
@@ -332,31 +502,100 @@ def step_params(a):
     return {"op": st.op, "params": st.params}
 
 
+LABELS_EN = {"total": "Total", "grand_total": "Grand Total", "notes_sheet": "Warnings",
+             "notes_head": ("Dataset", "Step", "Warning"), "info_sheet": "Report info",
+             "info_head": ("Section", "Item", "Value"), "period": "Data period"}
+
+
+def _where_en(where: str) -> str:
+    return re.sub(r"(^|› )başlangıç$", r"\1start", re.sub(r"(^|› )(\d+)\. adım$", r"\1step \2", where))
+
+
+def _notes_en(notes):
+    """Uyarılar sayfasının 'Adım' sütunu İngilizcede: başlangıç → start, 3. adım → step 3."""
+    return [(ds, _where_en(where), text) for ds, where, text in notes]
+
+
+_INFO_EN = {"Rapor": "Report", "Oluşturuldu": "Created", "Kaynak": "Source", "Veri dönemi": "Data period",
+            "Adım": "Step", "Doğrulama": "Validation", "yapıştırılan / örnek veri": "pasted / sample data",
+            "Vardiya günü": "Shift day"}
+
+
+def _info_en(rows):
+    """Rapor bilgisi sayfasının sistem metinleri İngilizcede; adım etiketleri ve veri olduğu gibi kalır."""
+    out = []
+    for sec, item, val in rows:
+        val = re.sub(r"\((\d+) uyarı\)$", lambda m: f"({m.group(1)} warning{'' if m.group(1) == '1' else 's'})", re.sub(r"\(tamam\)$", "(ok)", re.sub(r"\(kapalı\)$", "(off)", val)))
+        val = val.replace("aralık dışında (kırmızı): Excel satırı", "out of range (red): Excel row")
+        out.append((_INFO_EN.get(sec, sec), _INFO_EN.get(item, _where_en(item)), _INFO_EN.get(val, val)))
+    return out
+
+
+def _report_date() -> str:
+    """Dosya adındaki tarih: verinin (ilk kaynağın ilk tarih sütununun) başladığı gün; örnek veride vardiya günü.
+    Her dışa aktarma 'ShiftFlow_rapor.xlsx' adını alıyor, günlük dosyalar birbirini eziyordu (M16)."""
+    if "Vardiya verisi" in _sample_bound:
+        return (datetime(2026, 11, 2) + timedelta(days=_day)).strftime("%Y-%m-%d")
+    for name in _session.workflow.sources:
+        per = data_period(_session.data.get(name))
+        if per:
+            return per[0].strftime("%Y-%m-%d")
+    return ""
+
+
 def export(a):
-    """Seçili veri kümelerini biçimli bir Excel dosyasına yazar (doğrulamalar katı modda)."""
+    """Seçili veri kümelerini biçimli bir Excel dosyasına yazar (doğrulamalar katı modda).
+
+    İngilizce arayüzde (lang=en) sistem etiketleri (Toplam, Genel Toplam, Uyarılar) ve dosya adı
+    İngilizce yazılır (M31); veri ve sütun adları kullanıcınındır, değişmez."""
     a = a or {}
+    en = a.get("lang") == "en"
     names = a.get("datasets") or list(_session.workflow.datasets)
     os.makedirs(WORK_DIR, exist_ok=True)
-    path = os.path.join(WORK_DIR, "ShiftFlow_rapor.xlsx")
+    day = _report_date()
+    fname = f"ShiftFlow_{'report' if en else 'rapor'}{'_' + day if day else ''}.xlsx"
+    path = os.path.join(WORK_DIR, fname)
     _session.strict_validation = True
     try:
         sheets_ = []
         for n in names:
             df = _session.result(n)
-            sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source"}))
+            rules = [r for r in _session.validation_rules(n, df) if not r["value"].startswith("{")]
+            sheets_.append((n, df, {"totals": _session.workflow.datasets[n].origin.type == "source",
+                                    "year_columns": _year_columns(n, df), "rules": rules}))
         warnings: list[str] = []
-        excel_out.write_excel(path, sheets_, warnings=warnings)
+        notes = _session.export_notes(names, all_warnings=True)
+        info = _session.export_info(names)
+        if "Vardiya verisi" in _sample_bound:
+            info.insert(1, ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → ertesi gün 07:00 (örnek veri)"))
+            if en:
+                info[1] = ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → next day 07:00 (sample data)")
+        excel_out.write_excel(path, sheets_, warnings=warnings, notes=_notes_en(notes) if en else notes,
+                              labels=LABELS_EN if en else None, info=_info_en(info) if en else info,
+                              period=_session.data_period_text())
     finally:
         _session.strict_validation = False
-    return {"path": path, "file": "ShiftFlow_rapor.xlsx", "warnings": warnings}
+    return {"path": path, "file": fname, "warnings": warnings}
 
 
-def workflow_json(_=None):
-    return {"json": _session.workflow.to_json()}
+_DEFAULT_FLOW_NAME = "Yeni iş akışı"
+
+
+def workflow_json(a=None):
+    """Akışı JSON olarak verir. İngilizcede varsayılan ad ve dosya adı İngilizce (M31)."""
+    text = _session.workflow.to_json()
+    if (a or {}).get("lang") == "en":
+        if _session.workflow.name == _DEFAULT_FLOW_NAME:
+            d = json.loads(text)
+            d["name"] = "New workflow"
+            text = json.dumps(d, ensure_ascii=False, indent=2)
+        return {"json": text, "file": "ShiftFlow_flow.json"}
+    return {"json": text, "file": "ShiftFlow_akis.json"}
 
 
 COMMANDS = {f.__name__: f for f in (
-    meta, reset, load_sample, load_file, sheets, build_demo_flow, next_day, state, columns, add_step,
+    meta, reset, load_sample, load_file, load_workflow, bind_file, bind_sample, sheets, build_demo_flow, next_day,
+    state, columns, add_step,
     edit_step, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
     ignore_variants, undo, redo, step_params, export, workflow_json)}
 

@@ -98,7 +98,7 @@ async def main():
         # group form
         await pg.click("[data-act=add-menu]"); await pg.click("#add-menu button:has-text('Grupla')")
         await pg.check("[data-multi=by][value='Ekip']")
-        await pg.select_option("#f_vcol", "Toplanan Adet")
+        assert await pg.input_value("[data-agg='0'][data-part=column]") == "Toplanan Adet"  # ilk sayısal sütun (M45)
         await pg.click("#modal-form button[type=submit]"); await pg.wait_for_timeout(500)
         print("group title:", await pg.inner_text("#steps-title"), (await pg.locator('#grid tbody tr').all_inner_texts())[:4])
         # lookup form on Vardiya: need fresh. validate stop

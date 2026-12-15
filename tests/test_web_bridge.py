@@ -109,7 +109,9 @@ def test_upload_csv_and_xlsx(sf, tmp_path):
     assert sf("state", {"dataset": "test"})["preview"]["rows"] == [["Kalem", 10], ["Defter", 5]]
     sf("build_demo_flow")
     x = sf("export")["path"]
-    assert len(sf("sheets", {"path": x})["sheets"]) == 4
+    # 4 veri kümesi + örnek akışın uyarıları için "Uyarılar" (M13) + "Rapor bilgisi" (ciddiyet 1, M15)
+    assert sf("sheets", {"path": x})["sheets"][-2:] == ["Uyarılar", "Rapor bilgisi"]
+    assert len(sf("sheets", {"path": x})["sheets"]) == 6
     r = sf("load_file", {"path": x, "name": "rapor", "sheet": "Bölge özeti"})
     assert r["ok"]
 
@@ -137,3 +139,73 @@ def test_build_package_imports_without_windows_modules(tmp_path):
     out = subprocess.run([sys.executable, "-I", "-c", code, str(z)], capture_output=True, text=True,
                          cwd=str(tmp_path), env={**os.environ, "SFWEB_DIR": str(tmp_path)})
     assert out.stdout.strip() == "ok", out.stderr
+
+
+def test_demo_listede_olmayan_kisiler_ayri_kalir(sf):
+    """Çok gözlü tarama M10: listede olmayan P019 ve P020 tek 'Listede yok' satırında birleşmemeli."""
+    sf("build_demo_flow")
+    st = sf("state", {"dataset": "Personel performansı"})
+    cols = [c["name"] for c in st["preview"]["columns"]]
+    assert "Personel ID" in cols
+    i_id, i_ad = cols.index("Personel ID"), cols.index("Ad Soyad")
+    eksik = sorted(r[i_id] for r in st["preview"]["rows"] if r[i_ad] == "Listede yok")
+    assert eksik == ["P019", "P020"]
+
+
+def test_ingilizce_binlik_virgul_bin_okunur(sf):
+    """Çok gözlü tarama M22: İngilizce arayüzde '1,000' bin; Türkçede '1.000' bin. 1,0 diye okunup
+    bütün satırları uyarısız geçirmemeli."""
+    sf("load_sample")
+    kosul = {"conditions": [{"column": "Toplanan Adet", "op": "gt", "value": "1,000"}], "mode": "and"}
+    assert sf("add_step", {"dataset": "Vardiya verisi", "op": "filter", "params": kosul, "lang": "en"})["ok"]
+    st = sf("state", {"dataset": "Vardiya verisi"})
+    assert st["preview"]["total"] == 0  # en büyük değer 160
+    assert sf("step_params", {"dataset": "Vardiya verisi", "index": 0})["params"]["conditions"][0]["value"] == "1000"
+    # Türkçe arayüzde virgül ondalıktır (değişmedi); ondalık virgüllü 3 haneli değer bin sayılmaz
+    sf("undo")
+    kosul["conditions"][0]["value"] = "0,5"
+    sf("add_step", {"dataset": "Vardiya verisi", "op": "filter", "params": kosul, "lang": "en"})
+    assert sf("step_params", {"dataset": "Vardiya verisi", "index": 0})["params"]["conditions"][0]["value"] == "0,5"
+    sf("undo")
+    rng = {"checks": [{"check": "range", "column": "Toplanan Adet", "min": "0", "max": "1,000", "on_fail": "warn"}]}
+    sf("add_step", {"dataset": "Vardiya verisi", "op": "validate", "params": rng, "lang": "en"})
+    assert sf("step_params", {"dataset": "Vardiya verisi", "index": 0})["params"]["checks"][0]["max"] == "1000"
+
+
+def test_akis_json_geri_yuklenir_ve_kaynak_baglanir(sf, tmp_path):
+    """M6: 'Akışı indir' JSON'u geri yüklenir; veri dosyada olmadığı için kaynaklar bağlanmayı bekler."""
+    assert sf("build_demo_flow")["ok"]
+    js = sf("workflow_json")["json"]
+    before = sf("state", {"dataset": "Bölge özeti"})["preview"]["rows"]
+    sf("reset")
+    r = sf("load_workflow", {"json": js})
+    assert r["ok"] and r["unbound"] == ["Vardiya verisi", "Personel listesi"]
+    st = sf("state", {"dataset": "Vardiya verisi"})
+    assert [d["name"] for d in st["datasets"]] == ["Vardiya verisi", "Personel listesi", "Bölge özeti",
+                                                   "Personel performansı"]
+    assert len(st["steps"]) == 7 and st["unbound"]
+    assert sf("bind_sample")["ok"]
+    st = sf("state", {"dataset": "Bölge özeti"})
+    assert st["unbound"] == [] and st["preview"]["rows"] == before
+    # Kişinin kendi dosyası da bağlanabilir
+    p = tmp_path / "personel.csv"
+    p.write_text("Personel ID;Ad Soyad;Ekip\nP001;Deneme Kişi;Toplama 1\n", encoding="utf-8")
+    assert sf("bind_file", {"source": "Personel listesi", "path": str(p)})["ok"]
+    assert not sf("load_workflow", {"json": "{}"})["ok"]
+
+
+def test_ayni_adli_sutun_uzerine_yaz_secenegi_calisir(sf):
+    """M25 + M26: hata iletisinin önerdiği 'üzerine yaz' hesaplanan sütunda ve Eşleştir'de gerçekten var."""
+    assert sf("build_demo_flow")["ok"]
+    calc = {"dataset": "Vardiya verisi", "op": "calc", "params": {"name": "Adet/Saat", "formula": "1"}}
+    r = sf("add_step", calc)
+    assert not r["ok"] and "üzerine yaz" in r["error"]
+    calc["params"]["replace"] = True
+    assert sf("add_step", calc)["ok"]
+    lk = {"dataset": "Vardiya verisi", "op": "lookup", "params": {
+        "table": "Personel listesi", "keys": [["Personel ID", "Personel ID"]], "columns": [{"column": "Ekip", "as": "Ekip"}],
+        "if_missing": "", "on_duplicate": "first"}}
+    r = sf("add_step", lk)
+    assert not r["ok"] and "üzerine yaz" in r["error"]
+    lk["params"]["replace"] = True
+    assert sf("add_step", lk)["ok"]

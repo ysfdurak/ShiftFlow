@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import to_number, tr_lower, tr_title, tr_upper
+from .values import parse_dates, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -80,6 +80,11 @@ def tokenize(expr: str) -> list[Tok]:
                 hint = " Tırnak kapanmamış olabilir."
             elif rest.startswith("["):
                 hint = " Köşeli parantez kapanmamış olabilir."
+            elif rest.startswith(","):
+                # İngilizce Excel alışkanlığı: ROUND(x, 1). Virgül ondalık ayırıcı olduğu için ';' gerekir (M23).
+                hint = " Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır)."
+            elif rest.startswith("%"):
+                hint = " Yüzde işareti (%) formülde kullanılmaz; /100 yazın, örn. [Toplanan Adet] * 10 / 100."
             raise formula_error(
                 f"Formül anlaşılamadı, şu kısımda sorun var: '{rest[:20]}'.{hint} "
                 "Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; "
@@ -513,9 +518,9 @@ def _compare(a, b, op, ctx):
     if _is_datelike(a) or _is_datelike(b):
         x, y = a, b
         if isinstance(x, str):
-            x = pd.to_datetime(x, dayfirst=True, errors="coerce")
+            x = parse_dates(x)
         if isinstance(y, str):
-            y = pd.to_datetime(y, dayfirst=True, errors="coerce")
+            y = parse_dates(y)
         x, y = ctx.series(x), ctx.series(y)
     elif _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
         x, y = ctx.series(ctx.num(a)), ctx.series(ctx.num(b))
@@ -564,7 +569,7 @@ def _dt(v, ctx, fname):
     s = ctx.series(v)
     if pd.api.types.is_datetime64_any_dtype(s):
         return s
-    conv = pd.to_datetime(_text_series(s, ctx.index).replace("", None), dayfirst=True, errors="coerce", format="mixed")
+    conv = parse_dates(_text_series(s, ctx.index))
     if conv.isna().all() and s.notna().any():
         raise TypeMismatchError(f"{fname}: tarih bekleniyor.")
     return conv

@@ -34,6 +34,38 @@ import pandas as pd
 from .errors import ExportError, ShiftFlowError
 
 TOTAL_LABEL = "Genel Toplam"
+# Çıktıya yazılan sistem etiketleri; tarayıcı demosu İngilizcede bunları değiştirir (çok gözlü tarama M31,
+# İngilizceleri web/sfweb.py'de: masaüstü dil taraması kaynak koddaki İngilizce metni "çevrilmemiş" sanmasın).
+LABELS = {"total": "Toplam", "grand_total": TOTAL_LABEL, "notes_sheet": "Uyarılar",
+          "notes_head": ("Veri kümesi", "Adım", "Uyarı"), "info_sheet": "Rapor bilgisi",
+          "info_head": ("Bölüm", "Öğe", "Değer"), "period": "Veri dönemi"}
+
+
+_AVG_WORDS = ("ortalama", "ort.", "average", "mean")
+
+
+def decimals(series, name=None) -> int:
+    """Sütunun gösterilecek ondalık sayısı: veride gerçekten kaç ondalık varsa (en çok 4).
+
+    YUVARLA(…; 3) sonucu Excel'de 2 ondalıkla (0,41) görünüyordu; yuvarlanmamış değerler ve
+    ortalama sütunları (120,4625…) en çok 2 ondalıkla gösterilir (çok gözlü tarama M77)."""
+    v = pd.to_numeric(series, errors="coerce").dropna()
+    v = v[np.isfinite(v)]
+    if not len(v):
+        return 0
+    k = 2
+    for n in range(5):
+        scaled = v * 10 ** n
+        if (np.abs(scaled - np.round(scaled)) <= 1e-6 * np.maximum(1, np.abs(scaled))).all():
+            k = n
+            break
+    name = str(series.name if name is None else name).lower()
+    return min(k, 2) if any(w in name for w in _AVG_WORDS) else k
+
+
+def number_format(series) -> str:
+    k = decimals(series)
+    return "#,##0" + ("." + "0" * k if k else "")
 CHART_TYPES = {"col": "Sütun", "bar": "Yatay çubuk", "line": "Çizgi", "pie": "Pasta"}
 MAX_CHART_POINTS = 200
 _BAD_SHEET = re.compile(r"[\[\]\:\*\?\/\\]")
@@ -142,24 +174,52 @@ def _add_rules(ws, df, row0, col0, rules, warnings):
                                                      fill=fill, font=font))
 
 
-_NO_SUM_WORDS = ("%", "oran", "yüzde", "yuzde", "ortalama", "ort.", "ratio", "rate", "percent", "skor", "puan")
+# "/" ve "başına": birim başına oran (Adet/Saat, Kg/Adet); toplamı "Hata %" gibi anlamsızdır.
+_NO_SUM_WORDS = ("%", "oran", "yüzde", "yuzde", "ortalama", "ort.", "ratio", "rate", "percent", "skor", "puan",
+                 "/", "başına", "basina", " per ")
 _ID_SUFFIX = (" no", "no", " id", "id", " kodu", " kod", " numarası", " numarasi")
 
 
 def _summable(name) -> bool:
-    """Toplamı anlamlı sütun mu? Yüzde/oran/ortalama ve kimlik (No, ID, Kod) sütunları toplanmaz:
-    önceden 'Gerçekleşme %' sütunu toplanıp 385,50 gibi anlamsız bir sayı yazılıyordu."""
+    """Toplamı anlamlı sütun mu? Yüzde/oran/ortalama, birim başına oran (Adet/Saat) ve kimlik
+    (No, ID, Kod) sütunları toplanmaz: önceden 'Gerçekleşme %' ve 'Adet/Saat' toplanıp anlamsız
+    sayılar (385,50; 21.597,7) yazılıyordu."""
     low = str(name).strip().lower()
     if any(w in low for w in _NO_SUM_WORDS):
         return False
     return not any(low == s.strip() or low.endswith(s) for s in _ID_SUFFIX)
 
 
-def _add_totals(ws, df, row0, col0):
+_YEAR_NAMES = {"yıl", "yil", "year"}
+
+
+def year_columns(df: pd.DataFrame, extra=()) -> set[str]:
+    """Binlik ayırıcısız yazılacak yıl sütunları: '2.026' değil 2026 (çok gözlü tarama M44).
+
+    Yalnız adı yıl olan ya da YIL()/YEAR() formülüyle üretilen (extra) tam sayı sütunları; değerler
+    1000–9999 arasında olmalı. Adet gibi sayılar binlik ayırıcıyla kalır."""
+    out = set()
+    for c in df.columns:
+        s = df[c]
+        if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
+            continue
+        if str(c) not in extra and str(c).strip().lower() not in _YEAR_NAMES:
+            continue
+        v = s.dropna()
+        if len(v) and (v % 1 == 0).all() and v.between(1000, 9999).all():
+            out.add(str(c))
+    return out
+
+
+def _add_totals(ws, df, row0, col0, label: str = "Toplam", skip=()):
     """Tablonun altına toplam satırı: ALTTOPLAM(109; …) — Excel'de filtrelenince yalnız görünenleri toplar."""
     from openpyxl.styles import Border, Font, Side
     from openpyxl.utils import get_column_letter
     if not len(df):
+        return
+    # Toplanacak sayı sütunu yoksa (personel listesi gibi) boş "Toplam" satırı yazılmaz (M40).
+    if not any(pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
+               and _summable(c) and str(c) not in skip for c in df.columns):
         return
     r = row0 + len(df) + 1
     first, last = row0 + 1, row0 + len(df)
@@ -169,14 +229,14 @@ def _add_totals(ws, df, row0, col0):
         cell = ws.cell(row=r, column=col0 + j)
         s = df[c]
         if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
-            if not _summable(c):
+            if not _summable(c) or str(c) in skip:
                 cell.border = top
                 continue
             L = get_column_letter(col0 + j)
             cell.value = f"=SUBTOTAL(109,{L}{first}:{L}{last})"
-            cell.number_format = "#,##0" if (s.dropna() % 1 == 0).all() else "#,##0.00"
+            cell.number_format = number_format(s)
         elif not label_done:
-            cell.value = "Toplam"
+            cell.value = label
             label_done = True
         cell.font, cell.border = bold, top
 
@@ -197,7 +257,8 @@ def _write_formulas(ws, df: pd.DataFrame, row0: int, col0: int, formulas: dict):
             c.number_format = "General"
 
 
-def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear: bool):
+def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear: bool,
+                 plain=(), grand_total: str = TOTAL_LABEL):
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
 
@@ -209,7 +270,10 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
                     c.value = None
     fill = PatternFill("solid", fgColor="DDE7F0")
     for j, name in enumerate(df.columns):
-        c = ws.cell(row=row0, column=col0 + j, value=str(name))
+        head = str(name)
+        if grand_total != TOTAL_LABEL and (head == TOTAL_LABEL or head.endswith(" | " + TOTAL_LABEL)):
+            head = head[: -len(TOTAL_LABEL)] + grand_total
+        c = ws.cell(row=row0, column=col0 + j, value=head)
         if styled:
             c.font = Font(bold=True)
             c.fill = fill
@@ -220,7 +284,7 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
         s = df.iloc[:, j]
         if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
             vals = s.dropna()
-            num_fmt[j] = "#,##0" if len(vals) == 0 or (vals % 1 == 0).all() else "#,##0.00"
+            num_fmt[j] = "0" if str(c) in plain else number_format(vals)
     for i, row in enumerate(df.itertuples(index=False), start=1):
         for j, v in enumerate(row):
             c = ws.cell(row=row0 + i, column=col0 + j, value=_py(v))
@@ -233,7 +297,16 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
     if styled:
         ws.freeze_panes = ws.cell(row=row0 + 1, column=col0)
         if len(df):
-            ws.auto_filter.ref = f"{get_column_letter(col0)}{row0}:{get_column_letter(col0 + ncols - 1)}{row0 + len(df)}"
+            # Pivot/grup "Genel Toplam" satırı filtre aralığına girmez: Excel'de sıralanınca
+            # toplam verinin arasına karışıyordu (çok gözlü tarama M12). Satır kalın yazılır.
+            total = str(df.iloc[-1, 0]) == TOTAL_LABEL
+            last = row0 + len(df) - (1 if total and len(df) > 1 else 0)
+            ws.auto_filter.ref = f"{get_column_letter(col0)}{row0}:{get_column_letter(col0 + ncols - 1)}{last}"
+            if total:
+                if grand_total != TOTAL_LABEL:
+                    ws.cell(row=row0 + len(df), column=col0).value = grand_total
+                for j in range(ncols):
+                    ws.cell(row=row0 + len(df), column=col0 + j).font = Font(bold=True)
         filt = 3 if len(df) else 0  # filtre oku başlık hücresinde ~3 karakter yer kaplar
         for j, col in enumerate(df.columns):
             sample = [_shown_len(v, num_fmt.get(j)) for v in df[col].head(200) if not pd.isna(v)]
@@ -246,7 +319,8 @@ def _shown_len(v, fmt) -> int:
     """Hücrede görünen metnin yaklaşık uzunluğu (binlik ayırıcı ve ondalıklar dahil)."""
     if fmt and isinstance(v, (int, float)) and not isinstance(v, bool):
         try:
-            return len(f"{v:,.2f}" if fmt.endswith(".00") else f"{v:,.0f}")
+            k = len(fmt.split(".")[1]) if "." in fmt else 0
+            return len(f"{v:,.{k}f}")
         except (TypeError, ValueError):
             pass
     return len(str(v))
@@ -312,12 +386,56 @@ def _add_chart(ws, df: pd.DataFrame, row0: int, col0: int, spec: dict, sheet_lab
     ws.add_chart(ch, anchor)
 
 
+NOTES_SHEET = "Uyarılar"
+
+
+def _add_notes_sheet(wb, used: set, notes: list, warnings: list, labels: dict = LABELS):
+    """Açık kalan veri uyarılarını (farklı yazılışlar) ayrı sayfaya yazar: okuyan kişi Excel'de de görsün."""
+    from openpyxl.styles import Font, PatternFill
+    ws = wb.create_sheet(safe_sheet_name(labels["notes_sheet"], used))
+    fill = PatternFill("solid", fgColor="FCE9C8")
+    for j, h in enumerate(labels["notes_head"], start=1):
+        c = ws.cell(row=1, column=j, value=h)
+        c.font, c.fill = Font(bold=True), fill
+    for i, (ds, step, text) in enumerate(notes, start=2):
+        ws.cell(row=i, column=1, value=str(ds))
+        ws.cell(row=i, column=2, value=str(step))
+        ws.cell(row=i, column=3, value=str(text))
+    ws.column_dimensions["A"].width = 24
+    ws.column_dimensions["B"].width = 12
+    ws.column_dimensions["C"].width = 110
+    warnings.append(f"{len(notes)} veri uyarısı '{ws.title}' sayfasına yazıldı.")
+
+
+def _add_info_sheet(wb, used: set, info: list, labels: dict):
+    """Rapor bilgisi: oluşturma anı, kaynak, veri dönemi, adımlar, aralık dışı satırlar (M15, M16)."""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    ws = wb.create_sheet(safe_sheet_name(labels["info_sheet"], used))
+    fill = PatternFill("solid", fgColor="DDE7F0")
+    for j, h in enumerate(labels["info_head"], start=1):
+        c = ws.cell(row=1, column=j, value=h)
+        c.font, c.fill = Font(bold=True), fill
+    for i, (sec, item, val) in enumerate(info, start=2):
+        ws.cell(row=i, column=1, value=str(sec))
+        ws.cell(row=i, column=2, value=str(item))
+        ws.cell(row=i, column=3, value=str(val)).alignment = Alignment(wrap_text=True, vertical="top")
+    ws.column_dimensions["A"].width = 14
+    ws.column_dimensions["B"].width = 34
+    ws.column_dimensions["C"].width = 100
+    ws.freeze_panes = "A2"
+
+
 def write_excel(path: str, sheets: list, protected_paths=(), template: dict | None = None,
-                context: dict | None = None, warnings: list | None = None) -> list[str]:
+                context: dict | None = None, warnings: list | None = None, notes: list | None = None,
+                labels: dict | None = None, info: list | None = None, period: str | None = None) -> list[str]:
     """Veri kümelerini sayfalara yazar. Yazılan sayfa adlarını döner.
 
     sheets: [(sayfa adı, tablo)] veya [(sayfa adı, tablo, seçenekler)].
+    notes: [(veri kümesi, adım, uyarı)] — varsa ayrı "Uyarılar" sayfasına yazılır.
+    labels: sistem etiketleri (Toplam, Genel Toplam, Uyarılar); varsayılan Türkçe (LABELS).
+    info: [(bölüm, öğe, değer)] — varsa "Rapor bilgisi" sayfası. period: veri dönemi; sayfaların alt bilgisine yazılır.
     """
+    labels = {**LABELS, **(labels or {})}
     from openpyxl import Workbook, load_workbook
 
     warnings = warnings if warnings is not None else []
@@ -366,16 +484,26 @@ def write_excel(path: str, sheets: list, protected_paths=(), template: dict | No
         for c in out.columns:
             if isinstance(out[c].dtype, pd.DatetimeTZDtype):
                 out[c] = out[c].dt.tz_localize(None)
-        _write_table(ws, out, row0, col0, styled=not in_template, clear=in_template)
+        plain = year_columns(out, opts.get("year_columns", ()))
+        _write_table(ws, out, row0, col0, styled=not in_template, clear=in_template, plain=plain,
+                     grand_total=labels["grand_total"])
         if opts.get("formulas"):
             _write_formulas(ws, out, row0, col0, opts["formulas"])
         if opts.get("rules"):
             _add_rules(ws, out, row0, col0, opts["rules"], warnings)
         if opts.get("totals"):
-            _add_totals(ws, out, row0, col0)
+            _add_totals(ws, out, row0, col0, labels["total"], skip=plain)
         if opts.get("chart"):
             _add_chart(ws, out, row0, col0, opts["chart"], sname, warnings)
+        if period and not in_template:
+            # Yazdırınca her sayfada dönem görünür; tablonun 1. satırı başlık kalır (filtre, sıralama bozulmaz).
+            ws.oddFooter.left.text = f"{labels['period']}: {period}"
+            ws.oddFooter.right.text = "&P / &N"
         written.append(sname)
+    if notes:
+        _add_notes_sheet(wb, used, notes, warnings, labels)
+    if info:
+        _add_info_sheet(wb, used, info, labels)
     for cell in (template or {}).get("cells", []) if tpath else []:
         sh = cell.get("sheet")
         if sh not in wb.sheetnames:

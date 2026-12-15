@@ -65,6 +65,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._send(b"", code=403)
             with open(path, "rb") as f:
                 return self._send(f.read(), "application/octet-stream")
+        if u.path == "/i18n-motor-en.js":  # yayında build_web.py üretir
+            from build_web import motor_sozlugu_js
+            return self._send(motor_sozlugu_js().encode("utf-8"), "text/javascript; charset=utf-8")
         return super().do_GET()
 
 

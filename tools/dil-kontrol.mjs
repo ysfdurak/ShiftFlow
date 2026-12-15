@@ -17,6 +17,16 @@ function yukle(lang) {
     NodeFilter: {},
   };
   vm.createContext(ctx);
+  // Motor iletileri: yayında build_web.py dil_en.tsv'den i18n-motor-en.js üretir; burada aynı kuralla okunur.
+  const motor = {};
+  for (const satir of readFileSync(new URL("../shiftflow/ui/dil_en.tsv", import.meta.url), "utf8").split("\n")) {
+    if (!satir.trim() || satir.startsWith("#") || !satir.includes("\t")) continue;
+    const i = satir.indexOf("\t");
+    const k = satir.slice(0, i);
+    // build_web._motor_iletisi ile aynı süzgeç: yalnız ileti; "Tarih" gibi kısa girdi sütun adını çevirirdi.
+    if (!k.startsWith("@") && (k.includes("{") || (k.length >= 30 && k.includes(" ")))) motor[k.replaceAll("\\n", "\n")] = satir.slice(i + 1).replaceAll("\\n", "\n");
+  }
+  window.SF_EN_MOTOR = motor;
   for (const f of ["i18n-en.js", "i18n.js"]) vm.runInContext(readFileSync(new URL(f, kok), "utf8"), ctx);
   return window;
 }
@@ -32,11 +42,39 @@ const ornek = [
   ["Önizleme — 6. adımdan sonra", "Preview — after step 6"],
   ["189 → 186 satır", "189 → 186 rows"],
   ["Filtre: Toplanan Adet büyüktür 0", "Filter: Toplanan Adet is greater than 0"],
-  ["Koşullu: Durum = EĞER(Adet/Saat büyük veya eşittir 90; \"Hedefte\"; \"Hedef altı\")", "Conditional: Durum = EĞER(Adet/Saat is greater than or equal to 90; \"Hedefte\"; \"Hedef altı\")"],
+  ["Koşullu: Durum = EĞER(Adet/Saat büyük veya eşittir 90; \"Hedefte\"; \"Hedef altı\")", "Conditional: Durum = IF(Adet/Saat is greater than or equal to 90; \"Hedefte\"; \"Hedef altı\")"],
   ["21 satırın karşılığı arama tablosunda yok (örn. P020, P019).", "21 rows have no match in the lookup table (e.g. P020, P019)."],
   ["Pivot: satır [Bölge], sütun [Vardiya], değer [Toplanan Adet (Toplam)]", "Pivot: rows [Bölge], columns [Vardiya], values [Toplanan Adet (Sum)]"],
   ["'Yeni sütunun adı' alanını doldurun.", "Fill in 'New column name'."],
-  ["Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Uyarıya bakın ↑", "Sample flow set up: 6 steps on 'Vardiya verisi' and two summary tables. See the warning ↑"],
+  ["Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Önizlemedeki sarı uyarıya bakın.", "Sample flow set up: 6 steps on 'Vardiya verisi' and two summary tables. See the yellow warning in the preview."],
+  ["→ 1 sütun daha: tabloyu yana kaydırın", "→ 1 more column: scroll the table sideways"],
+  ["Dil değişince sayfa yeniden yüklenir; yüklediğiniz veri ve akış adımları silinir. Gerekirse önce Excel'e aktarın. Devam edilsin mi?", "Changing the language reloads the page; your uploaded data and flow steps will be deleted. Export to Excel first if needed. Continue?"],
+  ["Bu değişiklik 'Personel performansı' veri kümesini bozuyor", "This change breaks dataset 'Personel performansı'"],
+  // Çok gözlü tarama (15 Aralık 2026) ile gelen motor iletileri
+  ["'Tarih' sütununda 1 hücre tarih olarak okunamadı ve boş bırakıldı: satır 7 ('xxx'). Sütun tarih olarak kaldı.",
+   "1 cell in column 'Tarih' could not be read as dates and were left empty: row 7 ('xxx'). The column stays a date column."],
+  ["Başlık 4. satırda bulundu; üstteki 3 satır atlandı ('WMS Toplama Raporu', 'Oluşturma: 04.11.2026 06:10').",
+   "Header found in row 4; the 3 rows above were skipped ('WMS Toplama Raporu', 'Oluşturma: 04.11.2026 06:10')."],
+  ["'Tarih' sütununda saat de var; '03.11.2026' günün tamamıyla (00:00–23:59) karşılaştırıldı.",
+   "Column 'Tarih' also has times; '03.11.2026' was compared with the whole day (00:00–23:59)."],
+  ["'Adet/Saat' adlı sütun zaten var. Başka bir ad seçin veya 'üzerine yaz'ı işaretleyin.",
+   "A column named 'Adet/Saat' already exists. Choose another name or tick 'overwrite'."],
+  ["1 veri uyarısı 'Uyarılar' sayfasına yazıldı.",
+   "1 data warning was written to the 'Uyarılar' sheet."],
+  // Çok gözlü tarama ciddiyet 1: motor iletisi İngilizce (M24, sözlük dil_en.tsv'den), tekil (M48), virgül ipucu (M23)
+  ["Formül anlaşılamadı, şu kısımda sorun var: ', 1)'. Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır). Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.",
+   "Could not understand the formula; there is a problem at: ', 1)'. Separate arguments with ';', not a comma (the comma is the decimal separator). Write column names in square brackets, e.g. [Miktar] * 2; separate function arguments with ';'."],
+  ["Doğrulama: 'Hata %' 0 – 10 aralığında: 1 satır dışında (satır 175)", "Validation: 'Hata %' 0 – 10 range: 1 row outside (row 175)"],
+  ["Doğrulama: 'Hata %' 0 – 10 aralığında: 21 satır dışında (satır 1, 2)", "Validation: 'Hata %' 0 – 10 range: 21 rows outside (row 1, 2)"],
+  ["Genel Toplam", "Grand Total"],
+  ["'Vardiya verisi' akışına 7. adım olarak 'Yazımı birleştir' eklendi. Geri almak için ↶.", "Added to the 'Vardiya verisi' flow as step 7: 'Merge spellings'. Press ↶ to undo."],
+  ["Şu an: 02.11.2026 vardiya günü (07:00 → ertesi gün 07:00), örnek veri", "Now: shift day 02.11.2026 (07:00 → next day 07:00), sample data"],
+  ["sütununda 'A Blok', 'a blok' ayrı değer sayılıyor. 7. adım (filtre) bu yazılışları aynı değer saymaz; koşul bazı satırları kaçırabilir.",
+   "column: 'A Blok', 'a blok' are counted as separate values. Step 7 (filter) does not treat these spellings as the same value; the condition may miss some rows."],
+  ["Bu değişiklik 'Personel performansı' veri kümesini bozuyor: özet 'Ad Soyad', 'Ekip' sütunlarını kullanıyor; değişiklikten sonra bu sütunlar yok. Önce 'Personel performansı' veri kümesini değiştirin ya da silin.",
+   "This change breaks dataset 'Personel performansı': the summary uses columns 'Ad Soyad', 'Ekip', which no longer exist after the change. Change or delete dataset 'Personel performansı' first."],
+  ["Sütun bulunamadı (7. adım): 'toplanan adet'. Bunu mu demek istediniz: 'Toplanan Adet'?", "Column not found (step 7): 'toplanan adet'. Did you mean 'Toplanan Adet'?"],
+  ["Dosya boş: 'empty.csv'. İçinde okunacak satır yok.", "The file is empty: 'empty.csv'. There are no rows to read."],
   // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır
   ["Vardiya verisi", "Vardiya verisi"],
   ["Toplanan Adet", "Toplanan Adet"],

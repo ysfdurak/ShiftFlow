@@ -24,7 +24,8 @@
   window.SF_LOCALE = lang === "en" ? "en-US" : "tr-TR";
   document.documentElement.lang = lang;
 
-  const D = lang === "en" ? window.SF_EN || {} : {};
+  // Motor iletileri masaüstü sözlüğünden (i18n-motor-en.js, build_web.py üretir); demonun kendi sözlüğü önceliklidir.
+  const D = lang === "en" ? Object.assign({}, window.SF_EN_MOTOR || {}, window.SF_EN || {}) : {};
   const has = (k) => Object.prototype.hasOwnProperty.call(D, k);
   const PHRASES = Object.keys(D)
     .filter((k) => k.startsWith("@"))
@@ -66,21 +67,23 @@
     return tokens.length && has(key) ? fill(D[key], tokens) : null;
   }
 
+  // Cümle sınırı; kısaltmadan sonra bölünmez: "örn. P020", "Ort. Adet"
+  const SENTENCE = /(?<=(?<![Öö]rn|Ort|vb)\.)\s+(?=\p{Lu}|\d)/u;
   function core(t, depth) {
     if (has(t)) return D[t];
     if (SKIP.test(t) || depth > 4) return t;
     const tpl = template(t);
     if (tpl !== null) return tpl;
     if (/ ·$/.test(t)) return core(t.slice(0, -2), depth + 1) + " ·";
-    if (/[.:]$/.test(t)) {
+    // Birden çok cümlede sondaki nokta atılmaz: yoksa son cümle noktasız aranıyor, sözlükte bulunmuyordu.
+    const sentences = t.split(SENTENCE);
+    if (/[.:]$/.test(t) && sentences.length < 2) {
       const inner = core(t.slice(0, -1), depth + 1);
       if (inner !== t.slice(0, -1)) return inner + t.slice(-1);
     }
     for (const sep of [" · ", " — "]) {
       if (t.includes(sep)) return t.split(sep).map((p) => (p.trim() ? core(p.trim(), depth + 1) : p)).join(sep);
     }
-    // Kısaltmadan sonra bölme: "örn. P020", "Ort. Adet"
-    const sentences = t.split(/(?<=(?<![Öö]rn|Ort|vb)\.)\s+(?=\p{Lu}|\d)/u);
     if (sentences.length > 1) return sentences.map((p) => core(p, depth + 1)).join(" ");
     const i = t.indexOf(": ");
     if (i > 0) return core(t.slice(0, i), depth + 1) + ": " + core(t.slice(i + 2), depth + 1);
@@ -96,12 +99,17 @@
     return out;
   }
 
+  // Tekil: Türkçe "1 satır" şablondan "1 rows" çıkıyordu (M48). Sayı tam olarak 1 ise isim tekile döner.
+  const PLURAL = /(^|[^\d.,])1 (data warnings|rows|cells|columns|values|steps|warnings|keys|groups|files|errors|records|days|items|times|more columns)\b/g;
+  const singular = (t) => t.replace(PLURAL, (all, pre, w) => pre + "1 " + w.slice(0, -1))
+    .replace(/(^|[^\d.,])(1 [a-z ]+?) were\b/g, "$1$2 was");
+
   /** Metni seçili dile çevirir; Türkçede ya da karşılığı yoksa olduğu gibi döner. */
   function T(s) {
     if (lang !== "en" || typeof s !== "string") return s;
     const t = s.trim();
     if (!t || !/\p{L}/u.test(t)) return s;
-    const r = core(t, 0);
+    const r = singular(core(t, 0));
     return r === t ? s : s.slice(0, s.indexOf(t)) + r + s.slice(s.indexOf(t) + t.length);
   }
   window.SF_T = T;
@@ -110,7 +118,8 @@
   const ATTRS = ["placeholder", "title", "aria-label", "alt"];
   const NO = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE"]);
   // translate="no" işaretli alanın içi (kullanıcı verisi, sütun adları, formüller) çevrilmez
-  const own = (el) => el && !(el.closest && el.closest('[translate="no"]'));
+  // En yakın translate niteliği belirler: tablonun (no) içindeki ekran okuyucu metni translate="yes" ile çevrilir.
+  const own = (el) => el && !(el.closest && el.closest("[translate]")?.getAttribute("translate") === "no");
   function textNode(n) {
     const p = n.parentNode;
     if (!p || NO.has(p.nodeName) || !own(p)) return;
@@ -157,6 +166,7 @@
 })();
 
 /* Dil seçici: üst çubuktaki rozetlerin yanına "English / Türkçe" bağlantısı */
+const DIL_UYARI = "Dil değişince sayfa yeniden yüklenir; yüklediğiniz veri ve akış adımları silinir. Gerekirse önce Excel'e aktarın. Devam edilsin mi?";
 document.addEventListener("DOMContentLoaded", () => {
   const box = document.querySelector(".badges");
   if (!box) return;
@@ -169,5 +179,11 @@ document.addEventListener("DOMContentLoaded", () => {
   a.textContent = en ? "Türkçe" : "English";
   a.setAttribute("lang", en ? "tr" : "en");
   a.setAttribute("translate", "no");
+  // Dil değişimi sayfayı yeniden yükler: akış ve veri silinir. Varsa önce sor.
+  a.addEventListener("click", (e) => {
+    if (!(window.SF_HAS_WORK && window.SF_HAS_WORK())) return;
+    if (!window.confirm(DIL_UYARI)) { e.preventDefault(); return; }
+    window.SF_LEAVE_OK = true; // onaylandı: tarayıcının "sayfadan ayrıl" sorusu ikinci kez çıkmasın
+  });
   box.appendChild(a);
 });
