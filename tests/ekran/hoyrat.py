@@ -33,7 +33,7 @@ from ekran_testleri import METIN, SIZINTI, TASMA, Error, Kosu, sync_playwright
 BOLUMLER = ("yazi", "dosya", "seri", "sekme", "maymun")
 HTML = '"><img src=x onerror="window.__calisti=1"><b>kalin</b>'
 METINLER = {"20.000 harf": "Çok uzun yazı. " * 1334, "boşluksuz 600 harf": "W" * 600, "HTML": HTML, "emoji ve ters yön": "👩‍👩‍👧‍👦🏴‍☠️\u202eters\u202c\u200b" * 20,
-            "yalnız boşluk": "     ", "tırnak": "'; DROP TABLE x;-- \" \\ %00 {{7*7}} ${1}", "satırlar": "a\n" * 2000}
+            "yalnız boşluk": "     ", "tırnak": "'; DROP TABLE x;-- \" \\ %00 {{7*7}} ${1}", "satırlar": "a\n" * 300}   # daha çoğu Playwright fill() içinde saniyeler sürer, uygulama donmuş sanılır
 SAYILAR = ["1e308", "-999999999", "0.0000001", "99999999999999999999"]
 TARIHLER = ["0001-01-01", "9999-12-31"]
 JPEG = bytes.fromhex("ffd8ffe000104a46494600010100000100010000ffdb004300" + "08" * 64 + "ffc0000b080001000101011100ffc40014000100000000000000000000000000000009ffc40014100100000000000000000000000000000000ffda0008010100003f0054dfffd9")
