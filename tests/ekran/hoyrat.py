@@ -118,6 +118,7 @@ class Hoyrat(Kosu):
         s.on("response", yanit)
         self.adimlar(s, k.get("adimlar", []))
         s.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
+        s.istek.clear()   # ekrana gelirken yapılan istekler, denenen işin sonucu değildir
         return s, ad
 
     def saglam(self, s, ad, bolum):
