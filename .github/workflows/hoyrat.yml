@@ -1,0 +1,34 @@
+# Hoyrat kullanıcı testi: her ekranda absürt yazı, bozuk ve dev dosya, art arda basma, rastgele hareket (ysfdurak.com/sablonlar/ekran-testleri).
+# Yavaş olduğu için her PR'da değil, haftada bir ve istenince koşar. Elle: Actions > Hoyrat kullanıcı testi > Run workflow.
+name: Hoyrat kullanıcı testi
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '53 1 * * 6' # Cumartesi 04:53 TR = 01:53 UTC
+permissions:
+  contents: read
+jobs:
+  hoyrat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        bolum: [yazi, dosya, maymun]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements.txt
+      - name: Playwright kur
+        run: pip install playwright==1.* && python3 -m playwright install --with-deps chromium
+      - name: Ekranları hoyratça kullan
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          python3 web/dev_server.py 8082 > hoyrat.log 2>&1 &
+          sleep 8
+          python3 tests/ekran/hoyrat.py --adres http://127.0.0.1:8082/ --ayar tests/ekran/hoyrat.json --yalniz ${{ matrix.bolum }} --tohum $(date +%Y%m%d) --adet 80
+      - if: failure()
+        run: tail -n 40 hoyrat.log || true

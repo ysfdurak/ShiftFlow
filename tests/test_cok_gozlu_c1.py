@@ -9,10 +9,13 @@ import sys
 
 import pandas as pd
 import pytest
+
 from openpyxl import load_workbook
 
 from shiftflow.engine import ShiftFlowError
 from shiftflow.engine import expression
+from shiftflow.engine.io import read_csv
+from shiftflow.engine.workflow import Workflow, WorkflowError
 
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
 sys.path.insert(0, WEB)
@@ -155,6 +158,19 @@ def test_bos_ve_yalniz_baslikli_dosya_aciklanir(sf, tmp_path):
     assert sf("load_file", {"path": str(bas), "name": "headeronly"})["ok"]
     st = sf("state", {"dataset": "headeronly"})
     assert any("0 veri satırı" in w for w in st["steps"][0]["warnings"]), st["steps"][0]
+
+
+def test_hoyrat_dosyalar(sf, tmp_path):
+    """Hoyrat testi (Aralık 2026): program dosyası tablo sanılmaz, Excel'in Unicode metni okunur, aşırı iç içe akış ham hata vermez."""
+    p = tmp_path / "program.csv"
+    p.write_bytes(b"MZ\x90\x00\xff\xfe" * 500)
+    r = sf("load_file", {"path": str(p), "name": "program"})
+    assert not r["ok"] and r["error"].startswith("Dosya okunamadı: 'program.csv'"), r
+    u = tmp_path / "unicode.csv"
+    u.write_bytes("Şehir\tTutar\nIğdır\t5\n".encode("utf-16"))
+    assert list(read_csv(str(u)).columns) == ["Şehir", "Tutar"]
+    with pytest.raises(WorkflowError, match="geçersiz JSON"):
+        Workflow.from_json("[" * 200_000 + "]" * 200_000)
 
 
 def test_eslestir_tekrar_eden_anahtar_ozgun_yazilisla(sf):

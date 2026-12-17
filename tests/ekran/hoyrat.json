@@ -1,0 +1,50 @@
+{
+ "diller": {
+  "tr": "?dev=1&lang=tr"
+ },
+ "bekle_ms": 2500,
+ "duzen": [
+  {
+   "ad": "giriş"
+  },
+  {
+   "ad": "boş başla",
+   "adimlar": [
+    {
+     "tikla": "text=Örnek veriyle boş başla"
+    },
+    {
+     "bekle": 1000
+    }
+   ]
+  },
+  {
+   "ad": "örnek akış",
+   "adimlar": [
+    {
+     "tikla": "[data-act=demo]"
+    },
+    {
+     "bekle": 1500
+    }
+   ]
+  }
+ ],
+ "hoyrat": {
+  "dosya": [
+   {
+    "ad": "veri yükle",
+    "sec": "text=Kendi dosyanı yükle",
+    "kabul": "csv,xlsx,json"
+   },
+   {
+    "ad": "akış yükle",
+    "sec": "text=Akışı yükle (.json)",
+    "kabul": "json"
+   }
+  ],
+  "cift_olur": [
+   "/api"
+  ]
+ }
+}
