@@ -80,6 +80,9 @@ def dosyalar(kabul=""):
                   ("başka yapı", '{"version": 999, "records": "metin", "steps": {"a": null}, "items": [null, 1, {}], "__proto__": {"x": 1}}')]]
     if "zip" in kabul:
         liste += [("paket: yarım zip", [d("yarim.zip", b"PK\x03\x04" + b"\x14\x00" * 200)]), ("paket: boş dosya", [d("bos.zip", b"")]), ("paket: metin", [d("yalan.zip", "zip değil")])]
+    if any(x in kabul for x in ("sql", "txt", "text", ".md")) and "csv" not in kabul or kabul and not liste:
+        liste += [("metin: 8 MB", [d("dev.txt", "select a, b from t where c = 1 -- açıklama\n" * 190_000)]), ("metin: boş dosya", [d("bos.txt", "")]),
+                  ("metin: program dosyası", [d("program.txt", b"MZ\x90\x00\xff\xfe" * 5000)]), ("metin: Türkçe Excel kaydı", [d("turkce.txt", "select 'Ayşe Yılmaz Iğdır' as müşteri from şehir".encode("cp1254"))])]
     if "docx" in kabul or "pdf" in kabul:
         liste += [("belge: yalan docx", [d("yalan.docx", "docx değil")]), ("belge: yalan pdf", [d("yalan.pdf", "%PDF-1.4 yarım")])]
     return liste
@@ -239,6 +242,7 @@ class Hoyrat(Kosu):
                 yollar[-1].write_bytes(x["buffer"])
             t = time.time()
             a.set_input_files(yollar, timeout=20000)
+            self.sayac["verilen dosya"] += len(liste)
             s.wait_for_timeout(k.get("bekle", 1500))
             s.evaluate("() => 1")   # ağır dosyada ekran burada donar
             if (gecen := time.time() - t - k.get("bekle", 1500) / 1000) > k.get("donma_sn", 8):
@@ -438,7 +442,7 @@ def main():
         yer = list(dict.fromkeys(yer))
         print(f"BULGU [{bolum}] {tur} · {yer[0]}" + (f" ve {len(yer) - 1} ekran daha" if len(yer) > 1 else "") + f": {ileti}")
     print(f"ÖZET {len(ekranlar)} ekran · {len(h.ozet)} bulgu · " + " · ".join(f"{n} {x}" for x, n in h.sayac.items()))
-    if not h.sayac:
+    if not any(h.sayac.values()):
         print("HATA hiçbir hareket yapılamadı")
         return 2
     return 1 if h.ozet else 0
