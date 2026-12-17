@@ -1425,6 +1425,7 @@ Sütun bulunamadı ({n}. adım): {q}. Bu noktada böyle bir sütun yok: sütunu 
 Sütun bulunamadı: {q}. Bunu mu demek istediniz: {q}?	Column not found: {q}. Did you mean {q}?
 Sütun bulunamadı: {q}. Bu noktada böyle bir sütun yok: sütunu üreten adım bundan sonra geliyor, silinmiş ya da kapalı olabilir.	Column not found: {q}. There is no such column at this point: the step that creates it may come later, or be deleted or turned off.
 Dosya boş: {q}. İçinde okunacak satır yok.	The file is empty: {q}. There are no rows to read.
+Dosya okunamadı: {q}. Metin dosyası değil ya da bozuk.	Could not read the file: {q}. It is not a text file or it is damaged.
 Dosyada başlık satırından başka satır yok: {n} veri satırı okundu.	The file has no rows besides the header: {n} data rows were read.
 Dosya bulunamadı	File not found
 Excel dosyası açılamadı	Could not open the Excel file

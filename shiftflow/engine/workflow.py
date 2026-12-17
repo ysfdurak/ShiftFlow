@@ -201,7 +201,7 @@ class Workflow:
     def from_json(cls, text: str) -> "Workflow":
         try:
             data = json.loads(text)
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, RecursionError) as exc:   # binlerce kez iç içe dosya da geçersizdir
             raise WorkflowError("İş akışı dosyası okunamadı (geçersiz JSON).", detail=str(exc)) from exc
         return cls.from_dict(data)
 

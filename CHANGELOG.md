@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (motor): CSV adıyla verilen program ya da resim dosyası tablo sanılmıyor**, "Metin dosyası değil ya da bozuk" yazar. Excel'in "Unicode metin" (UTF-16) kaydı okunur. Binlerce kez iç içe akış dosyası ham Python hatası yerine "geçersiz JSON" der. (Hoyrat testi, 17 Aralık 2026.)
+
 ## 3.14.0 — 2026-12-15 (masaüstü ve tarayıcı demosu eşitlendi)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.0).

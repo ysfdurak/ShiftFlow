@@ -174,15 +174,20 @@ def _sniff_delimiter(sample: str) -> str:
 
 def read_csv(path: str, header: bool = True, delimiter: str | None = None) -> pd.DataFrame:
     data = None
-    for enc in ("utf-8-sig", "cp1254", "latin-1"):
+    with open(path, "rb") as fh:
+        bas = fh.read(2)
+    utf16 = bas in (b"\xff\xfe", b"\xfe\xff")   # Excel'in "Unicode metin" kaydı
+    for enc in ("utf-16",) if utf16 else ("utf-8-sig", "cp1254", "latin-1"):
         try:
             with open(path, encoding=enc) as fh:
                 data = fh.read()
             break
-        except UnicodeDecodeError:
+        except UnicodeError:
             continue
     if data is None:  # pragma: no cover
         raise DataImportError("CSV dosyasının karakter kodlaması tanınamadı.")
+    if "\x00" in data:  # program ya da resim dosyası .csv adıyla verilmiş: anlamsız tablo yüklenmez
+        raise DataImportError(f"Dosya okunamadı: '{os.path.basename(path)}'. Metin dosyası değil ya da bozuk.")
     if not data.strip():  # "Yapıştırılan içerik boş" dosya için yanlış iletiydi (M5)
         raise DataImportError(f"Dosya boş: '{os.path.basename(path)}'. İçinde okunacak satır yok.")
     return parse_text_table(data, header=header, delimiter=delimiter)
