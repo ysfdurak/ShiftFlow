@@ -122,6 +122,18 @@ def _py(v):
     return v
 
 
+def _metin(cell):
+    """Veriden gelen "=" ile başlayan metni formül değil metin olarak yazar (formül enjeksiyonu).
+
+    openpyxl "=" ile başlayan her dizeyi formül sayar; kaynak dosyadaki `=cmd|'/C calc'!A0` ya da
+    `=HYPERLINK(...)` hücresi çıktıda çalışan formüle dönüşüyordu. Bilerek yazılan formüller
+    (formül sütunu, SUBTOTAL) bu yoldan geçmez.
+    """
+    if isinstance(cell.value, str) and cell.value.startswith("="):
+        cell.data_type = "s"
+    return cell
+
+
 def _cell_ref(ref: str) -> tuple[int, int]:
     from openpyxl.utils.cell import coordinate_from_string, column_index_from_string
     try:
@@ -282,7 +294,7 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
         head = str(name)
         if grand_total != TOTAL_LABEL and (head == TOTAL_LABEL or head.endswith(" | " + TOTAL_LABEL)):
             head = head[: -len(TOTAL_LABEL)] + grand_total
-        c = ws.cell(row=row0, column=col0 + j, value=head)
+        c = _metin(ws.cell(row=row0, column=col0 + j, value=head))
         if styled:
             c.font = Font(bold=True)
             c.fill = fill
@@ -296,7 +308,7 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
             num_fmt[j] = "0" if str(c) in plain else number_format(vals)
     for i, row in enumerate(df.itertuples(index=False), start=1):
         for j, v in enumerate(row):
-            c = ws.cell(row=row0 + i, column=col0 + j, value=_py(v))
+            c = _metin(ws.cell(row=row0 + i, column=col0 + j, value=_py(v)))
             if c.value is None:
                 continue
             if j in date_cols:
@@ -407,9 +419,9 @@ def _add_notes_sheet(wb, used: set, notes: list, warnings: list, labels: dict = 
         c = ws.cell(row=1, column=j, value=h)
         c.font, c.fill = Font(bold=True), fill
     for i, (ds, step, text) in enumerate(notes, start=2):
-        ws.cell(row=i, column=1, value=str(ds))
-        ws.cell(row=i, column=2, value=str(step))
-        ws.cell(row=i, column=3, value=str(text))
+        _metin(ws.cell(row=i, column=1, value=str(ds)))
+        _metin(ws.cell(row=i, column=2, value=str(step)))
+        _metin(ws.cell(row=i, column=3, value=str(text)))
     ws.column_dimensions["A"].width = 24
     ws.column_dimensions["B"].width = 12
     ws.column_dimensions["C"].width = 110
@@ -425,9 +437,9 @@ def _add_info_sheet(wb, used: set, info: list, labels: dict):
         c = ws.cell(row=1, column=j, value=h)
         c.font, c.fill = Font(bold=True), fill
     for i, (sec, item, val) in enumerate(info, start=2):
-        ws.cell(row=i, column=1, value=str(sec))
-        ws.cell(row=i, column=2, value=str(item))
-        ws.cell(row=i, column=3, value=str(val)).alignment = Alignment(wrap_text=True, vertical="top")
+        _metin(ws.cell(row=i, column=1, value=str(sec)))
+        _metin(ws.cell(row=i, column=2, value=str(item)))
+        _metin(ws.cell(row=i, column=3, value=str(val))).alignment = Alignment(wrap_text=True, vertical="top")
     ws.column_dimensions["A"].width = 14
     ws.column_dimensions["B"].width = 34
     ws.column_dimensions["C"].width = 100

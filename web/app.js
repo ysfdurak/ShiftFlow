@@ -384,8 +384,13 @@ function renderPreview() {
 function scrollHint() {
   const wrap = $(".table-wrap");
   const hint = $("#scroll-hint");
-  const right = wrap.scrollLeft + wrap.clientWidth;
-  const hidden = [...wrap.querySelectorAll("#grid thead th")].filter((th) => th.offsetLeft + th.offsetWidth / 2 > right).length;
+  // Ekran konumuyla ölçülür: offsetLeft tablonun değil sayfanın kenarından sayılıyordu; geniş ekranda tablo
+  // sağ sütunda durunca taşma yokken "6 sütun daha" yazıyordu (ön test, 18 Aralık 2026).
+  const right = wrap.getBoundingClientRect().right;
+  const hidden = [...wrap.querySelectorAll("#grid thead th")].filter((th) => {
+    const r = th.getBoundingClientRect();
+    return r.left + r.width / 2 > right;
+  }).length;
   wrap.classList.toggle("more", hidden > 0);
   hint.hidden = hidden === 0;
   if (hidden) hint.textContent = `→ ${hidden} sütun daha: tabloyu yana kaydırın`;
