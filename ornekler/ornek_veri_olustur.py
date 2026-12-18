@@ -10,6 +10,7 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import random
 from datetime import date, timedelta
@@ -18,21 +19,22 @@ import pandas as pd
 
 BOLGE = ["A Blok", "B Blok", "C Blok", "Soğuk Oda"]
 VARDIYA = ["Gündüz", "Akşam", "Gece"]
-AD = ["Ali", "Ayşe", "Mehmet", "Zeynep", "Can", "Elif", "Murat", "Selin", "Emre", "Derya", "Kaan", "İrem"]
-SOYAD = ["Yılmaz", "Kaya", "Demir", "Şahin", "Çelik", "Öztürk", "Aydın", "Arslan", "Koç", "Kurt"]
+# Kişiler ortak demo evreninden gelir (Yıldız Ev & Yaşam, ysfdurak.com/sablonlar/evren; kopya ornekler/evren/evren.json):
+# Gebze ve Tuzla'nın saha personeli, vardiyası ve bağlı olduğu kişi (ekip lideri ya da vardiya amiri) evrendeki gibidir.
+EVREN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evren", "evren.json"), encoding="utf-8"))
+_K = {k["kod"]: k for k in EVREN["kisiler"]}
+SAHA = [k for k in EVREN["kisiler"] if k["depo"] in ("GBZ", "TZL") and k["rol"] in ("personel", "operator")]
+VARDIYA_ADI = {1: "Gündüz", 2: "Akşam", 3: "Gece"}
 
 
-def personel(n=40, seed=1):
-    rnd = random.Random(seed)
-    rows = []
-    for i in range(1, n + 1):
-        rows.append({
-            "Personel No": f"P{i:03d}",
-            "Ad Soyad": f"{rnd.choice(AD)} {rnd.choice(SOYAD)}",
-            "Vardiya": rnd.choice(VARDIYA),
-            "Ekip Lideri": rnd.choice(["Hasan Er", "Gül Tan", "Okan Su"]),
-        })
-    # Bilerek: listede raporda hiç görünmeyen personel var (eşleşmeyen sağ kayıt).
+def personel():
+    rows = [{
+        "Personel No": f"P{i:03d}",
+        "Ad Soyad": k["ad"],
+        "Vardiya": VARDIYA_ADI.get(k["vardiya"], "Gündüz"),
+        "Ekip Lideri": _K[k["yonetici"]]["ad"],
+    } for i, k in enumerate(SAHA, 1)]
+    # Bilerek: raporda personel listesinde olmayan numaralar var (P{len+1}-P045, eşleşmeyen sol kayıt).
     return pd.DataFrame(rows)
 
 
@@ -47,7 +49,7 @@ def toplama(gun=1, satir=1500, bicim_degisik=False):
         rows.append({
             "Tarih": d0.strftime("%d.%m.%Y"),
             "İşlem Zamanı": f"{d0:%d.%m.%Y} {saat // 60:02d}:{saat % 60:02d}",
-            # Bilerek: P041-P045 personel listesinde yok (eşleşmeyen sol kayıt).
+            # Bilerek: P038-P045 personel listesinde yok (eşleşmeyen sol kayıt; liste evrenin 37 saha personeli).
             "Personel No": f"P{rnd.randint(1, 45):03d}",
             "Bölge": rnd.choice(BOLGE) if rnd.random() > 0.02 else None,
             "Sipariş No": f"S{gun:02d}{i:05d}",
