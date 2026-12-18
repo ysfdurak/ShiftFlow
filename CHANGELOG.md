@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (motor, iki arayüz): kaynak dosyadaki "=" ile başlayan metin Excel çıktısında formüle dönüşmüyor (formül enjeksiyonu).** CSV ya da Excel hücresindeki `=cmd|' /C calc'!A0` veya `=HYPERLINK(...)` çıktı kitabında çalışan formül olarak yazılıyordu; artık veri, sütun adı, Uyarılar ve Rapor bilgisi sayfaları metin olarak yazılır. Bilerek yazılan formüller (Toplam satırındaki SUBTOTAL, "Excel'de hesaplanacak sütun") değişmedi. Test: `tests/test_on_test_18_ara.py`. (Ön test, 18 Aralık 2026.)
+- **Düzeltme (tarayıcı demosu): geniş ekranda tablo sığarken "→ 6 sütun daha" yazmıyor.** İpucu sütunların sayfa kenarına uzaklığını ölçüyordu; tablo sağ sütunda durunca bütün sütunları gizli sayıyordu. Artık ekran konumuyla ölçülür. Test: `tests/test_web_on_test_18_ara.py`. (Ön test, 18 Aralık 2026.)
 - **Düzeltme (motor): CSV adıyla verilen program ya da resim dosyası tablo sanılmıyor**, "Metin dosyası değil ya da bozuk" yazar. Excel'in "Unicode metin" (UTF-16) kaydı okunur. Binlerce kez iç içe akış dosyası ham Python hatası yerine "geçersiz JSON" der. (Hoyrat testi, 17 Aralık 2026.)
 
 ## 3.14.0 — 2026-12-15 (masaüstü ve tarayıcı demosu eşitlendi)
