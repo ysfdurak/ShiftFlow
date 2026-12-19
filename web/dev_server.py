@@ -40,8 +40,16 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _yabanci(self) -> bool:
+        """Başka kökenden gelen istek (ör. açık bir web sayfasının bu sunucuya form/fetch göndermesi).
+        text/plain POST ön uçuş istemez; köken denetimi olmadan komut çalışıyordu (tur 2, 19 Aralık 2026)."""
+        origin = self.headers.get("Origin")
+        return origin is not None and origin != f"http://{self.headers.get('Host', '')}"
+
     def do_POST(self):
         u = urlparse(self.path)
+        if self._yabanci():
+            return self._send(b"{}", code=403)
         n = int(self.headers.get("Content-Length") or 0)
         data = self.rfile.read(n)
         if u.path == "/api":
@@ -61,7 +69,9 @@ class Handler(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/get":
             path = os.path.abspath(parse_qs(u.query)["path"][0])
-            if not path.startswith(os.path.abspath(os.environ["SFWEB_DIR"])):
+            kok = os.path.abspath(os.environ["SFWEB_DIR"])
+            # startswith yetmez: "<kök>x" kardeş klasörü de geçiyordu (tur 2, 19 Aralık 2026)
+            if os.path.commonpath([path, kok]) != kok:
                 return self._send(b"", code=403)
             with open(path, "rb") as f:
                 return self._send(f.read(), "application/octet-stream")
