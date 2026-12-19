@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""Ekran testleri: birim testlerinin göremediği, parçalar arasındaki sekiz hata türü.
+Kaynak: ysfdurak.com/sablonlar/ekran-testleri/ekran_testleri.py
+
+  esit      aynı sayı bütün ekranlarda aynı mı
+  dil       aynı ekranın Türkçe ve İngilizce sayıları eşit mi (çeviriye bağlı hesap, dile göre değişen varsayılan)
+  gecersiz  0, eksi, boş, gelecek tarih sessizce başka değere çevrilmiyor, kullanıcıya söyleniyor mu
+  taslak    yazılan metin yenileyince, dil ya da ekran değişince duruyor mu
+  rastgele  rastgele sırayla iş yapılırken "hep doğru olması gereken" kurallar her adımdan sonra tutuyor mu
+  duzen     her ekran telefonda (360) ve bilgisayarda: taşan yazı, tekerlekle değişen sayı, yazısız ölçek, çek/seç
+            uyuşmazlığı, içeriği örten sabit düğme
+  bos       hiç dokunulmamış form kaydedilmiyor, sonuç üretmiyor ve nedenini söylüyor mu
+  dosya     indirilen Excel/CSV'de sayı metin olarak yazılmamış, undefined/NaN sızmamış mı
+
+Kullanım: python3 ekran_testleri.py --adres http://127.0.0.1:8000/ --ayar tests/ekran.json [--yalniz dil]
+Ayar dosyasının biçimi README.md'de. Bulgu varsa çıkış kodu 1, ayar hatasında 2.
+"""
+import argparse
+import collections
+import html
+import json
+import random
+import re
+import sys
+import zipfile
+
+try:
+    from playwright.sync_api import Error, sync_playwright
+except ImportError:   # sayı okuma testleri Playwright olmadan da koşar
+    Error = sync_playwright = None
+
+UYARI = r"^(hata|error)\b|geçersiz|zorunlu|gerekli|boş (bırak|ol)|doldur|required|olmalı|olamaz|arası|en az|en çok|en fazla|seç|gir(in|iniz)?\b|yaz(ın|ınız)?\b|artır|invalid|must|between|at least|at most|enter|cannot"
+SAYI = re.compile(r"(?<![\w.,:/-])[-−+]?\d[\d.,]*")
+SAAT_TARIH = re.compile(r"\b\d{1,2}:\d{2}(:\d{2})?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b")
+TURLER = ("esit", "dil", "gecersiz", "taslak", "rastgele", "duzen", "bos", "dosya")
+METIN = "() => document.body.innerText"
+CEK = r"foto\w* çek|video çek|kamera(yı|yla)? (aç|çek)|take (a )?(photo|picture)|open camera"
+SEC = r"(foto|video|görsel|resim|dosya)\w* (seç|yükle)|galeri|(choose|select|upload) (a |from )?(photo|image|picture|file|video|gallery)"
+SIZINTI = re.compile(r"\b(undefined|NaN|null)\b|\[object Object\]|#(REF|NAME|VALUE|DIV/0)[!?]?")
+
+# Ekranda kalmış boş değer ve çalışma notu (Aralık 2026: Kalkan'da çıplak "null", Zimmet'te "[doğrulanacak: …]").
+ARTIK = re.compile(SIZINTI.pattern + r"|\[(doğrulanacak|yapılacak|taslak|to be|tbd)[^\]]*\]|\b(TODO|FIXME|lorem ipsum)\b", re.I)
+
+# Görünen öğelerden yazısı ekranın sağından taşan ya da kendi kutusunda kesilenler. Bilerek yana kayan kutular (overflow auto)
+# ve üç noktayla kısaltılanlar (text-overflow: ellipsis, title ile) sayılmaz.
+TASMA = """h => {
+  const gor = e => e.checkVisibility ? e.checkVisibility({visibilityProperty: true, opacityProperty: true}) : e.offsetParent;
+  const kayar = e => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return true; return false };
+  const ad = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList[0] ? '.' + e.classList[0] : '')) + ' "' + (e.innerText || e.value || '').trim().replace(/\\s+/g, ' ').slice(0, 30) + '"';
+  const bul = [];
+  for (const e of document.body.querySelectorAll('*')) {
+    if (e.closest('svg, script, style, template') || (h && e.closest(h)) || !gor(e)) continue;
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (r.width < 2 || r.height < 2 || !(e.innerText || '').trim() && !e.matches('input, select, textarea, button, img')) continue;
+    const sag = r.right > innerWidth + 1 && r.left < innerWidth && s.position !== 'fixed' && !kayar(e);
+    const kes = e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0 && s.display !== 'inline' && !/auto|scroll/.test(s.overflowX)
+      && s.textOverflow !== 'ellipsis' && !e.matches('input, select, textarea') && !kayar(e)
+      && !(s.overflowX === 'visible' && [...e.querySelectorAll('*')].some(x => /auto|scroll/.test(getComputedStyle(x).overflowX) && x.getBoundingClientRect().right > r.right));   // kenara kadar uzatılmış kaydırma kutusu
+    if (sag || kes) bul.push([e, ad(e) + (sag ? ' ekrandan ' + Math.round(r.right - innerWidth) : ' kutusundan ' + (e.scrollWidth - e.clientWidth)) + ' px taşıyor']);
+  }
+  return bul.filter(([e]) => !bul.some(([x]) => x !== e && e.contains(x))).map(x => x[1]);   // kapsayanı değil, taşanın kendisini söyle
+}"""
+# Seçim listesindeki çıplak rakam ("3") neyin 3'ü olduğunu söylemez; ölçeğin en az bir değerinde yazı varsa hepsinde aranır.
+OLCEK = """h => [...document.querySelectorAll('select')].filter(s => !(h && s.closest(h))).map(s => {
+  const o = [...s.options].filter(x => x.value !== '').map(x => x.text.trim()), c = o.filter(x => /^[\\d.,]+$/.test(x));
+  return c.length && c.length < o.length ? (s.id || s.name || s.getAttribute('aria-label') || Object.values(s.dataset).join('.') || 'liste') + ': ' + c.slice(0, 4).join(', ') : null;
+}).filter(Boolean)"""
+# capture olan alan telefonda yalnız kamerayı açar: çoklu seçim işe yaramaz, yanında galeri yolu yoksa eldeki fotoğraf eklenemez.
+KAMERA = """() => { const g = [...document.querySelectorAll('input[type=file][capture]')], d = [...document.querySelectorAll('input[type=file]:not([capture])')];
+  const yer = e => e.closest('section, form, dialog, [role=dialog], main') || document.body, ad = e => e.id ? '#' + e.id : 'dosya alanı';
+  return g.flatMap(e => [e.multiple && ad(e) + ' kamerayı açıyor ama çoklu seçim bekliyor', !d.some(x => yer(x) === yer(e) && /image|\\*/.test(x.accept || '*')) && ad(e) + ' yalnız kamerayı açıyor, galeriden seçme yolu yok']).filter(Boolean) }"""
+# Sayfanın en altında sabit bir öğenin altında kalan düğme, alan ya da yazıya kullanıcı hiç ulaşamaz.
+ORTEN = """h => { const sabit = e => { for (let x = e; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).position === 'fixed') return x; return null };
+  const bul = new Set();
+  for (const e of document.querySelectorAll('button, a[href], input, select, textarea, label, p, td, li')) {
+    if (sabit(e) || (h && e.closest(h)) || e.closest('[inert], [aria-hidden=true]')) continue;
+    const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (r.width < 2 || r.height < 2 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+    if (!e.matches('button, input, select, textarea') && !(e.innerText || '').trim()) continue;
+    const u = document.elementFromPoint(x, y), s = u && sabit(u);
+    if (s && !s.matches('dialog, [role=dialog], [aria-modal=true]')) bul.add((s.id ? '#' + s.id : s.tagName.toLowerCase() + (s.classList[0] ? '.' + s.classList[0] : '')) + ' şunu örtüyor: "' + (e.innerText || e.value || e.id || e.tagName).trim().slice(0, 30) + '"');
+  }
+  return [...bul] }"""
+
+
+def sayi(yazi, dil):
+    """'1.234,5' (tr) ve '1,234.5' (en) aynı sayıdır."""
+    t = yazi.strip(".,").replace("−", "-").lstrip("+")
+    t = t.replace(",", "") if dil == "en" else t.replace(".", "").replace(",", ".")
+    try:
+        return round(float(t), 4)
+    except ValueError:
+        return None
+
+
+def sayilar(metin, dil, yoksay=()):
+    for d in yoksay:
+        metin = re.sub(d, " ", metin)
+    metin = SAAT_TARIH.sub(" ", metin)
+    metin = re.sub(r"(?<!\w)([-−+])\s?%\s?(?=\d)", r"\1", metin)   # Türkçe "-%7" ile İngilizce "-7%" aynı sayıdır
+    return collections.Counter(s for m in SAYI.finditer(metin) if (s := sayi(m[0], dil)) is not None)
+
+
+def dosya_sorunlari(yol, ad, metin_kalsin=()):
+    """Excel'de metin olarak duran sayı toplanmaz, hücrede yeşil üçgen çıkar. Kod, sipariş no gibi bilerek metin olan
+    hücreler metin_kalsin ile (metne uyan desen) bırakılır; başında sıfır olan ve 11 haneden uzun sayılar zaten koddur."""
+    if not ad.lower().endswith((".xlsx", ".xlsm")):
+        with open(yol, encoding="utf-8-sig", errors="replace") as f:
+            metin = f.read()
+        return (["dosya boş"] if not metin.strip() else []) + [f"değer yerine {m} yazıyor" for m in sorted({m[0] for m in SIZINTI.finditer(metin)})]
+    sorun = []
+    with zipfile.ZipFile(yol) as z:
+        coz = lambda x: html.unescape("".join(re.findall(r"<t(?: [^>]*)?>([^<]*)</t>", x)))
+        ortak = [coz(x) for x in re.findall(r"<si>(.*?)</si>", z.read("xl/sharedStrings.xml").decode("utf-8"), re.S)] if "xl/sharedStrings.xml" in z.namelist() else []
+        for sayfa in sorted(n for n in z.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)):
+            metinsel = []
+            for oz, ic in re.findall(r"<c ([^>/]*)>(.*?)</c>", z.read(sayfa).decode("utf-8"), re.S):
+                tur, yer = re.search(r'\bt="(\w+)"', oz), re.search(r'\br="(\w+)"', oz)
+                v = re.search(r"<v>([^<]*)</v>", ic)
+                if tur and tur[1] == "s" and v:
+                    yazi = ortak[int(v[1])]
+                elif tur and tur[1] in ("inlineStr", "str", "e"):
+                    yazi = coz(ic) or (html.unescape(v[1]) if v else "")
+                else:
+                    continue
+                yer, yazi = yer[1] if yer else "?", yazi.strip()
+                if SIZINTI.search(yazi):
+                    sorun.append(f"{yer} hücresinde {yazi[:40]!r}")
+                elif re.fullmatch(r"[-+−]?\d{1,11}([.,]\d+)?", yazi) and not re.match(r"0\d", yazi) and not any(re.search(p, yazi) for p in metin_kalsin):
+                    metinsel.append(f"{yer}={yazi}")
+            if metinsel:
+                sorun.append(f"{sayfa.split('/')[-1]}: {len(metinsel)} sayı metin olarak yazılmış ({', '.join(metinsel[:6])})")
+    return sorun
+
+
+class Kosu:
+    def __init__(self, tarayici, adres, ayar, tohum=None, adet=None):
+        self.tohum, self.adet, self.gorulen, self.oturum = tohum, adet, set(), {}
+        self.t, self.adres, self.ayar, self.bulgu, self.denenen = tarayici, adres.rstrip("/") + "/", ayar, [], 0
+        self.dil_ek = ayar.get("diller", {"tr": "?lang=tr", "en": "?lang=en"})
+        self.bekle = ayar.get("bekle_ms", 700)
+
+    def ac(self, sayfa="", dil="tr", gorunum=None, salt_okuma=False):
+        """Her deneme temiz tarayıcı bağlamında başlar."""
+        g = gorunum or self.ayar.get("gorunum", [1280, 900])
+        ortak = salt_okuma and self.ayar.get("ortak_oturum")   # yalnız bakan denetimler tek deneme alanını paylaşır (saatlik alan sınırı)
+        b = self.t.new_context(storage_state=self.oturum.get(dil) if ortak else None, viewport={"width": g[0], "height": g[1]}, locale="tr-TR" if dil == "tr" else "en-US")
+        s = b.new_page()
+        s.set_default_timeout(self.ayar.get("sure_asimi_ms", 8000))
+        s.goto(self.adres + self.ayar.get("yol", "") + self.dil_ek.get(dil, "") + sayfa)
+        s.wait_for_timeout(self.bekle)
+        if not (ortak and dil in self.oturum):
+            self.adimlar(s, self.ayar.get("hazirla", []))
+            if ortak:
+                self.oturum[dil] = b.storage_state()
+        return s
+
+    def adimlar(self, s, liste):
+        for a in liste:
+            (tur, d), = a.items()
+            if tur == "tikla":
+                s.locator(d).first.click()
+            elif tur == "yaz":
+                s.locator(d[0]).first.fill(d[1])
+            elif tur == "sec":
+                s.locator(d[0]).first.select_option(d[1])
+            elif tur == "isaretle":
+                s.locator(d).first.check()
+            elif tur == "git":
+                s.evaluate("h => { location.hash = h }", d)
+            elif tur == "js":
+                try:
+                    s.evaluate(d)
+                except Error as e:   # sayfayı yenileyen adım kendi bağlamını kapatır: hata değil, yeni sayfa beklenir
+                    if "Execution context was destroyed" not in str(e):
+                        raise
+                    s.wait_for_load_state()
+            elif tur == "ac_hepsi":
+                s.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
+            elif tur == "bekle":
+                s.wait_for_timeout(d)
+                continue
+            else:
+                raise ValueError(f"bilinmeyen adım: {tur}")
+            s.wait_for_timeout(self.ayar.get("adim_ms", 250))
+
+    def ekle(self, tur, ad, ileti):
+        self.bulgu.append(f"[{tur}] {ad}: {ileti}")
+
+    def esit(self, k):
+        degerler = {}
+        for y in k["kaynaklar"]:
+            s = self.ac(y.get("sayfa", ""))
+            self.adimlar(s, y.get("adimlar", []))
+            ad = y.get("ad") or y.get("sayfa") or "açılış"
+            if "js" in y:
+                v = s.evaluate(y["js"])
+            else:
+                m = re.search(y["desen"], s.evaluate(METIN))
+                v = sayi(m[1], "tr") if m else None
+            s.context.close()
+            if v is None:
+                return self.ekle("esit", k["ad"], f"{ad}: değer ekranda bulunamadı")
+            degerler[ad] = float(v)
+        if max(degerler.values()) - min(degerler.values()) > k.get("tolerans", 0):
+            self.ekle("esit", k["ad"], " ≠ ".join(f"{a} {v:g}" for a, v in degerler.items()))
+
+    def dil(self, k):
+        k = {"sayfa": k} if isinstance(k, str) else k
+        sonuc = {}
+        for d in ("tr", "en"):
+            s = self.ac(k.get("sayfa", ""), d, salt_okuma=True)
+            self.adimlar(s, k.get("adimlar", []))
+            s.wait_for_timeout(k.get("bekle", 0))
+            sonuc[d] = sayilar(s.evaluate(METIN), d, self.ayar.get("dil_yoksay", []) + k.get("yoksay", []))
+            s.context.close()
+        if not sonuc["tr"]:
+            return self.ekle("dil", k.get("sayfa", ""), "Türkçe ekranda hiç sayı yok; sayfa açılmamış olabilir")
+        tr, en = sonuc["tr"] - sonuc["en"], sonuc["en"] - sonuc["tr"]
+        if sum(tr.values()) + sum(en.values()) > k.get("izin", 0):
+            yaz = lambda c: ", ".join(f"{v:g}" + (f"×{n}" if n > 1 else "") for v, n in sorted(c.items())[:12]) or "yok"
+            self.ekle("dil", k.get("ad") or k.get("sayfa") or "açılış", f"yalnız Türkçede: {yaz(tr)} · yalnız İngilizcede: {yaz(en)}")
+
+    def gecersiz(self, k):
+        for deger in k["degerler"]:
+            s = self.ac(k.get("sayfa", ""))
+            self.adimlar(s, k.get("adimlar", []))
+            onceki = set(s.evaluate(METIN).splitlines())
+            alan = s.locator(k["alan"]).first
+            # :invalid yetmez: min="1" olan alana 0 yazılınca alan geçersizdir ama form gönderilmezse kimseye söylenmez.
+            # Tarayıcının balonu yalnız "invalid" olayı doğunca görünür.
+            s.evaluate("() => { window.__balon = 0; document.addEventListener('invalid', () => window.__balon++, true) }")
+            alan.fill(deger)
+            if "gonder" in k:
+                s.locator(k["gonder"]).first.click()
+            else:
+                alan.press("Tab")
+            s.wait_for_timeout(k.get("bekle", self.bekle))
+            tarayici = s.evaluate("() => window.__balon > 0") or (
+                alan.count() and alan.get_attribute("aria-invalid") == "true")
+            yeni = [x for x in s.evaluate(METIN).splitlines() if x.strip() and x not in onceki]
+            if not tarayici and not any(re.search(k.get("uyari", UYARI), x, re.I) for x in yeni):
+                self.ekle("gecersiz", k["ad"], f"{deger!r} uyarısız kabul edildi; ekranda değişen: {(' | '.join(yeni) or 'hiçbir şey')[:160]}")
+            s.context.close()
+
+    def taslak(self, k):
+        for olay in k.get("olaylar", ["yenile", "dil"]):
+            s = self.ac(k.get("sayfa", ""))
+            s.on("dialog", lambda d: d.accept())
+            self.adimlar(s, k.get("adimlar", []))
+            uyardi = []
+            s.on("dialog", lambda d: uyardi.append(d.type))
+            alan = s.locator(k["alan"]).first
+            alan.click()
+            s.keyboard.type(k["deger"])
+            s.wait_for_timeout(k.get("bekle", self.bekle))
+            if olay == "yenile":
+                s.reload()
+            elif olay == "dil":
+                s.locator(self.ayar["dil_dugmesi"]).first.click()
+            else:
+                self.adimlar(s, k["olay_adimlari"][olay])
+            s.wait_for_timeout(self.bekle)
+            self.adimlar(s, k.get("geri_don", []))
+            alan = s.locator(k["alan"]).first
+            v = alan.evaluate("e => e.value ?? e.innerText") if alan.count() else None
+            if v != k["deger"] and not uyardi:   # sormak da kabul: kullanıcı kaybı bilerek seçer
+                self.ekle("taslak", k["ad"], f"'{olay}' sonrası yazılan kayboldu (alan: {v!r})")
+            s.context.close()
+
+    def rastgele(self, k):
+        """Eylemler tohumlu sırayla; js eylemleri window.__r() ile aynı tohumdan sayı alır, bulgu aynen tekrarlanır."""
+        tohum = self.tohum or k.get("tohum", 7)
+        r = random.Random(tohum)
+        s = self.ac(k.get("sayfa", ""))
+        s.on("dialog", lambda d: d.accept())
+        yapilan, bozulan, basarisiz = [], set(), collections.Counter()
+        agirlik = [e.get("agirlik", 1) for e in k["eylemler"]]
+        for adim in range((self.adet or k.get("adet", 25)) + 1):
+            if adim:   # 0. adım: kurallar hiç iş yapılmadan önce de tutmalı
+                e = r.choices(k["eylemler"], agirlik)[0]
+                s.evaluate("t => { let x = t; window.__r = n => { x = (x * 48271) % 2147483647; return x % n } }", r.randrange(1, 2 ** 31 - 1))
+                try:
+                    sonuc = s.evaluate(e["js"]) if "js" in e else self.adimlar(s, e["adimlar"])
+                    yapilan.append(e["ad"] + (f" ({sonuc})" if sonuc else ""))
+                except Error:   # o an yapılamayan iş olağandır; hiç yapılamıyorsa aşağıda bulgu olur
+                    basarisiz[e["ad"]] += 1
+                    continue
+            for kural in k["kurallar"]:
+                v = s.evaluate(kural["js"])
+                if v is not True and kural["ad"] not in bozulan:
+                    bozulan.add(kural["ad"])
+                    self.ekle("rastgele", kural["ad"], f"{v} · tohum {tohum}, adım {adim}: " + (" → ".join(yapilan[-6:]) or "daha iş yapılmadan"))
+        tam = {a for a, n in basarisiz.items() if not any(y.startswith(a) for y in yapilan)}
+        if tam:
+            self.ekle("rastgele", "eylem hiç yapılamadı", ", ".join(sorted(tam)))
+        s.context.close()
+
+    def duzen(self, k):
+        """Bir ekranı iki dilde ve iki genişlikte gezer. Ayarda yalnız sayfa yazmak yeter."""
+        k = {"sayfa": k} if isinstance(k, str) else k
+        ad, haric = k.get("ad") or k.get("sayfa") or "açılış", k.get("haric", self.ayar.get("duzen_haric", ""))
+        for d in k.get("diller", self.ayar.get("duzen_diller", list(self.dil_ek))):
+            for en, boy in k.get("gorunumler", [[360, 780], [1366, 900]]):
+                s = self.ac(k.get("sayfa", ""), d, (en, boy), True)
+                s.on("dialog", lambda p: p.accept())
+                self.adimlar(s, k.get("adimlar", []))
+                bulunan = [("taşma", x) for x in s.evaluate(TASMA, haric)] + [("kamera", x) for x in s.evaluate(KAMERA)]
+                bulunan += [("ekranda kalmış artık", x) for x in sorted({m[0] for m in ARTIK.finditer(s.evaluate(METIN))})]
+                bulunan += [("yazısız ölçek değeri", x) for x in s.evaluate(OLCEK, k.get("olcek_haric", self.ayar.get("olcek_haric", "")))]
+                bulunan += [("tekerlekle değişen sayı", x) for x in self.tekerlek(s, haric)]
+                s.evaluate("() => { document.activeElement.blur(); scrollTo(0, document.documentElement.scrollHeight) }")
+                s.wait_for_timeout(120)
+                orten = s.evaluate(ORTEN, haric)
+                if orten:   # birkaç saniyede kaybolan bildirim örtmüş sayılmaz
+                    s.wait_for_timeout(6000)
+                    orten = [x for x in s.evaluate(ORTEN, haric) if x in orten]
+                bulunan += [("örtülen içerik", x) for x in orten]
+                if en <= 500:
+                    bulunan += [("çek/seç", x) for x in self.cek_sec(s)]
+                s.context.close()
+                yeni = collections.defaultdict(list)
+                for tur, ileti in bulunan:   # aynı öğenin aynı sorunu başka ekran, dil ya da genişlikte yeniden yazılmaz
+                    oz = (tur, ad if tur == "taşma" else "", re.sub(r'"[^"]*"|\d+(\.\d+)?', "", ileti) if tur != "yazısız ölçek değeri" else ileti)
+                    if oz not in self.gorulen:
+                        self.gorulen.add(oz)
+                        yeni[tur].append(ileti)
+                for tur, x in yeni.items():
+                    self.ekle("duzen", ad, f"{tur} ({d}, {en} px): " + " · ".join(x[:4]) + (f" · ve {len(x) - 4} öğe daha" if len(x) > 4 else ""))
+
+    def tekerlek(self, s, haric):
+        """Sayı alanı odaktayken sayfayı kaydıran kullanıcı, yazdığı değeri fark etmeden değiştirmemeli."""
+        bozuk = []
+        for a in s.locator("input[type=number]:visible").all()[:12]:
+            try:
+                if a.evaluate("(e, h) => e.disabled || e.readOnly || !!(h && e.closest(h))", haric):
+                    continue
+                a.scroll_into_view_if_needed(timeout=1500)
+                eski = a.input_value()
+                a.evaluate("e => { const x = Number(e.min || 0), y = Number(e.max || x + 10); if (e.value === '') { e.value = Math.round((x + y) / 2) } e.focus({preventScroll: true}) }")
+                once = a.input_value()
+                a.hover(timeout=1500)
+                s.mouse.wheel(0, 120)
+                s.wait_for_timeout(60)
+                if a.input_value() != once:
+                    bozuk.append(a.evaluate("e => e.id ? '#' + e.id : e.getAttribute('aria-label') || e.name || Object.values(e.dataset).join('.')") + f": {once} → {a.input_value()}")
+                a.evaluate("(e, v) => { e.value = v }", eski)
+            except Error:   # alan o sırada yeniden çizilmiş ya da örtülü: örtülme ayrıca denetleniyor
+                continue
+        return bozuk
+
+    def cek_sec(self, s):
+        sorun = []
+        for d in s.locator("button:visible, label:visible, [role=button]:visible").all():
+            try:
+                yazi = " ".join(d.inner_text(timeout=1000).split())
+                cek, sec = re.search(CEK, yazi, re.I), re.search(SEC, yazi, re.I)
+                if len(yazi) > 60 or bool(cek) == bool(sec):
+                    continue
+                with s.expect_file_chooser(timeout=1200) as f:
+                    d.click(timeout=1000)
+                kamera = f.value.element.get_attribute("capture") is not None
+                if kamera != bool(cek):
+                    sorun.append(f"\"{yazi}\" {'kamerayı' if kamera else 'dosya seçiciyi'} açıyor")
+            except Error:   # dosya alanı açmayan düğme (ör. kendi kamera ekranı): bu kuralın konusu değil
+                continue
+        return sorun
+
+    def bos(self, k):
+        s = self.ac(k.get("sayfa", ""))
+        s.on("dialog", lambda d: d.accept())
+        self.adimlar(s, k.get("adimlar", []))
+        oku = lambda: json.dumps(s.evaluate(k["degismez"]), sort_keys=True)
+        onceki, once = set(s.evaluate(METIN).splitlines()), oku()
+        s.evaluate("() => { window.__balon = 0; document.addEventListener('invalid', () => window.__balon++, true) }")
+        g = s.locator(k["gonder"]).first
+        kapali = g.is_disabled()
+        if not kapali:
+            g.click()
+        s.wait_for_timeout(k.get("bekle", self.bekle))
+        sonra = oku()
+        if sonra != once:
+            self.ekle("bos", k["ad"], f"hiç dokunulmadan kaydedildi ya da sonuç üretti: {once[:60]} → {sonra[:60]}")
+        yeni = [x for x in s.evaluate(METIN).splitlines() if x.strip() and x not in onceki]
+        if sonra == once and not kapali and not s.evaluate("() => window.__balon > 0") and not any(re.search(k.get("uyari", UYARI), x, re.I) for x in yeni):
+            self.ekle("bos", k["ad"], "kaydetmedi ama nedenini de söylemedi")
+        s.context.close()
+
+    def dosya(self, k):
+        for d in k.get("diller", list(self.dil_ek)):
+            s = self.ac(k.get("sayfa", ""), d)
+            s.on("dialog", lambda p: p.accept())
+            self.adimlar(s, k.get("adimlar", []))
+            with s.expect_download(timeout=k.get("sure_ms", 30000)) as f:
+                s.locator(k["indir"]).first.click()
+            ad, yol = f.value.suggested_filename, f.value.path()
+            for x in dosya_sorunlari(yol, ad, k.get("metin_kalsin", [])):
+                self.ekle("dosya", k["ad"], f"{d} · {ad}: {x}")
+            s.context.close()
+
+    def kos(self, yalniz=None):
+        for tur in TURLER:
+            if yalniz and tur != yalniz:
+                continue
+            for k in self.ayar.get(tur, []):
+                self.denenen += 1
+                try:
+                    getattr(self, tur)(k)
+                except Error as e:   # adım tamamlanamadı: ekran değişmiş ya da bozulmuş, sessiz geçilmez
+                    self.ekle(tur, k if isinstance(k, str) else k.get("ad", k.get("sayfa", "?")), "adım tamamlanamadı: " + str(e).splitlines()[0])
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--adres", required=True)
+    a.add_argument("--ayar", required=True)
+    a.add_argument("--yalniz", choices=TURLER)
+    a.add_argument("--tohum", type=int, help="rastgele bölümünün tohumu (gecede tarih verilir)")
+    a.add_argument("--adet", type=int, help="rastgele bölümünün adım sayısı")
+    a = a.parse_args()
+    with open(a.ayar, encoding="utf-8") as f:
+        ayar = json.load(f)
+    eksik = [t for t in ([a.yalniz] if a.yalniz else TURLER) if not ayar.get(t) and t not in ayar.get("yok", {})]
+    if eksik:
+        print(f"Ayar eksik: {', '.join(eksik)}. Denetim yazın ya da \"yok\" altında nedenini belirtin.")
+        return 2
+    with sync_playwright() as p:
+        t = p.chromium.launch()
+        k = Kosu(t, a.adres, ayar, a.tohum, a.adet)
+        k.kos(a.yalniz)
+        t.close()
+    for b in k.bulgu:
+        print("BULGU", b)
+    print(f"ÖZET {k.denenen} denetim · {len(k.bulgu)} bulgu")
+    return 1 if k.bulgu else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
