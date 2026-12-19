@@ -1,5 +1,5 @@
 {
- "_not": "Ortak ekran testi (ysfdurak.com/sablonlar/ekran-testleri). web.yml geliştirme sunucusuyla (web/dev_server.py, ?dev=1) koşturur. Adım formları, geri al ve iki dil akışı web/e2e_test.py'de.",
+ "_not": "Ortak ekran testi (ysfdurak.com/sablonlar/ekran-testleri). web.yml geliştirme sunucusuyla (web/dev_server.py, ?dev=1) koşturur. Adım formları, geri al ve iki dil akışı web/e2e_test.py'de. Geliştirme sunucusunda oturum ortaktır; dil denetimi bu yüzden aynı veri kümesini açıkça seçer.",
  "diller": {
   "tr": "?dev=1&lang=tr",
   "en": "?dev=1&lang=en"
@@ -51,17 +51,24 @@
  ],
  "dil": [
   {
-   "ad": "Örnek akış",
+   "ad": "Örnek akış · Bölge özeti",
    "adimlar": [
     {
      "tikla": "[data-act=demo]"
     },
     {
+     "bekle": 2500
+    },
+    {
+     "tikla": ".ds-pick:has-text('Bölge özeti')"
+    },
+    {
      "bekle": 1500
     }
    ],
+   "bekle": 1500,
    "yoksay": [
-    "\\d{2}[.:]\\d{2}([.:]\\d{2,4})?"
+    "\\b\\d+\\.\\d+\\.\\d+\\b"
    ]
   }
  ],
