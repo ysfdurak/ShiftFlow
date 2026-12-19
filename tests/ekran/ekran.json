@@ -1,0 +1,89 @@
+{
+ "_not": "Ortak ekran testi (ysfdurak.com/sablonlar/ekran-testleri). web.yml geliştirme sunucusuyla (web/dev_server.py, ?dev=1) koşturur. Adım formları, geri al ve iki dil akışı web/e2e_test.py'de.",
+ "diller": {
+  "tr": "?dev=1&lang=tr",
+  "en": "?dev=1&lang=en"
+ },
+ "bekle_ms": 2500,
+ "duzen": [
+  {
+   "ad": "giriş"
+  },
+  {
+   "ad": "boş başla",
+   "adimlar": [
+    {
+     "tikla": "[data-act=sample]"
+    },
+    {
+     "bekle": 1000
+    }
+   ]
+  },
+  {
+   "ad": "örnek akış",
+   "adimlar": [
+    {
+     "tikla": "[data-act=demo]"
+    },
+    {
+     "bekle": 1500
+    }
+   ]
+  },
+  {
+   "ad": "örnek akış · adım ekle menüsü",
+   "adimlar": [
+    {
+     "tikla": "[data-act=demo]"
+    },
+    {
+     "bekle": 1500
+    },
+    {
+     "tikla": "[data-act=add-menu]"
+    },
+    {
+     "bekle": 400
+    }
+   ]
+  }
+ ],
+ "dil": [
+  {
+   "ad": "Örnek akış",
+   "adimlar": [
+    {
+     "tikla": "[data-act=demo]"
+    },
+    {
+     "bekle": 1500
+    }
+   ],
+   "yoksay": [
+    "\\d{2}[.:]\\d{2}([.:]\\d{2,4})?"
+   ]
+  }
+ ],
+ "dosya": [
+  {
+   "ad": "Excel'e aktar (örnek akış)",
+   "adimlar": [
+    {
+     "tikla": "[data-act=demo]"
+    },
+    {
+     "bekle": 1500
+    }
+   ],
+   "indir": "[data-act=export]"
+  }
+ ],
+ "yok": {
+  "esit": "Önizleme, uyarı ve Excel sayılarının eşitliği motor testlerinde (tests/, 520+ test) ve web/e2e_test.py'de.",
+  "gecersiz": "Adım formlarının geçersiz değer iletileri web/e2e_test.py ve tests/test_*form* testlerinde.",
+  "taslak": "Akış her adımda oturuma yazılır; yenileme ve dil değişimi web/e2e_test.py'de.",
+  "bos": "Kaydedilen form yok: adım formları 'Uygula' ile çalışır, boş form iletisi web/e2e_test.py'de.",
+  "rastgele": "Tohumlu rastgele yürüyüş haftalık hoyrat testinde (hoyrat.yml, maymun bölümü)."
+ }
+}

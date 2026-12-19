@@ -57,6 +57,10 @@ TASMA = """h => {
       && s.textOverflow !== 'ellipsis' && !e.matches('input, select, textarea') && !kayar(e)
       && !(s.overflowX === 'visible' && [...e.querySelectorAll('*')].some(x => /auto|scroll/.test(getComputedStyle(x).overflowX) && x.getBoundingClientRect().right > r.right));   // kenara kadar uzatılmış kaydırma kutusu
     if (sag || kes) bul.push([e, ad(e) + (sag ? ' ekrandan ' + Math.round(r.right - innerWidth) : ' kutusundan ' + (e.scrollWidth - e.clientWidth)) + ' px taşıyor']);
+    // Yazı alanı komşularının yanında ezilip okunmaz hâle gelmesin (İvme: arama kutusu 0 px'e indi, kör test). Sayı alanı ve
+    // en fazla 12 harflik kısa kod alanı (ör. "A" sınıfı) 80 px'e kadar dar olabilir.
+    if (e.matches('input[type=text], input[type=search], input[type=email], input:not([type]), textarea')
+      && r.width < (e.maxLength > 0 && e.maxLength <= 12 ? 80 : 100)) bul.push([e, ad(e) + ' yazı alanı ' + Math.round(r.width) + ' px: okunmayacak kadar dar']);
   }
   return bul.filter(([e]) => !bul.some(([x]) => x !== e && e.contains(x))).map(x => x[1]);   // kapsayanı değil, taşanın kendisini söyle
 }"""

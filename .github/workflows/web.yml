@@ -4,9 +4,9 @@ name: Tarayıcı demosu
 on:
   push:
     branches: [main]
-    paths: ["web/**", "shiftflow/**", ".github/workflows/web.yml", "wrangler.jsonc"]
+    paths: ["web/**", "shiftflow/**", "tests/ekran/**", ".github/workflows/web.yml", "wrangler.jsonc"]
   pull_request:
-    paths: ["web/**", "shiftflow/**", ".github/workflows/web.yml", "wrangler.jsonc"]
+    paths: ["web/**", "shiftflow/**", "tests/ekran/**", ".github/workflows/web.yml", "wrangler.jsonc"]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,15 @@ jobs:
         env:
           CHROME: none
         run: python web/e2e_test.py --pyodide
+      - name: Ortak ekran testi (düzen TR/EN 360 ve 1366 px, TR/EN sayı eşitliği, Excel; tests/ekran/ekran.json)
+        env:
+          PYTHONUNBUFFERED: '1'
+          SFWEB_DIR: ${{ runner.temp }}/sfweb
+        run: |
+          pip install -r requirements.txt
+          python3 web/dev_server.py 8083 > ekran-sunucu.log 2>&1 &
+          sleep 8
+          python3 tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8083/ --ayar tests/ekran/ekran.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
