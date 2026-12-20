@@ -126,6 +126,13 @@ KAYMA_DINLE = """(() => { window.__k = []; window.__l = [];
     .observe({type: 'layout-shift', buffered: true});
   new PerformanceObserver(l => { for (const e of l.getEntries()) window.__l.push({t: e.startTime, el: ad(e.element) + (e.url ? ' ' + e.url.split('/').pop().slice(0, 40) : yazi(e.element))}) })
     .observe({type: 'largest-contentful-paint', buffered: true}); })()"""
+# Ortak geri bildirim düğmesi (geri-bildirim.js, olcum.js) üst çubuğa yer tutucusuz girerse açılıştan sonra yanındakileri
+# kaydırır (20 Aralık 2026: Zimmet, Emanet, Termin; her projede ayrı CSS ile kapatılmıştı). Kural: çubukta
+# <span data-geri-bildirim-yer> olur, düğme ölçüm beklemeden oraya girer. Bu bölüm düğmenin nereye girdiğine bakar.
+GB_YER = """(() => { const k = document.querySelector('[data-geri-bildirim-dugme],[data-olcum-dugme]');
+  if (!k) return null;
+  return {yer: k.getAttribute('data-yer'), yuvada: !!k.closest('[data-geri-bildirim-yer]'), gorunur: k.getBoundingClientRect().width > 0}; })()"""
+GB_CUBUK = ("cubuk", "simge", "baglanti")
 
 
 def kayma_ayari(k):
@@ -497,7 +504,7 @@ class Kosu:
     def kayma(self, k):
         """Açılış adresini telefonda (412×823, dokunmatik; her dilde) ve masaüstünde (1280×900, ilk dil) yavaş ağ ve 4× yavaş
         işlemciyle açar. Kayma (CLS, kullanıcı girdisiyle gelenler hariç) toplamı ve LCP zamanı ölçülür; hazirla adımları
-        koşmaz (ölçülen ilk açılıştır). Ayar: {"bekle": "seçici", "cls": 0.1, "lcp": 2500, "gerekce": "…", "sayfa": "", "diller": []}."""
+        koşmaz (ölçülen ilk açılıştır). Ortak geri bildirim düğmesi üst çubuğa yer tutucusuz giriyorsa da bulgudur. Ayar: {"bekle": "seçici", "cls": 0.1, "lcp": 2500, "gerekce": "…", "sayfa": "", "diller": []}."""
         sorun = kayma_ayari(k)
         if sorun:
             return self.ekle("kayma", "ayar", sorun)
@@ -525,11 +532,22 @@ class Kosu:
                     s.wait_for_timeout(500)
                 s.wait_for_timeout(k.get("dinle_ms", 1500))   # geç gelen yazı tipi, görsel, alt bilgi kayması da sayılsın
                 kaymalar, lcpler = s.evaluate("window.__k"), s.evaluate("window.__l")
+                if s.evaluate(GB_YER):   # düğme var: yerini bulması beklenir (yükten 600 ms sonra, yavaş işlemcide daha geç)
+                    try:
+                        s.wait_for_function(GB_YER + "?.yer", timeout=10000)
+                    except Exception:
+                        pass
+                gb = s.evaluate(GB_YER)
             finally:
                 b.close()
             cls = sum(x["v"] for x in kaymalar)
             lcp = lcpler[-1] if lcpler else {"t": 0, "el": "?"}
             yer = f"{ad} ({d}, {en} px)"
+            if gb and gb["yer"] in GB_CUBUK and not gb["yuvada"]:
+                self.ekle("kayma", yer, f"geri bildirim düğmesi açılıştan sonra üst çubuğa giriyor (biçim: {gb['yer']}); yanındaki öğeler kayar. "
+                          "Çubuğa <span data-geri-bildirim-yer></span> koyun ve CSS ile 40×40 yer ayırın (sablonlar/geri-bildirim/README)")
+            elif gb and gb["yer"] == "yuva" and not gb["gorunur"]:
+                self.ekle("kayma", yer, "geri bildirim yer tutucusu bu genişlikte görünmüyor; düğme kullanıcıya hiç çıkmıyor")
             self.olcum.append(f"{yer}: CLS {cls:.3f}" + (f", LCP {lcp['t']:.0f} ms ({lcp['el']})" if tel else ""))
             if cls > cls_sinir:
                 en_buyuk = max(kaymalar, key=lambda x: x["v"])
