@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ekran testleri: birim testlerinin göremediği, parçalar arasındaki sekiz hata türü.
+"""Ekran testleri: birim testlerinin göremediği, parçalar arasındaki on hata türü.
 Kaynak: ysfdurak.com/sablonlar/ekran-testleri/ekran_testleri.py
 
   esit      aynı sayı bütün ekranlarda aynı mı
@@ -8,9 +8,12 @@ Kaynak: ysfdurak.com/sablonlar/ekran-testleri/ekran_testleri.py
   taslak    yazılan metin yenileyince, dil ya da ekran değişince duruyor mu
   rastgele  rastgele sırayla iş yapılırken "hep doğru olması gereken" kurallar her adımdan sonra tutuyor mu
   duzen     her ekran telefonda (360) ve bilgisayarda: taşan yazı, tekerlekle değişen sayı, yazısız ölçek, çek/seç
-            uyuşmazlığı, içeriği örten sabit düğme
+            uyuşmazlığı, içeriği örten sabit düğme, ekranda kalmış artık; telefonda her yazı alanına boşluksuz uzun sözcük
+  iki_sekme aynı tarayıcıda iki sekme: birinin kaydettiği, öbürünün sonraki kaydıyla siliniyor mu
   bos       hiç dokunulmamış form kaydedilmiyor, sonuç üretmiyor ve nedenini söylüyor mu
   dosya     indirilen Excel/CSV'de sayı metin olarak yazılmamış, undefined/NaN sızmamış mı
+  kayma     açılış telefonda yavaş ağ ve işlemcide: düzen kayması (CLS) ve ilk büyük içerik (LCP) sınırda mı; ayarı
+            yoksa varsayılan sınırlarla koşar (gece Lighthouse bütçesini aşacak site PR'da kırmızı olsun)
 
 Kullanım: python3 ekran_testleri.py --adres http://127.0.0.1:8000/ --ayar tests/ekran.json [--yalniz dil]
 Ayar dosyasının biçimi README.md'de. Bulgu varsa çıkış kodu 1, ayar hatasında 2.
@@ -32,19 +35,39 @@ except ImportError:   # sayı okuma testleri Playwright olmadan da koşar
 UYARI = r"^(hata|error)\b|geçersiz|zorunlu|gerekli|boş (bırak|ol)|doldur|required|olmalı|olamaz|arası|en az|en çok|en fazla|seç|gir(in|iniz)?\b|yaz(ın|ınız)?\b|artır|invalid|must|between|at least|at most|enter|cannot"
 SAYI = re.compile(r"(?<![\w.,:/-])[-−+]?\d[\d.,]*")
 SAAT_TARIH = re.compile(r"\b\d{1,2}:\d{2}(:\d{2})?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b")
-TURLER = ("esit", "dil", "gecersiz", "taslak", "rastgele", "duzen", "bos", "dosya")
+TURLER = ("esit", "dil", "gecersiz", "taslak", "rastgele", "duzen", "bos", "dosya", "iki_sekme", "kayma")
 METIN = "() => document.body.innerText"
+# Hariç tutulan alanlar (duzen_haric) gizlenip okunan sayfa yazısı (19 Aralık 2026: Sentetik'te SQL NULL'u gösteren önizleme
+# "ekranda kalmış artık" sayılıyordu; haric yalnız taşma, tekerlek ve örtmede geçerliydi).
+METIN_HARIC = """h => { if (!h) return document.body.innerText;
+  const g = [...document.querySelectorAll(h)].map(e => [e, e.style.getPropertyValue('display'), e.style.getPropertyPriority('display')]);
+  g.forEach(([e]) => e.style.setProperty('display', 'none', 'important'));
+  try { return document.body.innerText } finally { g.forEach(([e, d, o]) => d ? e.style.setProperty('display', d, o) : e.style.removeProperty('display')) } }"""
+UZUN = "W" * 600   # boşluksuz uzun sözcük: yapıştırılan adres, kod, dosya yolu (defter #38; 19 Aralık 2026'da 4 projede taşırdı)
+# Görünen her yazı alanına uzun sözcüğü kullanıcı yazmış gibi koyar (olaylarıyla; maxlength kadar). Gönderme, Enter yok.
+UZUN_YAZ = """([h, v]) => { let n = 0;
+  for (const e of document.querySelectorAll('input, textarea')) {
+    if (!/^(text|search|email|url|tel|)$/.test(e.getAttribute('type') || '') && e.tagName === 'INPUT' || e.disabled || e.readOnly || (h && e.closest(h))) continue;
+    const st = getComputedStyle(e);
+    if (!(e.checkVisibility ? e.checkVisibility() : e.offsetParent) || /rect\\(0/.test(st.clip) || /inset\\(50%|circle\\(0/.test(st.clipPath)) continue;
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, e.maxLength > 0 ? v.slice(0, e.maxLength) : v);
+    for (const o of ['input', 'change']) e.dispatchEvent(new Event(o, {bubbles: true}));
+    n++ }
+  return n }"""
 CEK = r"foto\w* çek|video çek|kamera(yı|yla)? (aç|çek)|take (a )?(photo|picture)|open camera"
 SEC = r"(foto|video|görsel|resim|dosya)\w* (seç|yükle)|galeri|(choose|select|upload) (a |from )?(photo|image|picture|file|video|gallery)"
 SIZINTI = re.compile(r"\b(undefined|NaN|null)\b|\[object Object\]|#(REF|NAME|VALUE|DIV/0)[!?]?")
 
 # Ekranda kalmış boş değer ve çalışma notu (Aralık 2026: Kalkan'da çıplak "null", Zimmet'te "[doğrulanacak: …]").
-ARTIK = re.compile(SIZINTI.pattern + r"|\[(doğrulanacak|yapılacak|taslak|to be|tbd)[^\]]*\]|\b(TODO|FIXME|lorem ipsum)\b", re.I)
+# Boş değer küçük harfle aranır: büyük harfli NULL bir SQL sözcüğüdür (Kesit SQL'de "NULL: bilinmeyen değer" dersi, 19 Aralık 2026).
+ARTIK = re.compile("(?-i:" + SIZINTI.pattern + r")|\[(doğrulanacak|yapılacak|taslak|to be|tbd)[^\]]*\]|\b(TODO|FIXME|lorem ipsum)\b", re.I)
 
 # Görünen öğelerden yazısı ekranın sağından taşan ya da kendi kutusunda kesilenler. Bilerek yana kayan kutular (overflow auto)
 # ve üç noktayla kısaltılanlar (text-overflow: ellipsis, title ile) sayılmaz.
 TASMA = """h => {
-  const gor = e => e.checkVisibility ? e.checkVisibility({visibilityProperty: true, opacityProperty: true}) : e.offsetParent;
+  // Ekran okuyucuya ayrılmış (sr-only: clip ya da clip-path ile görünmez kırpılmış) öğe gözle görülmez, sayılmaz (19 Aralık 2026, Kesit Python)
+  const kirpik = e => { const s = getComputedStyle(e); return /rect\\(0/.test(s.clip) || /inset\\(50%|circle\\(0/.test(s.clipPath) };
+  const gor = e => (e.checkVisibility ? e.checkVisibility({visibilityProperty: true, opacityProperty: true}) : e.offsetParent) && !kirpik(e);
   const kayar = e => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return true; return false };
   const ad = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList[0] ? '.' + e.classList[0] : '')) + ' "' + (e.innerText || e.value || '').trim().replace(/\\s+/g, ' ').slice(0, 30) + '"';
   const bul = [];
@@ -78,6 +101,8 @@ ORTEN = """h => { const sabit = e => { for (let x = e; x && x !== document.body;
   const bul = new Set();
   for (const e of document.querySelectorAll('button, a[href], input, select, textarea, label, p, td, li')) {
     if (sabit(e) || (h && e.closest(h)) || e.closest('[inert], [aria-hidden=true]')) continue;
+    // Kapalı <details> içindeki öğe çizilmez ama konumu vardır; örtülmüş sayılmaz (19 Aralık 2026, Kesit SQL Yolum'da yanlış alarm)
+    if (e.checkVisibility && !e.checkVisibility({contentVisibilityAuto: true, visibilityProperty: true})) continue;
     const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (r.width < 2 || r.height < 2 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
     if (!e.matches('button, input, select, textarea') && !(e.innerText || '').trim()) continue;
@@ -85,6 +110,32 @@ ORTEN = """h => { const sabit = e => { for (let x = e; x && x !== document.body;
     if (s && !s.matches('dialog, [role=dialog], [aria-modal=true]')) bul.add((s.id ? '#' + s.id : s.tagName.toLowerCase() + (s.classList[0] ? '.' + s.classList[0] : '')) + ' şunu örtüyor: "' + (e.innerText || e.value || e.id || e.tagName).trim().slice(0, 30) + '"');
   }
   return [...bul] }"""
+
+
+# Açılış ölçümü (kayma bölümü). Beş projede elle yazılmış kayma_testi.py'lerin ortak hâli (20 Aralık 2026: Teşvik CLS 0,256,
+# İvme LCP 4736 ms gece bütçesini aştı; PR'da koruma yoktu). Değerler Lighthouse'un telefon ayarına yakın ama ondan hafif:
+# sıkıştırma ve CDN yok, yavaşlatma kaba. Bu yüzden sınırlar gece bütçesinin (CLS 0,25, LCP 4000 ms) altında tutulur.
+KAYMA_CLS, KAYMA_LCP = 0.1, 2500
+KAYMA_AG = {"offline": False, "latency": 150, "downloadThroughput": 1600 * 128, "uploadThroughput": 96000}   # 1,6 Mbit/s
+KAYMA_ISLEMCI = 4
+KAYMA_DINLE = """(() => { window.__k = []; window.__l = [];
+  const ad = n => !n || !n.tagName ? (n && n.nodeName || '?') : n.tagName.toLowerCase() + (n.id ? '#' + n.id : n.classList[0] ? '.' + n.classList[0] : '');
+  const yazi = n => n && n.innerText ? ' "' + n.innerText.trim().replace(/\\s+/g, ' ').slice(0, 30) + '"' : '';
+  new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__k.push({v: e.value,
+    n: (e.sources || []).map(s => ad(s.node) + ' y ' + Math.round(s.previousRect.y) + '→' + (s.currentRect.height ? Math.round(s.currentRect.y) + (s.previousRect.height !== s.currentRect.height ? ', boy ' + Math.round(s.previousRect.height) + '→' + Math.round(s.currentRect.height) : '') : 'ekran dışı'))}) })
+    .observe({type: 'layout-shift', buffered: true});
+  new PerformanceObserver(l => { for (const e of l.getEntries()) window.__l.push({t: e.startTime, el: ad(e.element) + (e.url ? ' ' + e.url.split('/').pop().slice(0, 40) : yazi(e.element))}) })
+    .observe({type: 'largest-contentful-paint', buffered: true}); })()"""
+
+
+def kayma_ayari(k):
+    """Varsayılandan gevşek sınır gerekçesiz verilemez: gece bütçesini aşan site sessizce yeşil kalmasın."""
+    if not isinstance(k, dict):
+        return "ayar bir nesne olmalı: {\"bekle\": \"#ilk-sonuc\", \"cls\": 0.1, \"lcp\": 2500, \"gerekce\": \"…\"}"
+    gevsek = [f"{a} {k[a]:g} > {v:g}" for a, v in (("cls", KAYMA_CLS), ("lcp", KAYMA_LCP)) if isinstance(k.get(a), (int, float)) and k[a] > v]
+    if gevsek and not str(k.get("gerekce", "")).strip():
+        return "varsayılandan gevşek sınır gerekçesiz (" + ", ".join(gevsek) + "); \"gerekce\" yazın ya da açılışı düzeltin"
+    return None
 
 
 def sayi(yazi, dil):
@@ -143,6 +194,7 @@ class Kosu:
         self.t, self.adres, self.ayar, self.bulgu, self.denenen = tarayici, adres.rstrip("/") + "/", ayar, [], 0
         self.dil_ek = ayar.get("diller", {"tr": "?lang=tr", "en": "?lang=en"})
         self.bekle = ayar.get("bekle_ms", 700)
+        self.olcum = []   # kayma bölümünün her ölçümü (yeşilken de yazılır: sınıra ne kadar yakın olduğu görünsün)
 
     def ac(self, sayfa="", dil="tr", gorunum=None, salt_okuma=False):
         """Her deneme temiz tarayıcı bağlamında başlar."""
@@ -255,7 +307,10 @@ class Kosu:
             uyardi = []
             s.on("dialog", lambda d: uyardi.append(d.type))
             alan = s.locator(k["alan"]).first
-            alan.click()
+            try:
+                alan.click(timeout=5000)
+            except Error:   # renklendirme katmanı (pre) üstteyse: kullanıcının tıklaması da alana gider, odak verilir
+                alan.focus()
             s.keyboard.type(k["deger"])
             s.wait_for_timeout(k.get("bekle", self.bekle))
             if olay == "yenile":
@@ -268,7 +323,7 @@ class Kosu:
             self.adimlar(s, k.get("geri_don", []))
             alan = s.locator(k["alan"]).first
             v = alan.evaluate("e => e.value ?? e.innerText") if alan.count() else None
-            if v != k["deger"] and not uyardi:   # sormak da kabul: kullanıcı kaybı bilerek seçer
+            if k["deger"] not in (v or "") and not uyardi:   # sormak da kabul; başlangıç kodu olan alanda yazılan, kodun içinde aranır
                 self.ekle("taslak", k["ad"], f"'{olay}' sonrası yazılan kayboldu (alan: {v!r})")
             s.context.close()
 
@@ -310,7 +365,8 @@ class Kosu:
                 s.on("dialog", lambda p: p.accept())
                 self.adimlar(s, k.get("adimlar", []))
                 bulunan = [("taşma", x) for x in s.evaluate(TASMA, haric)] + [("kamera", x) for x in s.evaluate(KAMERA)]
-                bulunan += [("ekranda kalmış artık", x) for x in sorted({m[0] for m in ARTIK.finditer(s.evaluate(METIN))})]
+                izin = set(k.get("artik_izin", self.ayar.get("artik_izin", [])))   # içerikte bilerek geçen sözcük (Python dersinde NaN)
+                bulunan += [("ekranda kalmış artık", x) for x in sorted({m[0] for m in ARTIK.finditer(s.evaluate(METIN_HARIC, haric))} - izin)]
                 bulunan += [("yazısız ölçek değeri", x) for x in s.evaluate(OLCEK, k.get("olcek_haric", self.ayar.get("olcek_haric", "")))]
                 bulunan += [("tekerlekle değişen sayı", x) for x in self.tekerlek(s, haric)]
                 s.evaluate("() => { document.activeElement.blur(); scrollTo(0, document.documentElement.scrollHeight) }")
@@ -322,6 +378,8 @@ class Kosu:
                 bulunan += [("örtülen içerik", x) for x in orten]
                 if en <= 500:
                     bulunan += [("çek/seç", x) for x in self.cek_sec(s)]
+                    if k.get("uzun", True):
+                        bulunan += [("uzun sözcük taşması", x) for x in self.uzun(s, haric)]
                 s.context.close()
                 yeni = collections.defaultdict(list)
                 for tur, ileti in bulunan:   # aynı öğenin aynı sorunu başka ekran, dil ya da genişlikte yeniden yazılmaz
@@ -331,6 +389,40 @@ class Kosu:
                         yeni[tur].append(ileti)
                 for tur, x in yeni.items():
                     self.ekle("duzen", ad, f"{tur} ({d}, {en} px): " + " · ".join(x[:4]) + (f" · ve {len(x) - 4} öğe daha" if len(x) > 4 else ""))
+
+    def uzun(self, s, haric):
+        """Telefonda her yazı alanına boşluksuz uzun sözcük: alanın kendisi, canlı önizleme, arama sonucu ya da hata iletisi
+        sayfayı yana taşırmamalı, kutusunda kesilmemeli. Önceden taşan öğe yeniden sayılmaz (yukarıda taşma olarak yazıldı)."""
+        s.evaluate("() => scrollTo(0, 0)")
+        once = set(s.evaluate(TASMA, haric))
+        if not s.evaluate(UZUN_YAZ, [haric, UZUN]):
+            return []
+        s.wait_for_timeout(self.ayar.get("adim_ms", 250))
+        return [x for x in s.evaluate(TASMA, haric) if x not in once]
+
+    def iki_sekme(self, k):
+        """Aynı tarayıcıda iki sekme açık: A bir iş kaydeder, eski hâli gösteren B sonra başka bir iş kaydeder.
+        A'nın işi kaybolmamalı (19 Aralık 2026: yedi projede son yazan sekme öbürünün ilerlemesini siliyordu).
+        Ayar: {"ad", "sayfa", "a": [adımlar], "b": [adımlar], "kontrol": "js: true ya da neden"}; kontrol yeni açılan sekmede koşar."""
+        s = self.ac(k.get("sayfa", ""))
+        s.on("dialog", lambda d: d.accept())
+        b = s.context.new_page()
+        b.on("dialog", lambda d: d.accept())
+        b.goto(s.url)
+        b.wait_for_timeout(self.bekle)
+        self.adimlar(b, k.get("hazirla_b", []))
+        self.adimlar(s, k["a"])
+        s.wait_for_timeout(k.get("bekle", self.bekle))
+        self.adimlar(b, k["b"])
+        b.wait_for_timeout(k.get("bekle", self.bekle))
+        c = s.context.new_page()
+        c.goto(s.url)
+        c.wait_for_timeout(self.bekle)
+        self.adimlar(c, k.get("geri_don", []))
+        v = c.evaluate(k["kontrol"])
+        if v is not True:
+            self.ekle("iki_sekme", k["ad"], f"ilk sekmenin işi ikinci sekmenin kaydından sonra kayboldu: {v}")
+        s.context.close()
 
     def tekerlek(self, s, haric):
         """Sayı alanı odaktayken sayfayı kaydıran kullanıcı, yazdığı değeri fark etmeden değiştirmemeli."""
@@ -402,11 +494,61 @@ class Kosu:
                 self.ekle("dosya", k["ad"], f"{d} · {ad}: {x}")
             s.context.close()
 
+    def kayma(self, k):
+        """Açılış adresini telefonda (412×823, dokunmatik; her dilde) ve masaüstünde (1280×900, ilk dil) yavaş ağ ve 4× yavaş
+        işlemciyle açar. Kayma (CLS, kullanıcı girdisiyle gelenler hariç) toplamı ve LCP zamanı ölçülür; hazirla adımları
+        koşmaz (ölçülen ilk açılıştır). Ayar: {"bekle": "seçici", "cls": 0.1, "lcp": 2500, "gerekce": "…", "sayfa": "", "diller": []}."""
+        sorun = kayma_ayari(k)
+        if sorun:
+            return self.ekle("kayma", "ayar", sorun)
+        cls_sinir, lcp_sinir = k.get("cls", KAYMA_CLS), k.get("lcp", KAYMA_LCP)
+        diller = k.get("diller", list(self.dil_ek) or ["tr"])
+        ad = k.get("ad") or k.get("sayfa") or "açılış"
+        for en, boy, d in [(412, 823, x) for x in diller] + [(1280, 900, diller[0])]:
+            tel = en < 500
+            b = self.t.new_context(viewport={"width": en, "height": boy}, is_mobile=tel, has_touch=tel, locale="tr-TR" if d == "tr" else "en-US")
+            try:
+                s = b.new_page()
+                for desen in k.get("engelle", ["**/olcum.ysfdurak.com/**"]):   # ortak ölçüm servisi testte çağrılmaz
+                    s.route(desen, lambda r: r.abort())
+                s.add_init_script(KAYMA_DINLE)
+                c = b.new_cdp_session(s)
+                c.send("Network.enable")
+                c.send("Network.emulateNetworkConditions", KAYMA_AG)
+                c.send("Emulation.setCPUThrottlingRate", {"rate": KAYMA_ISLEMCI})
+                sure = k.get("sure_ms", 90000)
+                s.goto(self.adres + self.ayar.get("yol", "") + self.dil_ek.get(d, "") + k.get("sayfa", ""), timeout=sure)
+                if k.get("bekle"):
+                    s.wait_for_selector(k["bekle"], timeout=sure)   # ilk gerçek içerik (veri, ilk sonuç) çizildi
+                else:
+                    s.wait_for_load_state("load", timeout=sure)
+                    s.wait_for_timeout(500)
+                s.wait_for_timeout(k.get("dinle_ms", 1500))   # geç gelen yazı tipi, görsel, alt bilgi kayması da sayılsın
+                kaymalar, lcpler = s.evaluate("window.__k"), s.evaluate("window.__l")
+            finally:
+                b.close()
+            cls = sum(x["v"] for x in kaymalar)
+            lcp = lcpler[-1] if lcpler else {"t": 0, "el": "?"}
+            yer = f"{ad} ({d}, {en} px)"
+            self.olcum.append(f"{yer}: CLS {cls:.3f}" + (f", LCP {lcp['t']:.0f} ms ({lcp['el']})" if tel else ""))
+            if cls > cls_sinir:
+                en_buyuk = max(kaymalar, key=lambda x: x["v"])
+                self.ekle("kayma", yer, f"CLS {cls:.3f} > {cls_sinir:g}; en büyük kayma {en_buyuk['v']:.3f}: "
+                          + (" · ".join(en_buyuk["n"][:4]) or "kaynak öğe bildirilmedi") + f" ({len(kaymalar)} kayma)")
+            if tel and lcp["t"] > lcp_sinir:
+                self.ekle("kayma", yer, f"LCP {lcp['t']:.0f} ms > {lcp_sinir:g} ms; LCP öğesi {lcp['el']}"
+                          + (f" (ondan önceki aday: {lcpler[-2]['el']} {lcpler[-2]['t']:.0f} ms)" if len(lcpler) > 1 else ""))
+
     def kos(self, yalniz=None):
         for tur in TURLER:
             if yalniz and tur != yalniz:
                 continue
-            for k in self.ayar.get(tur, []):
+            liste = self.ayar.get(tur, [])
+            if tur == "kayma":   # geçiş kuralı: ayarı olmayan proje varsayılan sınırlarla ölçülür; kapatmak "yok" ile
+                if tur in self.ayar.get("yok", {}):
+                    continue
+                liste = (liste if isinstance(liste, list) else [liste]) or [{}]
+            for k in liste:
                 self.denenen += 1
                 try:
                     getattr(self, tur)(k)
@@ -424,7 +566,7 @@ def main():
     a = a.parse_args()
     with open(a.ayar, encoding="utf-8") as f:
         ayar = json.load(f)
-    eksik = [t for t in ([a.yalniz] if a.yalniz else TURLER) if not ayar.get(t) and t not in ayar.get("yok", {})]
+    eksik = [t for t in ([a.yalniz] if a.yalniz else TURLER) if not ayar.get(t) and t not in ayar.get("yok", {}) and t != "kayma"]   # kayma ayarsız da koşar
     if eksik:
         print(f"Ayar eksik: {', '.join(eksik)}. Denetim yazın ya da \"yok\" altında nedenini belirtin.")
         return 2
@@ -433,6 +575,8 @@ def main():
         k = Kosu(t, a.adres, ayar, a.tohum, a.adet)
         k.kos(a.yalniz)
         t.close()
+    for o in k.olcum:
+        print("KAYMA", o)
     for b in k.bulgu:
         print("BULGU", b)
     print(f"ÖZET {k.denenen} denetim · {len(k.bulgu)} bulgu")
