@@ -87,6 +87,7 @@
   }
  ],
  "yok": {
+  "iki_sekme": "Tarayıcıda tek bir 'son akış' kaydı ve dil tutulur (yeniden açınca kaldığı yerden sürsün diye); kayıt listesi değil, tek belge: son çalıştıran sekmenin akışı kalır. Yüklenen dosyalar sunucu oturumunda.",
   "esit": "Önizleme, uyarı ve Excel sayılarının eşitliği motor testlerinde (tests/, 520+ test) ve web/e2e_test.py'de.",
   "gecersiz": "Adım formlarının geçersiz değer iletileri web/e2e_test.py ve tests/test_*form* testlerinde.",
   "taslak": "Akış her adımda oturuma yazılır; yenileme ve dil değişimi web/e2e_test.py'de.",

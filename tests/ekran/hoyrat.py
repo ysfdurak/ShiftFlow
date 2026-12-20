@@ -8,7 +8,8 @@ Kaynak: ysfdurak.com/sablonlar/ekran-testleri/hoyrat.py (yanında ekran_testleri
   sekme  aynı işi aynı anda 4 sekmede yapar
   maymun tohumlu rastgele: tıkla, yaz, seç, geri, yenile, döndür, bağlantıyı kes
 
-Kırmızı sayılanlar: sayfa hatası, 5xx, çalışan HTML, donma, boş ekran, ekranda undefined/NaN, yana taşma, çift kayıt,
+Kırmızı sayılanlar: sayfa hatası, 5xx, çalışan HTML, donma, boş ekran, ekranda undefined/NaN, yana taşma, kutusunda kesilen
+uzun sözcük, çift kayıt,
 reddedilip söylenmeyen istek. Anlamlı ret (4xx + ileti) doğru davranıştır.
 
 Kullanım: python3 hoyrat.py --adres http://127.0.0.1:8000/ --ayar tests/ekran/ekran.json [--yalniz dosya] [--tohum 7] [--adet 60]
@@ -145,6 +146,10 @@ class Hoyrat(Kosu):
         if v["yana"] > 2:
             tasan = s.evaluate(TASMA, self.haric)
             self.not_et(bolum, "yana taşma", ad, f"{(tasan or ['sayfa'])[0][:70]} ({s.hareket})")
+        if "boşluksuz" in s.hareket:   # sayfa kaymasa da kutusunda kesilen uzun sözcük okunmaz (19 Aralık 2026: 4 projede, yan panel ve etiket)
+            kesik = [x for x in s.evaluate(TASMA, self.haric) if "kutusundan" in x]
+            if kesik:
+                self.not_et(bolum, "uzun sözcük kutusunda kesildi", ad, f"{kesik[0][:70]} ({s.hareket})")
 
     def bas(self, s, d, kez=1):
         """Düğmeye basar; istek reddedildiyse ekranda bir söz çıkmış olmalı."""
