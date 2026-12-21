@@ -2,6 +2,7 @@
 
 ## Yayınlanmamış
 
+- **Test: ekran testi şablon kopyası yenilendi.** `kayma` bölümü artık ortak geri bildirim düğmesi üst çubuğa yer tutucusuz girerse bulgu verir; bu projede düğme yok, bulgu yok. (20 Aralık 2026.)
 - **Test: ortak ekran testi her PR'da.** `tests/ekran/ekran.json` (giriş, boş başla, örnek akış ve adım menüsü TR/EN 360 ve 1366 px; TR/EN sayı eşitliği; Excel çıktısında metin sayı ve `undefined` denetimi) `web.yml`'de geliştirme sunucusuyla koşar; şablon kopyası yenilendi. (Kullanıcı kararı, 19 Aralık 2026.)
 - **Düzeltme (tarayıcı demosu): dar ekranda ve geniş yazı tipinde düğmeler taşmıyor.** Önizleme başlığındaki düğmeler (Akışı indir/yükle, Excel'e aktar) 360 px'te ekrandan 28 px taşıyordu; "Seçili kaynağı yeni dosyayla değiştir" kendi kutusundan 15 px taşıyordu. Araç satırı alt satıra iner, geniş düğmenin yazısı sarılır. Ekran testinin CI'daki ilk koşusunda bulundu (Linux yazı tipi).
 - **Düzeltme (motor, iki arayüz): kaynak dosyadaki "=" ile başlayan metin Excel çıktısında formüle dönüşmüyor (formül enjeksiyonu).** CSV ya da Excel hücresindeki `=cmd|' /C calc'!A0` veya `=HYPERLINK(...)` çıktı kitabında çalışan formül olarak yazılıyordu; artık veri, sütun adı, Uyarılar ve Rapor bilgisi sayfaları metin olarak yazılır. Bilerek yazılan formüller (Toplam satırındaki SUBTOTAL, "Excel'de hesaplanacak sütun") değişmedi. Test: `tests/test_on_test_18_ara.py`. (Ön test, 18 Aralık 2026.)
