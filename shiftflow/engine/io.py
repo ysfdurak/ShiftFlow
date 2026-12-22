@@ -9,7 +9,10 @@ from __future__ import annotations
 import csv
 import io as _io
 import os
+import posixpath
 import re
+import zipfile
+from xml.etree import ElementTree
 
 import pandas as pd
 
@@ -74,6 +77,71 @@ def clean_headers(df: pd.DataFrame, header: bool) -> pd.DataFrame:
     return df
 
 
+_MERGE_RE = re.compile(rb'<(?:\w+:)?mergeCell\s+ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"')
+
+
+def _col_no(letters: bytes) -> int:
+    n = 0
+    for ch in letters:
+        n = n * 26 + ch - 64
+    return n - 1
+
+
+def merged_rows(path: str, sheet: str | None = None) -> list[tuple[int, int, int]]:
+    """Birden çok satıra birleştirilmiş hücreler: (ilk satır, son satır, sütun), 0'dan sayılır.
+
+    Okuma motorları birleştirmeyi bildirmez; değer yalnız ilk hücrede kalır, altı boş gelir ve gruplamada
+    eksik toplanır. Bilgi dosyanın kendisinden alınır (.xlsx/.xlsm); okunamazsa boş liste döner, yükleme durmaz."""
+    if os.path.splitext(path)[1].lower() not in {".xlsx", ".xlsm"}:
+        return []
+    out = []
+    try:
+        with zipfile.ZipFile(path) as z:
+            rid = None
+            for el in ElementTree.fromstring(z.read("xl/workbook.xml")).iter():
+                if el.tag.endswith("}sheet") and (not sheet or el.get("name") == sheet):
+                    rid = next(v for k, v in el.attrib.items() if k.endswith("}id"))
+                    break
+            target = next(el.get("Target") for el in ElementTree.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+                          if el.get("Id") == rid)
+            part = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target))
+            with z.open(part) as fh:
+                rest = b""
+                while chunk := fh.read(1 << 20):   # sayfa bütünüyle belleğe alınmaz
+                    text = rest + chunk
+                    end = 0
+                    for m in _MERGE_RE.finditer(text):
+                        end = m.end()
+                        r0, r1 = int(m[2]) - 1, int(m[4]) - 1
+                        if r1 > r0:
+                            out.append((r0, r1, _col_no(m[1])))
+                    rest = text[max(end, len(text) - 120):]
+    except (OSError, KeyError, StopIteration, AttributeError, zipfile.BadZipFile, ElementTree.ParseError, RuntimeError):
+        return []
+    return out
+
+
+def _merged_blanks(raw: pd.DataFrame, merged, header: bool) -> dict[int, int]:
+    """Sütun sırası → birleştirme yüzünden boş gelen satır sayısı. Sayı hücreleri sayılmaz: birleştirilmiş bir
+    tutar zaten bir kez toplanır, aşağı doldurulursa toplam şişer."""
+    if not merged:
+        return {}
+    row_pos = {r: i for i, r in enumerate(raw.index)}
+    col_pos = {c: i for i, c in enumerate(raw.columns)}
+    first = 1 if header else 0
+    out: dict[int, int] = {}
+    for r0, r1, c in merged:
+        if c not in col_pos or row_pos.get(r0, -1) < first:
+            continue
+        v = raw.iat[row_pos[r0], col_pos[c]]
+        if v is None or isinstance(v, (int, float)) or not str(v).strip():
+            continue
+        n = sum(r in row_pos for r in range(r0 + 1, min(r1, raw.index[-1]) + 1))
+        if n:
+            out[col_pos[c]] = out.get(col_pos[c], 0) + n
+    return out
+
+
 def _drop_empty_edges(df: pd.DataFrame) -> pd.DataFrame:
     """Tamamen boş satır ve sütunları atar (Excel raporlarında sık görülür)."""
     def _blank(v):
@@ -82,8 +150,7 @@ def _drop_empty_edges(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df
     blank = df.map(_blank)
-    df = df.loc[~blank.all(axis=1), ~blank.all(axis=0)]
-    return df.reset_index(drop=True)
+    return df.loc[~blank.all(axis=1), ~blank.all(axis=0)]  # satır/sütun sırası dosyadakiyle eşlensin diye korunur
 
 
 def read_excel(path: str, sheet: str | None = None, header: bool = True) -> pd.DataFrame:
@@ -97,11 +164,13 @@ def read_excel(path: str, sheet: str | None = None, header: bool = True) -> pd.D
         raise DataImportError(
             f"Excel dosyası okunamadı: {os.path.basename(path)}.", detail=str(exc)
         ) from exc
-    return _finish(raw, header)
+    return _finish(raw, header, merged_rows(path, sheet))
 
 
-def _finish(raw: pd.DataFrame, header: bool) -> pd.DataFrame:
+def _finish(raw: pd.DataFrame, header: bool, merged=()) -> pd.DataFrame:
     raw = _drop_empty_edges(raw)
+    blanks = _merged_blanks(raw, merged, header)
+    raw = raw.reset_index(drop=True)
     if raw.empty:
         raise DataImportError("Seçilen kaynakta veri bulunamadı (tablo boş).")
     if header:
@@ -117,10 +186,12 @@ def _finish(raw: pd.DataFrame, header: bool) -> pd.DataFrame:
     out = infer_types(df, mostly_dates=True)
     if totals:
         out.attrs["total_rows"] = totals
+    if blanks:
+        out.attrs["merged_cols"] = {df.columns[i]: n for i, n in sorted(blanks.items())}
     return out
 
 
-def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True) -> pd.DataFrame:
+def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True, merged=()) -> pd.DataFrame:
     """Ham satırlardan (açık Excel, ham sayfa) tablo üretir.
 
     `header_row` başlık satırının sırasıdır; üstündeki rapor başlığı/tarih
@@ -131,7 +202,7 @@ def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True) 
         raise DataImportError("Seçilen kaynakta veri bulunamadı (tablo boş).")
     width = max(len(r) for r in body)
     raw = pd.DataFrame([list(r) + [None] * (width - len(r)) for r in body], dtype=object)
-    return _finish(raw, header)
+    return _finish(raw, header, [(a - header_row, b - header_row, c) for a, b, c in merged])
 
 
 def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
@@ -154,9 +225,10 @@ def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
         widths = [len(_row_cells(r)) for r in rows[:hr + 1]]
         if any(w >= 0.6 * widths[-1] for w in widths[:-1]):
             hr = 0  # üstteki satırlardan biri tablo gibi dolu: başlık tahmini güvenilmez
+    merged = merged_rows(path, sheet)
     if not hr:
-        return _finish(raw, True)
-    df = frame_from_rows(rows, hr)
+        return _finish(raw, True, merged)
+    df = frame_from_rows(rows, hr, merged=merged)
     skipped = ["'" + str(c).strip().replace("'", "’")[:40] + "'" for r in rows[:hr] for c in _row_cells(r)][:3]
     df.attrs["read_messages"] = [f"Başlık {hr + 1}. satırda bulundu; üstteki {hr} satır atlandı"
                                  + (f" ({', '.join(skipped)})" if skipped else "") + "."]
@@ -236,6 +308,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     if not files:
         raise DataImportError(f"Bu desene uyan dosya yok: {pattern}")
     frames, notes, first_cols = [], [], None
+    merged: dict = {}
     totals, offset = [], 0  # her dosyanın dibindeki toplam satırı, birleşik tablodaki sırasıyla
     for f in files:
         try:
@@ -253,6 +326,8 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
                     + ([f"fazla sütun: {', '.join(map(str, extra))}"] if extra else [])))
         totals += [offset + i for i in df.attrs.get("total_rows", [])]
         offset += len(df)
+        for c, n in df.attrs.get("merged_cols", {}).items():
+            merged[c] = merged.get(c, 0) + n
         df = df.copy()
         df[FILE_COLUMN] = os.path.basename(f)
         frames.append(df)
@@ -260,6 +335,8 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     cols = [c for c in out.columns if c != FILE_COLUMN] + [FILE_COLUMN]
     out = out[cols]
     out.attrs = {"total_rows": totals} if totals else {}
+    if merged:
+        out.attrs["merged_cols"] = merged
     out.attrs["notes"] = [f"{len(files)} dosya okundu, {len(out):,} satır.".replace(",", ".")] + notes
     out.attrs["files"] = [os.path.basename(f) for f in files]
     return out

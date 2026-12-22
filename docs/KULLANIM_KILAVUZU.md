@@ -77,7 +77,7 @@ Araç çubuğundaki işlemler:
 |---|---|
 | Toplam satırını çıkar | Dosyanın dibindeki TOPLAM / Genel Toplam satırını atar; satır yoksa veri değişmez. Uyarı çıkınca Temizle menüsünden tek tıkla eklenir. |
 | Boş satırları kaldır | İşaretli sütunların hepsi boş olan satırları atar. Excel'de formüllerin verinin altına kadar çekildiği raporlarda formül sütunlarının işaretini kaldırın. |
-| Aşağı doldur | Boş hücreye üstteki değeri yazar. Birleştirilmiş hücreli veya grup adını yalnız ilk satırda yazan WMS raporları için. |
+| Aşağı doldur | Boş hücreye üstteki değeri yazar. Birleştirilmiş hücreli veya grup adını yalnız ilk satırda yazan WMS raporları için. Dosyada birleştirilmiş hücre varsa kaynak adımı sizi uyarır. |
 | Boşları doldur | Boş hücrelere sabit değer yazar (sayıda 0, metinde "Tanımsız" gibi). |
 | Sütunlara böl | Excel'deki "Metni sütunlara dönüştür": `A-01-03` → Bölge, Koridor, Raf. Ayırıcıya veya karakter sayısına göre. `01` gibi başında sıfır olan parçalar metin kalır. |
 | Sütunları satırlara çevir | Yan yana duran `Gece / Gündüz / Akşam` sütunlarını iki sütuna indirir (`Vardiya`, `Adet`); sonra gruplanabilir. |

@@ -54,6 +54,12 @@ def total_row_warning(rows) -> str:
             "'Toplam satırını çıkar' adımını ekleyin.")
 
 
+def merged_warning(cols: dict[str, int]) -> str:
+    n = f"{sum(cols.values()):,}".replace(",", ".")
+    return (f"Dosyada birleştirilmiş hücre var ({', '.join(f"'{c}'" for c in cols)}): {n} hücre boş okundu; "
+            "bu sütuna göre gruplanırsa toplamlar eksik çıkar. 'Aşağı doldur' adımını ekleyin.")
+
+
 def formula_sums(formula: str, known: dict[str, bool] | None = None) -> bool | None:
     """Formülün sonucu toplanabilir mi? Bir sütuna bölünen değer orandır (Adet/Saat); sabite bölmek
     ([Süre (dk)] / 60) birim çevirmektir, toplanır. Toplanmayan bir sütuna dayanan sonuç da toplanmaz.
@@ -418,6 +424,9 @@ class Session:
         if o.type == "source" and self.has_total_rows(name):
             # Önbellekteki durum değişmez: 'Toplam satırını çıkar' eklenince uyarı kendiliğinden kalkar.
             st = replace(st, warnings=st.warnings + [total_row_warning(df.attrs["total_rows"])])
+        merged = self.merged_columns(name)
+        if merged:
+            st = replace(st, warnings=st.warnings + [merged_warning(merged)])
         statuses.append(st)
         last = len(ds.steps) - 1 if upto is None else upto
         for idx, step in enumerate(ds.steps[: last + 1]):
@@ -1023,6 +1032,28 @@ class Session:
             return False
         df = self.data.get(ds.origin.source)
         return df is not None and bool(df.attrs.get("total_rows"))
+
+    def merged_columns(self, dataset: str) -> dict[str, int]:
+        """Birleştirilmiş hücre yüzünden boş gelen, henüz 'Aşağı doldur' uygulanmamış sütunlar → boş hücre sayısı."""
+        ds = self.workflow.datasets.get(dataset)
+        if ds is None or ds.origin.type != "source":
+            return {}
+        df, spec = self.data.get(ds.origin.source), self.workflow.sources.get(ds.origin.source)
+        if df is None or not df.attrs.get("merged_cols"):
+            return {}
+        cmap = spec.column_map if spec else {}
+        done = {c for s in ds.steps if s.op == "fill_down" and s.enabled for c in s.params.get("columns", [])}
+        cols = {cmap.get(c, c): n for c, n in df.attrs["merged_cols"].items()}
+        return {c: n for c, n in cols.items() if c not in done}
+
+    def fill_merged(self, dataset: str):
+        """Tek tık: birleştirilmiş sütunlar için 'Aşağı doldur' adımını ekler. Toplam satırı çıkarılıyorsa ondan
+        sonra gelir: önce doldurulursa 'TOPLAM' satırı tanınmaz."""
+        cols = list(self.merged_columns(dataset))
+        if cols:
+            steps = self.workflow.dataset(dataset).steps
+            pos = 1 if steps and steps[0].op == "drop_totals" else 0
+            self.add_step(dataset, "fill_down", {"columns": cols, "direction": "down"}, position=pos)
 
     def data_period_text(self) -> str | None:
         """Kaynakların veri dönemi (ilk tarih sütunu): '02.11.2026 07:06 – 03.11.2026 06:50'."""

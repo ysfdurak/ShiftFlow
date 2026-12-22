@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (motor, iki arayüz): birleştirilmiş hücreli dosya uyarısız eksik toplanmıyor.** Bölge adı üç satıra birleştirilmiş raporda yalnız ilk satır o bölgeye sayılıyordu (60 yerine 10). Kaynak adımı artık sütunu ve boş kalan hücre sayısını yazar, "Aşağı doldur" eklenince uyarı kalkar; tarayıcı demosunda tek tıkla eklenir. Birleştirilmiş tutar hücresi için uyarı verilmez: aşağı doldurulursa toplam şişer. Açık Excel penceresinden okunan raporda ve .xls dosyada denetlenmez. Test: `tests/test_birlesik_hucre.py`.
+
 ## 3.14.1 — 2026-12-22 (güvenlik ve eksik uyarı düzeltmeleri)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.1). 3.13.0 ve 3.14.0'ın Windows paketi ayrıca yayımlanmadı; bu paket ikisini de içerir.

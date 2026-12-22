@@ -1783,3 +1783,4 @@ Dosyanın dibindeki TOPLAM satırını çıkaran adımı akışın başına ekle
 {q} {n}. adım olarak eklendi.	{q} was added as step {n}.
 Şablonunuzun sayfa listesi değişmemeliyse kapatın; uyarılar ve adımlar ekranda görünmeye devam eder.	Turn off if your template's sheet list must not change; warnings and steps still appear on screen.
 Excel'e 'Uyarılar' ve 'Rapor bilgisi' sayfalarını ekle	Add the 'Warnings' and 'Report info' sheets to Excel
+Dosyada birleştirilmiş hücre var ({q}): {n} hücre boş okundu; bu sütuna göre gruplanırsa toplamlar eksik çıkar. {q} adımını ekleyin.	The file has merged cells ({q}): {n} cells were read as empty; grouping by this column would leave them out of the totals. Add the {q} step.

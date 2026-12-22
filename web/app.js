@@ -444,6 +444,19 @@ function buildNotice(box) {
     };
     box.appendChild(d);
   }
+  const merged = Object.keys(ui.st.merged || {});
+  if (merged.length) {
+    // Birleştirilmiş hücre: değer yalnız ilk satırda gelir, gruplama eksik toplar. Tek tıkla 'Aşağı doldur' eklenir.
+    const d = document.createElement("div");
+    d.className = "notice warn";
+    d.innerHTML = `<strong>Dosyada birleştirilmiş hücre var:</strong> <b translate="no">${esc(merged.join(", "))}</b>. <span>Altındaki satırlar boş okundu; buna göre gruplanırsa toplamlar eksik çıkar.</span>
+      <div class="actions"><button class="btn small primary" data-x="fill-merged">Boşları üstteki değerle doldur</button></div>`;
+    d.querySelector("[data-x=fill-merged]").onclick = async () => {
+      const r = await cmd("fill_merged", { dataset: ui.focus });
+      if (r.ok) { toast("'Aşağı doldur' adımı eklendi; yeni dosyada da çalışır. Geri almak için ↶.", 6000); refresh({ upto: null }); }
+    };
+    box.appendChild(d);
+  }
   // Farklı yazılış uyarısı: kullanıcıya sorulur, sessizce düzeltilmez.
   const s = ui.st.steps.find((x) => x.enabled && Object.keys(x.variants || {}).length);
   if (!s) return;
