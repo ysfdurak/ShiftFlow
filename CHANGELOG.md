@@ -6,6 +6,7 @@
 
 - **Düzeltme (motor, iki arayüz): ABD'den gelen CSV sessizce yanlış okunmuyor.** "1,234" 1,234 sayılıyor, "1.5" ile aynı sütundaki "1.234" 1234 oluyor, "1/25/2024" 25 Ocak iken altındaki "1/2/2024" 1 Şubat okunuyordu. Sayı yazımı ve gün-ay sırası artık sütun için bir kez, dosyanın geneline bakılarak belirlenir. 533 gerçek CSV'de pandas'la fark 638 sütundan 2 sütuna indi; kalan ikisi değerden anlaşılamayan tarihtir ve İngilizce dosyada uyarıyla söylenir. Türkçe dosyalarda sonuç değişmedi. "(1.250,00)" eksi tutar olarak okunur.
 - **Düzeltme: İngilizce arayüz baştan sona İngilizce.** Masaüstü penceresi 100 gerçek dosyayla sürüldü: "Veri al" başlığı, sütun tipleri, hata penceresinin başlığı, başlıksız sütun adı (Column 3) ve Excel'deki uyarı/adım metinleri Türkçe kalıyordu. İngilizce Excel'de tarih "3 May 2001" yazılır. Bir dilde kaydedilen akış öbür dilde de açılır.
+- **Düzeltme (motor, iki arayüz): CSV okuma ortak pakette.** Tek sütunda "1,5" iki sütuna bölünmez; Excel'in `sep=;` satırı veri sayılmaz.
 
 - **Gerçek dosya denemesi (606 iş kitabı, 1.017 sayfa): toplamlar ve başlıklar.** Bölüm sonundaki toplamlar ve altındaki illerin toplamı olan bölge satırları da, sayıları doğrulanırsa, "toplam satırı var" uyarısına girer ve "Toplam satırını çıkar" adımıyla çıkar; önce yalnız dosyanın dibine bakılıyordu. İki satırlı başlık ("Krediler" altında "Kamu, Özel") tek başlıkta birleşir. Başlığı olmayan sayı listesinde ilk veri satırı sütun adı yapılmaz. Test: `tests/test_gercek_veri.py`.
 
