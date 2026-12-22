@@ -1132,7 +1132,7 @@ class Session:
 
         Önceden dışa aktarılan kitapta yalnız veri vardı: hangi dosyadan, hangi dönem, hangi adımlarla
         üretildiği ve hangi satırların kuralı sağlamadığı yazmıyordu."""
-        rows = [("Rapor", "Oluşturuldu", datetime.now().strftime("%d.%m.%Y %H:%M"))]
+        rows = [("Rapor", "Oluşturuldu", sio.screen_date(datetime.now(), time=True))]
         for name, spec in self.workflow.sources.items():
             rows.append(("Kaynak", name, os.path.basename(spec.path) if spec.path else "yapıştırılan / örnek veri"))
             per = data_period(self.data.get(name))

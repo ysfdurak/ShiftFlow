@@ -30,6 +30,7 @@ from shiftflow.engine import Session, ShiftFlowError, operations, variants
 from shiftflow.engine import excel_en, excel_out
 from shiftflow.ui import dil
 from shiftflow.engine import io as sio
+from shiftflow.engine.io import screen_date
 from shiftflow.engine.session import data_period
 from shiftflow.engine.values import en_number, type_kind
 
@@ -103,7 +104,7 @@ def _cell(v):
     if isinstance(v, (pd.Timestamp, datetime)):
         if pd.isna(v):
             return None
-        return v.strftime("%d.%m.%Y") if not (v.hour or v.minute) else v.strftime("%d.%m.%Y %H:%M")
+        return screen_date(v)
     if isinstance(v, (np.bool_, bool)):
         return bool(v)
     if isinstance(v, (np.integer, int)):
@@ -130,7 +131,7 @@ def _col_cell(series):
         def f(v):
             if v is None or v is pd.NaT or (isinstance(v, (pd.Timestamp, datetime)) and pd.isna(v)):
                 return None
-            return v.strftime("%d.%m.%Y %H:%M") if isinstance(v, (pd.Timestamp, datetime)) else _cell(v)
+            return screen_date(v, time=True) if isinstance(v, (pd.Timestamp, datetime)) else _cell(v)
         return f
     return _cell
 

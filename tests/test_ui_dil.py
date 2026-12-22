@@ -131,3 +131,16 @@ def test_numbers_and_dates_follow_the_window_language():
         dil.set_language("tr")
     assert [format_value(1250.5), format_value(1250), format_value(d), format_value(True), fmt_n(12500), copy_value(1250.5)] == \
         ["1.250,5", "1.250", "02.03.2026 07:30", "Evet", "12.500", "1250,5"]
+
+
+def test_screen_dates_in_english_use_month_names():
+    """Gösterge paneli ekseni, tarayıcı önizlemesi ve rapor bilgisi (hata defteri: İngilizce sürümde tarih gg/aa)."""
+    from datetime import datetime
+    from shiftflow.engine import io as sio
+    d = datetime(2026, 3, 2, 7, 30)
+    try:
+        dil.set_language("en")
+        assert [sio.screen_date(d), sio.screen_date(d, year=False, time=False)] == ["2 Mar 2026 07:30", "2 Mar"]
+    finally:
+        dil.set_language("tr")
+    assert [sio.screen_date(d), sio.screen_date(d, year=False, time=False)] == ["02.03.2026 07:30", "02.03"]

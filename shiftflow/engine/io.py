@@ -55,6 +55,21 @@ _EMPTY_HEADER = {"tr": "Sütun", "en": "Column"}
 _header_lang = "tr"
 
 
+_MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def screen_date(v, *, year: bool = True, time: bool | None = None) -> str:
+    """Ekranda ve rapor bilgisinde gösterilen tarih, arayüz dilinde: 02.03.2026 07:30 / 2 Mar 2026 07:30.
+
+    İngilizcede ay adıyla yazılır: "02.03.2026"yı ABD'li okur 3 Şubat okur. Veriyi değiştiren adımlar
+    (metne çevirme, birleştirme) bunu kullanmaz; akışın çıktısı dile göre değişmez."""
+    if _header_lang == "en":
+        s = f"{v.day} {_MONTHS_EN[v.month - 1]}" + (f" {v.year}" if year else "")
+    else:
+        s = v.strftime("%d.%m.%Y" if year else "%d.%m")
+    return s + (v.strftime(" %H:%M") if (time if time is not None else bool(v.hour or v.minute)) else "")
+
+
 def set_header_language(lang: str) -> None:
     global _header_lang
     _header_lang = "en" if lang == "en" else "tr"
