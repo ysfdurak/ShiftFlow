@@ -126,3 +126,20 @@ def test_disk_dolu_anlasilir_ileti(tmp_path, monkeypatch):
             excel_out.write_excel(str(out), [("V", df)])
         assert "yer kalmamış" in ei.value.message
         assert not out.exists()
+
+
+def test_grafik_basligi_ve_gostergesi_cizimin_ustune_binmez(tmp_path):
+    """22 Aralık 2026 Windows denemesi: overlay yazılmayınca Excel başlığı ve göstergeyi çubukların üstüne koyuyordu."""
+    import re
+    import zipfile
+
+    import pandas as pd
+    from shiftflow.engine import excel_out
+
+    df = pd.DataFrame({"Ekip": ["A", "B"], "Toplanan": [5, 7], "Hedef": [6, 8]})
+    for typ in ("col", "bar", "line", "pie"):
+        p = tmp_path / f"{typ}.xlsx"
+        excel_out.write_excel(str(p), [("V", df, {"chart": {"type": typ, "category": "Ekip"}})])
+        xml = zipfile.ZipFile(p).read("xl/charts/chart1.xml").decode()
+        assert re.search(r'</tx>(<layout ?/>)?<overlay val="0" ?/></title>', xml), typ
+        assert re.search(r'<legend>.*<overlay val="0" ?/></legend>', xml), typ

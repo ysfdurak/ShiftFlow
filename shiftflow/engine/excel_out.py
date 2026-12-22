@@ -386,7 +386,7 @@ def _add_chart(ws, df: pd.DataFrame, row0: int, col0: int, spec: dict, sheet_lab
         ch = BarChart()
         ch.type = "bar" if typ == "bar" else "col"
     ch.title = spec.get("title") or (values[0] if len(values) == 1 else sheet_label)
-    ch.width, ch.height = (22 if n > 12 else 16), (10 if typ != "bar" else max(8, min(25, 0.6 * n)))
+    ch.width, ch.height = (22 if n > 12 else 16), (10 if typ != "bar" else max(8, min(25, n * max(0.6, 0.3 + 0.2 * len(values)))))
     cat_idx = col0 + cols.index(cat)
     cats = Reference(ws, min_col=cat_idx, min_row=row0 + 1, max_row=row0 + n)
     for v in values:
@@ -400,6 +400,12 @@ def _add_chart(ws, df: pd.DataFrame, row0: int, col0: int, spec: dict, sheet_lab
         ch.y_axis.delete = False
     if typ != "pie" and len(values) == 1:
         ch.legend = None
+    # openpyxl "overlay" yazmayınca gerçek Excel başlığı ve göstergeyi çubukların üstüne bindiriyor
+    # (22 Aralık 2026 Windows denemesi; LibreOffice ayrı çizdiği için testte görünmüyordu).
+    if ch.title is not None:
+        ch.title.overlay = False
+    if ch.legend is not None:
+        ch.legend.overlay = False
     if spec.get("position") == "below":
         anchor = f"{get_column_letter(col0)}{row0 + len(df) + 3}"
     else:

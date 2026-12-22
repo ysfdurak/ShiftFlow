@@ -2,6 +2,10 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (motor, iki arayüz): grafik başlığı ve göstergesi çubukların üstüne binmiyor.** Dosyada "üst üste bindirme" ayarı yazılmadığı için gerçek Excel başlığı en uzun çubuğun, göstergeyi son grubun üstüne koyuyordu; LibreOffice ayrı çizdiği için testte görünmüyordu. Çok serili yatay çubuk grafiği de yükseldi. Test: `tests/test_output_format.py`. (Windows denemesi, 22 Aralık 2026.)
+
+- **Düzeltme (masaüstü, İngilizce arayüz): işlem penceresinin başı.** "Working dataset:: Toplama (adım 4)" yazıyordu; artık "Working dataset: Toplama (step 4)". Test: `tests/test_ui_dil.py`. (Windows denemesi, 22 Aralık 2026.)
+
 - **Düzeltme: İngilizce pencerede sayı ve tarih İngilizce yazılır.** Önizleme tablosu, özetler ve pano "1.250,5" ve "02.03.2026" gösteriyordu; panoya kopyalanan "1250,5" İngilizce Excel'de metin oluyordu. Artık "1,250.5", "2 Mar 2026", "Yes/No" (`tests/test_ui_dil.py`).
 
 - **Düzeltme (motor, iki arayüz): ABD'den gelen CSV sessizce yanlış okunmuyor.** "1,234" 1,234 sayılıyor, "1.5" ile aynı sütundaki "1.234" 1234 oluyor, "1/25/2024" 25 Ocak iken altındaki "1/2/2024" 1 Şubat okunuyordu. Sayı yazımı ve gün-ay sırası artık sütun için bir kez, dosyanın geneline bakılarak belirlenir. 533 gerçek CSV'de pandas'la fark 638 sütundan 2 sütuna indi; kalan ikisi değerden anlaşılamayan tarihtir ve İngilizce dosyada uyarıyla söylenir. Türkçe dosyalarda sonuç değişmedi. "(1.250,00)" eksi tutar olarak okunur.

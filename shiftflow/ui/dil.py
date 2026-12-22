@@ -103,6 +103,9 @@ def _core(t: str, depth: int) -> str:
     m = re.match(r"(\d+\. )(.+)", t, re.S)  # numaralı adım: "3. Filtre: …"
     if m:
         return m.group(1) + _core(m.group(2), depth + 1)
+    m = re.fullmatch(r"(.+) \(adım (\d+)\)", t)  # pencere başındaki "Toplama (adım 4)": ad kullanıcının, çevrilmez
+    if m:
+        return f"{m.group(1)} (step {m.group(2)})"
     if "\n" in t:
         return "\n".join(_core(p, depth + 1) if p.strip() else p for p in t.split("\n"))
     if t.endswith((".", ":")) and len(t) > 1:

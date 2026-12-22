@@ -36,6 +36,9 @@ def test_exact_template_and_splits(en):
     assert dil.T("'Toplanan' için yeni ad:") == "New name for 'Toplanan':"
     assert dil.T("Klasör: C:/x") == "Folder: C:/x"
     assert dil.T("  Rapor oluştur  ") == "  Create report  "
+    # Windows denemesi (22 Aralık 2026): çift iki nokta ve çevrilmeyen "(adım 4)"; veri kümesinin adı olduğu gibi kalır
+    assert dil.T("Çalışılan veri kümesi: <b>Toplama (adım 4)</b>") == "Working dataset: <b>Toplama (step 4)</b>"
+    assert dil.T("Çalışılan veri kümesi: <b>Toplama</b>") == "Working dataset: <b>Toplama</b>"
 
 
 def test_html_keeps_tags(en):
