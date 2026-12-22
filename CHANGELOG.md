@@ -2,6 +2,10 @@
 
 ## Yayınlanmamış
 
+## 3.14.1 — 2026-12-22 (güvenlik ve eksik uyarı düzeltmeleri)
+
+Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.1). 3.13.0 ve 3.14.0'ın Windows paketi ayrıca yayımlanmadı; bu paket ikisini de içerir.
+
 - **Test: ekran testi şablon kopyası yenilendi.** `kayma` bölümü artık ortak geri bildirim düğmesi üst çubuğa yer tutucusuz girerse bulgu verir; bu projede düğme yok, bulgu yok. (20 Aralık 2026.)
 - **Test: ortak ekran testi her PR'da.** `tests/ekran/ekran.json` (giriş, boş başla, örnek akış ve adım menüsü TR/EN 360 ve 1366 px; TR/EN sayı eşitliği; Excel çıktısında metin sayı ve `undefined` denetimi) `web.yml`'de geliştirme sunucusuyla koşar; şablon kopyası yenilendi. (Kullanıcı kararı, 19 Aralık 2026.)
 - **Düzeltme (tarayıcı demosu): dar ekranda ve geniş yazı tipinde düğmeler taşmıyor.** Önizleme başlığındaki düğmeler (Akışı indir/yükle, Excel'e aktar) 360 px'te ekrandan 28 px taşıyordu; "Seçili kaynağı yeni dosyayla değiştir" kendi kutusundan 15 px taşıyordu. Araç satırı alt satıra iner, geniş düğmenin yazısı sarılır. Ekran testinin CI'daki ilk koşusunda bulundu (Linux yazı tipi).
@@ -12,7 +16,7 @@
 
 ## 3.14.0 — 2026-12-15 (masaüstü ve tarayıcı demosu eşitlendi)
 
-Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.0).
+Windows paketi ayrıca yayımlanmadı; değişiklikler [v3.14.1](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.1) paketinde.
 
 - **Karar (15 Aralık 2026): masaüstü ve tarayıcı demosu her zaman eşit.** Gerekçe `docs/kararlar.md`. Koruma: `tests/test_esitleme.py::test_motorun_her_adimi_demoda_var` motora eklenen bir adımın demoda formu yoksa CI'ı durdurur; `test_masaustu_ve_demo_ayni_ek_sayfalar` iki yolun Excel kitabını (Türkçe ve İngilizce) karşılaştırır.
 - **Yeni (tarayıcı demosu): masaüstündeki 15 adım.** Sütun seç, Yeniden adlandır, Tip dönüştür, Bul ve değiştir, Boş satırları kaldır, Aşağı doldur, Boşları doldur, Sütunlara böl, Sütunları satırlara çevir, Dönem filtresi (dönem formdan seçilir; masaüstünde araç çubuğundan), Kural tablosu, Excel'de hesaplanacak sütun (formül Excel çıktısına formül olarak yazılır), Kopya, Birleştir, Alt alta ekle. Hepsi düzenlenebilir; İngilizce arayüzde Türkçe metin kalmaz. Testler: `tests/test_web_esitleme.py`.
@@ -23,7 +27,7 @@ Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3
 
 ## 3.13.0 — 2026-12-15 (vardiya günü, TOPLAM satırı, tarama düzeltmeleri)
 
-Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.13.0).
+Windows paketi ayrıca yayımlanmadı; değişiklikler [v3.14.1](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.14.1) paketinde.
 
 - **Ürün kararları (15 Aralık 2026; gerekçeler `docs/kararlar.md`).** Örnek raporda Adet/Saat artık toplam adet ÷ toplam saat (satır oranlarının düz ortalaması değil). Tarih filtresi ve Dönem filtresi "vardiya günü" ile çalışabilir (gün 07:00'de başlar, gece vardiyası bölünmez) ve 'bugün' / 'dün' kabul eder. Dosyanın dibindeki TOPLAM satırı uyarılır, tek tıkla akışın ilk adımı olarak çıkarılır (yeni adım: "Toplam satırını çıkar"). Excel'de toplanmayacak oran sütunu adındaki "/" yerine formülünden anlaşılır ("Giriş/Çıkış Adet" toplanır). Rapor ayarları'ndan "Uyarılar" sayfası kapatılabilir. Masaüstü İngilizce arayüzde "1,000" bin okunur. Tarayıcı demosu akışın adımlarını bu tarayıcıda saklar (veri saklanmaz); açılışta devam edilir ya da silinir.
 
