@@ -129,6 +129,108 @@ def total_rows(df: pd.DataFrame, tail: int = 3) -> list[int]:
     return sorted(out)
 
 
+_WEAK_TOTAL = re.compile(r"^(sub ?total|total|toplam|ara toplam|alt toplam)\b.+|.+\s(toplamı?|total)$")
+
+
+def _cell_number(v):
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float, np.integer, np.floating)):
+        return None if v != v else float(v)
+    return _parse_number_text(v) if isinstance(v, str) and v.strip() else None
+
+
+def sum_rows(df: pd.DataFrame) -> tuple[list[int], list[int]]:
+    """Tablonun içindeki toplam satırları: (adında toplam yazanlar, bölge gibi üst satırlar).
+
+    Yalnız ada bakılmaz ('Toplam' adlı bir ürün olabilir): satırdaki sayılar, üstündeki bölümün toplamına eşit
+    olmalı. Üst satır ('Batı Marmara' ve altındaki iller) adından anlaşılmaz; hemen altındaki en az iki satırın
+    toplamına bütün sayı sütunlarında eşitse ve satırların en az %60'ı böyle grupların içindeyse sayılır
+    (22 Aralık 2026, gerçek dosya denemesi; Otopano ve Kıyas ile aynı kural)."""
+    n = len(df)
+    if n < 4 or n > 20000:
+        return [], []
+    rows = df.to_numpy(dtype=object).tolist()
+    labels = []
+    for r in rows:
+        kind = 0
+        for v in r:
+            if isinstance(v, str) and v.strip() and _parse_number_text(v) is None:
+                t = tr_lower(" ".join(v.split()).strip(" :."))
+                kind = 1 if is_total_cell(v) else 2 if _WEAK_TOTAL.match(t) else kind
+                if kind:
+                    break
+            elif _cell_number(v) is not None:
+                break  # toplam sözcüğü ilk sayıdan önce durur; sağdaki not ("total of June") sayılmaz
+        labels.append(kind)
+    named = any(labels)
+    cols = []
+    for c in range(df.shape[1]):
+        vals = [_cell_number(r[c]) for r in rows]
+        text = sum(1 for r, x, k in zip(rows, vals, labels) if x is None and not k and isinstance(r[c], str) and r[c].strip() not in ("", "-"))
+        got = sum(x is not None for x in vals)
+        if got and text <= 0.15 * got:
+            cols.append((vals, text == 0 and got >= 0.6 * n))
+
+    def eq(a, b):
+        return abs(a - b) <= max(0.05, abs(b) * 1e-6)
+
+    # üst satırlar
+    use = [vals for vals, full in cols if full][:8]
+    skip = {i for i, k in enumerate(labels) if k == 1}
+    parents: set[int] = set()
+    if use and n >= 5 and any(abs(x or 0) > 1 for x in use[0]):
+        neg = any((x or 0) < 0 for x in use[0])
+        kids = 0
+        for turn in range(3):
+            seq = [i for i in range(n) if i not in skip and i not in parents]
+            found, a = 0, 0
+            while a < len(seq):
+                v = [u[seq[a]] or 0.0 for u in use]
+                end = -1
+                if abs(v[0]) >= (2 if len(use) > 1 else 20):
+                    s = [0.0] * len(use)
+                    for k, j in enumerate(seq[a + 1:a + 151], 1):
+                        s = [x + (u[j] or 0.0) for x, u in zip(s, use)]
+                        if k >= 2 and all(abs(x - y) <= 0.05 + min(k * 0.5, abs(y) * 0.002) for x, y in zip(s, v)):
+                            end = a + k
+                            break
+                        if not neg and s[0] > v[0] * 1.002 + 0.05:
+                            break
+                if end > 0:
+                    parents.add(seq[a])
+                    found += 1
+                    if not turn:
+                        kids += end - a
+                        a = end
+                a += 1
+            if not found:
+                break
+            if not turn and (found < 2 or (kids + found) / max(1, len(seq)) < 0.6):
+                parents = set()
+                break
+    totals: list[int] = []
+    if named and cols:
+        body, sect, seen = [0.0] * len(cols), [0.0] * len(cols), 0
+        for i in range(n):
+            if i in parents:
+                continue  # üst satır zaten altındakilerin toplamı; genel toplam yalnız altındakilerle tutar
+            vals = [c[0][i] for c in cols]
+            if labels[i] and seen:
+                hit = sum(1 for q, v in enumerate(vals) if v and (eq(v, body[q]) or eq(v, sect[q])))
+                miss = sum(1 for v in vals if v) - hit
+                if hit and hit >= miss:
+                    totals.append(i)
+                    sect = [0.0] * len(cols)
+                    continue
+            seen += 1
+            for q, v in enumerate(vals):
+                if v:
+                    body[q] += v
+                    sect[q] += v
+    return totals, sorted(parents)
+
+
 def to_number(series: pd.Series) -> tuple[pd.Series, int]:
     """Seriyi sayıya çevirir. (sonuç, çevrilemeyen dolu hücre sayısı) döner."""
     if pd.api.types.is_bool_dtype(series):

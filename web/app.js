@@ -447,10 +447,10 @@ function buildNotice(box) {
   }
   if (!ui.st || !ui.st.steps) return;
   if (ui.st.total_rows) {
-    // Dosyanın dibindeki TOPLAM satırı: karar kullanıcının, tek tıkla adım olarak eklenir.
+    // Toplam satırı (dipte, bölüm sonunda ya da altındaki satırların toplamı olan üst satır): karar kullanıcının, tek tıkla adım olarak eklenir.
     const d = document.createElement("div");
     d.className = "notice warn";
-    d.innerHTML = `<strong>Dosyanın dibinde toplam satırı var.</strong> Veri gibi sayılırsa toplamlar iki katına çıkar.
+    d.innerHTML = `<strong>Dosyada toplam satırı var.</strong> Veri gibi sayılırsa toplamlar iki katına çıkar.
       <div class="actions"><button class="btn small primary" data-x="drop-totals">Toplam satırını çıkar</button></div>`;
     d.querySelector("[data-x=drop-totals]").onclick = async () => {
       const r = await cmd("drop_totals", { dataset: ui.focus });

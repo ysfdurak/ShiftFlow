@@ -21,6 +21,7 @@ from .values import (
     _parse_number_text,
     infer_types,
     relative_date,
+    sum_rows,
     total_rows,
     is_empty,
     parse_dates,
@@ -1568,10 +1569,13 @@ register(Operation(
 
 # ---------------------------------------------------------------- toplam satırı
 def _run_drop_totals(inputs, p, label):
-    """Dosyanın dibindeki TOPLAM satırını çıkarır. Satır okunurken işaretlenir; işaret yoksa (tablo bir adımdan
+    """TOPLAM satırlarını (dipteki, bölüm sonundaki ve altındaki satırların toplamı olan üst satırları) çıkarır. Satır okunurken işaretlenir; işaret yoksa (tablo bir adımdan
     geldiyse) son satırlardaki 'Toplam' yazısı aranır. Toplam satırı olmayan dosyada hiçbir şey yapmaz."""
     df = inputs[0]
     rows = sorted(set(df.attrs.get("total_rows") or []) | set(total_rows(df)))
+    if "total_rows" not in df.attrs:
+        inner, parents = sum_rows(df)
+        rows = sorted(set(rows) | set(inner) | set(parents))
     rows = [i for i in rows if i < len(df)]
     out = df.drop(index=df.index[rows]).reset_index(drop=True)
     out.attrs = {}
