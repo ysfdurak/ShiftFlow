@@ -87,6 +87,35 @@ def _col_no(letters: bytes) -> int:
     return n - 1
 
 
+def _sheet_part(z: zipfile.ZipFile, sheet: str | None) -> str:
+    """Sayfanın paket içindeki dosyası (xl/worksheets/sheetN.xml); ad verilmezse ilk sayfa."""
+    rid = None
+    for el in ElementTree.fromstring(z.read("xl/workbook.xml")).iter():
+        if el.tag.endswith("}sheet") and (not sheet or el.get("name") == sheet):
+            rid = next(v for k, v in el.attrib.items() if k.endswith("}id"))
+            break
+    target = next(el.get("Target") for el in ElementTree.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+                  if el.get("Id") == rid)
+    return target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target))
+
+
+def excel_row_count(path: str, sheet: str | None = None) -> int:
+    """Değer taşıyan satır sayısı, tabloya çevirmeden (.xlsx/.xlsm); okunamazsa 0. Yalnız biçimlendirilmiş boş satırlar
+    sayılmaz: Excel'in kendi yazdığı satır aralığı onları da içerdiği için sınır denetiminde kullanılamaz."""
+    if os.path.splitext(path)[1].lower() not in {".xlsx", ".xlsm"}:
+        return 0
+    n, rest = 0, b""
+    try:
+        with zipfile.ZipFile(path) as z, z.open(_sheet_part(z, sheet)) as fh:
+            while chunk := fh.read(1 << 20):   # sayfa bütünüyle belleğe alınmaz
+                rows = (rest + chunk).split(b"</row>")
+                rest = rows.pop()
+                n += sum(b"<v>" in r or b"<is>" in r or b"<v " in r for r in rows)
+    except (OSError, KeyError, StopIteration, AttributeError, zipfile.BadZipFile, ElementTree.ParseError, RuntimeError):
+        return 0
+    return n
+
+
 def merged_rows(path: str, sheet: str | None = None) -> list[tuple[int, int, int]]:
     """Birden çok satıra birleştirilmiş hücreler: (ilk satır, son satır, sütun), 0'dan sayılır.
 
@@ -97,14 +126,7 @@ def merged_rows(path: str, sheet: str | None = None) -> list[tuple[int, int, int
     out = []
     try:
         with zipfile.ZipFile(path) as z:
-            rid = None
-            for el in ElementTree.fromstring(z.read("xl/workbook.xml")).iter():
-                if el.tag.endswith("}sheet") and (not sheet or el.get("name") == sheet):
-                    rid = next(v for k, v in el.attrib.items() if k.endswith("}id"))
-                    break
-            target = next(el.get("Target") for el in ElementTree.fromstring(z.read("xl/_rels/workbook.xml.rels"))
-                          if el.get("Id") == rid)
-            part = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target))
+            part = _sheet_part(z, sheet)
             with z.open(part) as fh:
                 rest = b""
                 while chunk := fh.read(1 << 20):   # sayfa bütünüyle belleğe alınmaz

@@ -38,3 +38,36 @@ def test_sinirdaki_dosya_yanlislikla_reddedilmez(tmp_path, sinir, satirlar):
 def test_utf16_sinir_asimi_yine_reddedilir(tmp_path, sinir):
     with pytest.raises(sfweb.ShiftFlowError, match="dosyada 101 satır var"):
         sfweb._read_upload(_yaz(tmp_path, "\n".join(["Ad;Adet"] + [f"x{i};{i}" for i in range(101)]), "utf-16"), None)
+
+
+def _xlsx(tmp_path, satir, bos_bicimli=0, baslik_ustu=()):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    w = wb.active
+    for x in baslik_ustu:
+        w.append([x])
+    w.append(["Ad", "Adet"])
+    for i in range(satir):
+        w.append([f"x{i}", i])
+    for i in range(bos_bicimli):
+        w.cell(row=w.max_row + 1, column=1).font = Font(bold=True)
+    p = tmp_path / "a.xlsx"
+    wb.save(p)
+    return str(p)
+
+
+def test_excel_siniri_asinca_okunmadan_reddedilir(tmp_path, monkeypatch, sinir):
+    monkeypatch.setattr(sfweb.sio, "read_excel_find_header", lambda *a: pytest.fail("dosya okundu"))
+    with pytest.raises(sfweb.ShiftFlowError, match="dosyada 300 satır var"):
+        sfweb._read_upload(_xlsx(tmp_path, 300), None)
+
+
+def test_excelde_bicimlenmis_bos_satir_ve_rapor_basligi_sinira_sayilmaz(tmp_path, sinir):
+    yol = _xlsx(tmp_path, 100, bos_bicimli=400, baslik_ustu=("Aylık rapor", "Depo 3"))
+    assert len(sfweb._read_upload(yol, None)) == 100
+
+
+def test_excel_sinira_yakin_asim_yine_reddedilir(tmp_path, sinir):
+    with pytest.raises(sfweb.ShiftFlowError, match="dosyada 101 satır var"):
+        sfweb._read_upload(_xlsx(tmp_path, 101), None)
