@@ -132,6 +132,13 @@ async def main():
         await pg.screenshot(path="/tmp/shots/7_mobil.png", full_page=True)
         print("ERRORS:", errs)
         assert not errs, errs
+        if PYODIDE:   # Motor inerken bağlantı koparsa "yükleniyor" penceresi açık kalmaz (22 Aralık 2026)
+            k = await b.new_page()
+            await k.route("**/pyodide.asm.wasm", lambda r: r.abort())
+            await k.goto(URL)
+            await k.evaluate("() => { window.__sfStart().catch(() => {}) }")
+            await k.wait_for_selector("#loader.failed", timeout=20000)
+            print("kesilen motor:", await k.inner_text("#loader-step"))
         await b.close()
 if PYODIDE and not os.environ.get("SHIFTFLOW_URL"):
     sunucu = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "static_server.py"), "8766"])
