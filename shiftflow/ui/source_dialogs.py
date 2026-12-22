@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from ..engine import io as sio
 from ..engine.errors import ShiftFlowError
 from ..engine.values import type_label
+from . import dil
 from .worker import run_task
 from .common import PreviewTable, busy, fmt_n, set_status, show_error, status_label
 
@@ -107,7 +108,7 @@ class ImportDialog(QDialog):
         set_status(self.status, f"{fmt_n(len(self.df))} satır × {fmt_n(self.df.shape[1])} sütun alınacak. "
                                 "Kaynak dosya değiştirilmez.")
         self.preview.set_frame(self.df)
-        self.types.setText("Sütun tipleri: " + ", ".join(f"{c} ({type_label(self.df[c])})" for c in self.df.columns[:40]))
+        self.types.setText(dil.T("Sütun tipleri:") + " " + ", ".join(f"{c} ({dil.T(type_label(self.df[c]))})" for c in self.df.columns[:40]))
         self.ok.setEnabled(True)
 
 

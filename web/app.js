@@ -1288,7 +1288,7 @@ function startEngine({ background = false } = {}) {
   } else showLoader();
   enginePromise = (async () => {
     await backend.init((t) => ($("#loader-step").textContent = t));
-    const m = await backend.call("meta");
+    const m = await backend.call("meta", { lang: window.SF_LANG === "en" ? "en" : "tr" });
     if (!m.ok) throw new Error(m.error);
     ui.meta = m;
     $("#ver").textContent = "motor sürümü " + m.version;

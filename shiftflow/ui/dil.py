@@ -20,6 +20,8 @@ import re
 from functools import wraps
 from pathlib import Path
 
+from ..engine import io  # noqa: E402 - başlıksız sütun adı da dile göre
+
 LANG = "tr"
 _D: dict[str, str] = {}
 _PHRASES: list[tuple[str, str]] = []
@@ -56,6 +58,7 @@ def set_language(lang: str, dictionary: dict[str, str] | None = None) -> None:
     global LANG, _D, _PHRASES
     LANG = "en" if lang == "en" else "tr"
     _D = (dictionary if dictionary is not None else load()) if LANG == "en" else {}
+    io.set_header_language(LANG)
     _PHRASES = sorted(((k[1:], v) for k, v in _D.items() if k.startswith("@")), key=lambda kv: -len(kv[0]))
 
 
@@ -255,6 +258,7 @@ def install() -> None:
     _wrap_method(W.QStatusBar, "showMessage")
     _wrap_method(W.QProgressDialog, "setLabelText")
     _wrap_method(W.QProgressDialog, "setCancelButtonText")
+    _wrap_method(W.QMessageBox, "setWindowTitle")  # QMessageBox kendi yöntemini tanımlar; QWidget sarması yetmez
     _wrap_method(W.QMessageBox, "setText")
     _wrap_method(W.QMessageBox, "setInformativeText")
     _wrap_method(W.QMessageBox, "setDetailedText")

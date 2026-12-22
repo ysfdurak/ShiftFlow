@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 import pandas as pd
 
 from .errors import DataImportError, ExportError
-from .values import infer_types, sum_rows, total_rows
+from .values import infer_types, number_style, sum_rows, table_hints, total_rows
 
 try:  # Hızlı okuma motoru; yoksa openpyxl kullanılır.
     import python_calamine  # noqa: F401
@@ -49,10 +49,41 @@ def list_sheets(path: str) -> list[str]:
         ) from exc
 
 
+# Başlıksız sütunun adı arayüz diliyle: Türkçe "Sütun 3", İngilizce "Column 3". Bir dilde kaydedilen akış öbür
+# dilde açılınca session._aliased iki adı aynı sayar.
+_EMPTY_HEADER = {"tr": "Sütun", "en": "Column"}
+_header_lang = "tr"
+
+
+def set_header_language(lang: str) -> None:
+    global _header_lang
+    _header_lang = "en" if lang == "en" else "tr"
+
+
+def empty_header(n: int) -> str:
+    return f"{_EMPTY_HEADER[_header_lang]} {n}"
+
+
+def alias_headers(df: pd.DataFrame, expected) -> pd.DataFrame:
+    """Akış "Sütun 3" bekliyor, dosya bu dilde "Column 3" okunduysa (ya da tersi) beklenen adı verir."""
+    want, m = {str(c) for c in expected}, {}
+    for c in df.columns:
+        hit = re.fullmatch(r"(Sütun|Column) (\d+)", str(c))
+        if hit and str(c) not in want:
+            other = f"{'Column' if hit.group(1) == 'Sütun' else 'Sütun'} {hit.group(2)}"
+            if other in want and other not in df.columns:
+                m[c] = other
+    if not m:
+        return df
+    out = df.rename(columns=m)
+    out.attrs = dict(df.attrs)
+    return out
+
+
 def clean_headers(df: pd.DataFrame, header: bool) -> pd.DataFrame:
     """Başlıkları düzenler: boş başlık -> 'Sütun N', tekrarlar -> 'Ad_2'."""
     if not header:
-        df.columns = [f"Sütun {i + 1}" for i in range(df.shape[1])]
+        df.columns = [empty_header(i + 1) for i in range(df.shape[1])]
         return df
     names, seen = [], {}
     for i, c in enumerate(df.columns):
@@ -65,7 +96,7 @@ def clean_headers(df: pd.DataFrame, header: bool) -> pd.DataFrame:
         else:
             name = str(c).strip()
         if not name or name.startswith("Unnamed:"):
-            name = f"Sütun {i + 1}"
+            name = empty_header(i + 1)
         base = name
         n = seen.get(base, 0)
         while name in names:
@@ -189,7 +220,7 @@ def read_excel(path: str, sheet: str | None = None, header: bool = True) -> pd.D
     return _finish(raw, header, merged_rows(path, sheet))
 
 
-def _finish(raw: pd.DataFrame, header: bool, merged=()) -> pd.DataFrame:
+def _finish(raw: pd.DataFrame, header: bool, merged=(), delimiter: str | None = None) -> pd.DataFrame:
     raw = _drop_empty_edges(raw)
     blanks = _merged_blanks(raw, merged, header)
     raw = raw.reset_index(drop=True)
@@ -205,10 +236,11 @@ def _finish(raw: pd.DataFrame, header: bool, merged=()) -> pd.DataFrame:
     df = df.map(lambda v: v.strip() if isinstance(v, str) else v)
     df = df.replace({"": None})
     totals = total_rows(df)  # tip tespitinden önce: 'TOPLAM' yazan tarih hücresi sonra boşalır
-    inner, parents = sum_rows(df)
+    hint, _ = table_hints(df, delimiter)
+    inner, parents = sum_rows(df, {i: number_style(df.iloc[:, i].to_numpy(dtype=object), hint) for i in range(df.shape[1])})
     inner = sorted((set(inner) | set(parents)) - set(totals))
     totals = sorted(set(totals) | set(inner))
-    out = infer_types(df, mostly_dates=True)
+    out = infer_types(df, mostly_dates=True, delimiter=delimiter)
     if totals:
         out.attrs["total_rows"] = totals
     if inner:
@@ -351,7 +383,7 @@ def parse_text_table(text: str, header: bool = True, delimiter: str | None = Non
         raise DataImportError("Metin tablo olarak okunamadı. Ayırıcı karakteri kontrol edin.",
                               detail=str(exc)) from exc
     raw = raw.astype(object)
-    return _finish(raw, header)
+    return _finish(raw, header, delimiter=delimiter)
 
 
 FILE_COLUMN = "Kaynak dosya"

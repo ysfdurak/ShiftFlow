@@ -38,7 +38,7 @@ TOTAL_LABEL = "Genel Toplam"
 # İngilizceleri web/sfweb.py'de: masaüstü dil taraması kaynak koddaki İngilizce metni "çevrilmemiş" sanmasın).
 LABELS = {"total": "Toplam", "grand_total": TOTAL_LABEL, "notes_sheet": "Uyarılar",
           "notes_head": ("Veri kümesi", "Adım", "Uyarı"), "info_sheet": "Rapor bilgisi",
-          "info_head": ("Bölüm", "Öğe", "Değer"), "period": "Veri dönemi"}
+          "info_head": ("Bölüm", "Öğe", "Değer"), "period": "Veri dönemi", "date": "dd.mm.yyyy"}
 
 
 _AVG_WORDS = ("ortalama", "ort.", "average", "mean")
@@ -279,7 +279,7 @@ def _write_formulas(ws, df: pd.DataFrame, row0: int, col0: int, formulas: dict):
 
 
 def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear: bool,
-                 plain=(), grand_total: str = TOTAL_LABEL):
+                 plain=(), grand_total: str = TOTAL_LABEL, date: str = "dd.mm.yyyy"):
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
 
@@ -312,7 +312,7 @@ def _write_table(ws, df: pd.DataFrame, row0: int, col0: int, styled: bool, clear
             if c.value is None:
                 continue
             if j in date_cols:
-                c.number_format = "dd.mm.yyyy hh:mm" if j in has_time else "dd.mm.yyyy"
+                c.number_format = f"{date} hh:mm" if j in has_time else date
             elif j in num_fmt and c.number_format == "General":
                 c.number_format = num_fmt[j]
     if styled:
@@ -507,7 +507,7 @@ def write_excel(path: str, sheets: list, protected_paths=(), template: dict | No
                 out[c] = out[c].dt.tz_localize(None)
         plain = year_columns(out, opts.get("year_columns", ()))
         _write_table(ws, out, row0, col0, styled=not in_template, clear=in_template, plain=plain,
-                     grand_total=labels["grand_total"])
+                     grand_total=labels["grand_total"], date=labels["date"])
         if opts.get("formulas"):
             _write_formulas(ws, out, row0, col0, opts["formulas"])
         if opts.get("rules"):

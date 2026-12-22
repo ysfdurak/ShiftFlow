@@ -133,7 +133,8 @@ def test_build_package_imports_without_windows_modules(tmp_path):
     names = zipfile.ZipFile(z).namelist()
     assert "sfweb.py" in names and "shiftflow/engine/session.py" in names
     assert not any(n.endswith(("wms_probe.py", "excel_live.py", "mailer.py", "archive.py")) for n in names)
-    assert not any("/ui/" in n for n in names)
+    # Arayüzden yalnız sözlük girer (Excel'deki uyarılar İngilizcede çevrilsin); Qt'siz açıldığı aşağıda denenir
+    assert {n for n in names if "/ui/" in n} == {"shiftflow/ui/__init__.py", "shiftflow/ui/dil.py", "shiftflow/ui/dil_en.tsv"}
     code = ("import sys; sys.path.insert(0, sys.argv[1]); import sfweb, json; "
             "r = json.loads(sfweb.dispatch('build_demo_flow')); assert r['ok'], r; print('ok')")
     out = subprocess.run([sys.executable, "-I", "-c", code, str(z)], capture_output=True, text=True,
