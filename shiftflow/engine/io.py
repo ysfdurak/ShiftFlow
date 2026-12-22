@@ -6,8 +6,6 @@ Kaynak dosyalar yalnızca okunur. Dışa aktarma, bir kaynak dosyanın
 
 from __future__ import annotations
 
-import csv
-import io as _io
 import os
 import posixpath
 import re
@@ -17,6 +15,7 @@ from xml.etree import ElementTree
 import pandas as pd
 
 from .errors import DataImportError, ExportError
+from .ice_aktarma import IceAktarmaHatasi, metin_coz, satirlara_ayir
 from .values import infer_types, sum_rows, total_rows
 
 try:  # Hızlı okuma motoru; yoksa openpyxl kullanılır.
@@ -305,32 +304,19 @@ def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
     return df
 
 
-def _sniff_delimiter(sample: str) -> str:
-    try:
-        return csv.Sniffer().sniff(sample, delimiters=";,\t|").delimiter
-    except csv.Error:
-        counts = {d: sample.count(d) for d in (";", "\t", ",", "|")}
-        return max(counts, key=counts.get)
-
-
 def read_csv(path: str, header: bool = True, delimiter: str | None = None) -> pd.DataFrame:
-    data = None
+    """Kodlama ve ayraç ortak paketten (ice_aktarma.py; kaynağı ysfdurak.com/sablonlar/ice-aktarma)."""
     with open(path, "rb") as fh:
-        bas = fh.read(2)
-    utf16 = bas in (b"\xff\xfe", b"\xfe\xff")   # Excel'in "Unicode metin" kaydı
-    for enc in ("utf-16",) if utf16 else ("utf-8-sig", "cp1254", "latin-1"):
-        try:
-            with open(path, encoding=enc) as fh:
-                data = fh.read()
-            break
-        except UnicodeError:
-            continue
-    if data is None:  # pragma: no cover
-        raise DataImportError("CSV dosyasının karakter kodlaması tanınamadı.")
-    if "\x00" in data:  # program ya da resim dosyası .csv adıyla verilmiş: anlamsız tablo yüklenmez
-        raise DataImportError(f"Dosya okunamadı: '{os.path.basename(path)}'. Metin dosyası değil ya da bozuk.")
+        bayt = fh.read()
+    ad = os.path.basename(path)
+    try:
+        data = metin_coz(bayt)["metin"]
+    except IceAktarmaHatasi as exc:
+        if exc.kod == "bos":
+            raise DataImportError(f"Dosya boş: '{ad}'. İçinde okunacak satır yok.") from exc
+        raise DataImportError(f"Dosya okunamadı: '{ad}'. Metin dosyası değil ya da bozuk.") from exc
     if not data.strip():  # "Yapıştırılan içerik boş" dosya için yanlış iletiydi (M5)
-        raise DataImportError(f"Dosya boş: '{os.path.basename(path)}'. İçinde okunacak satır yok.")
+        raise DataImportError(f"Dosya boş: '{ad}'. İçinde okunacak satır yok.")
     return parse_text_table(data, header=header, delimiter=delimiter)
 
 
@@ -338,20 +324,11 @@ def parse_text_table(text: str, header: bool = True, delimiter: str | None = Non
     """CSV veya Excel'den kopyalanan (sekmeyle ayrılmış) metni tabloya çevirir."""
     if not text or not text.strip():
         raise DataImportError("Yapıştırılan içerik boş.")
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    if delimiter is None:
-        delimiter = "\t" if "\t" in text.split("\n", 1)[0] else _sniff_delimiter(text[:5000])
-    try:
-        raw = pd.read_csv(
-            _io.StringIO(text), sep=delimiter, header=None, dtype=str,
-            keep_default_na=False, skip_blank_lines=True, engine="python",
-            quoting=csv.QUOTE_MINIMAL,
-        )
-    except Exception as exc:
-        raise DataImportError("Metin tablo olarak okunamadı. Ayırıcı karakteri kontrol edin.",
-                              detail=str(exc)) from exc
-    raw = raw.astype(object)
-    return _finish(raw, header)
+    if delimiter is None and "\t" in text.splitlines()[0]:
+        delimiter = "\t"   # Excel'den kopyalanan tablo
+    rows, _ = satirlara_ayir(text, delimiter)
+    rows = [r for r in rows if any(h.strip() for h in r)]
+    return frame_from_rows(rows, header=header)
 
 
 FILE_COLUMN = "Kaynak dosya"
