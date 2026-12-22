@@ -39,6 +39,9 @@ SAYILAR = ["1e308", "-999999999", "0.0000001", "99999999999999999999"]
 TARIHLER = ["0001-01-01", "9999-12-31"]
 JPEG = bytes.fromhex("ffd8ffe000104a46494600010100000100010000ffdb004300" + "08" * 64 + "ffc0000b080001000101011100ffc40014000100000000000000000000000000000009ffc40014100100000000000000000000000000000000ffda0008010100003f0054dfffd9")
 DUGME = "main button:visible, main [role=button]:visible, dialog button:visible, form button:visible"
+DUGME_HEPSI = "button:visible, [role=button]:visible"   # <main> kullanmayan sayfa (22 Aralık 2026: Kıyas ve Teşvik'te seri bölümü hiçbir düğme bulamıyordu)
+GORSEL = "() => [...document.querySelectorAll('img[src^=\"blob:\"], img[src^=\"data:\"], canvas')].filter(e => e.offsetParent).map(e => e.src || e.width).join()"   # seçilen fotoğrafın önizlemesi de cevaptır (Nabız)
+PENCERE = "dialog[open]:visible, [role=dialog]:visible"
 ALAN = "input:visible, textarea:visible, [contenteditable=true]:visible"
 # Alanları gerçek kullanıcı gibi (olaylarıyla) doldurur; maxlength'i tarayıcı uygular.
 MAKUL = """h => { const gor = e => e.offsetParent && !(h && e.closest(h)) && !e.disabled && !e.readOnly, b = new Date(Date.now() + 108e5).toISOString();
@@ -93,6 +96,12 @@ class Hoyrat(Kosu):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         h, self.ayrinti = self.ayar.get("hoyrat", {}), False
+        if "ortak_oturum" in h:   # rastgele bölüm deneme alanındaki kaydı silebilir, sonraki ekran açılmaz (Destek, 22 Aralık 2026): her ekran kendi alanını açar
+            self.ayar = {**self.ayar, "ortak_oturum": h["ortak_oturum"]}
+        # Yazıyı bilerek kırpan alan (kod editörünün renklendirme katmanı): düzen bölümünün gerekçeli haric'leri taşma ölçümünde de geçer
+        self.tasma_haric = ", ".join(dict.fromkeys(x for x in [h.get("haric"), self.ayar.get("duzen_haric"), *(d.get("haric") for d in self.ayar.get("duzen", []) if isinstance(d, dict))] if x))
+        # İçerikte konu adı olarak geçen sözcük (veri yapıları dersinde NULL): ayardaki artik_izin'ler; rastgele gezinme başka ekrana geçebildiği için hepsi
+        self.izin = {x.lower() for k in [self.ayar, *(d for d in self.ayar.get("duzen", []) if isinstance(d, dict))] for x in k.get("artik_izin", [])}
         self.haric, self.cift_olur, self.ozet, self.sayac, self.basilan = h.get("haric", ""), h.get("cift_olur", []), collections.OrderedDict(), collections.Counter(), set()
 
     def not_et(self, bolum, tur, ekran, ileti):
@@ -139,15 +148,19 @@ class Hoyrat(Kosu):
             self.not_et(bolum, "donma", ad, f"{time.time() - t:.0f} sn yanıt yok ({s.hareket})")
         if v["calisti"]:
             self.not_et(bolum, "yazılan HTML çalıştı", ad, f"metin kod gibi çalıştı ({s.hareket})")
+        if len(v["metin"].strip()) < 15:   # sayfa o an yeniden yükleniyor olabilir (Enter bağlantıyı açtı): biraz bekleyip yeniden bakılır
+            with contextlib.suppress(Error):
+                s.wait_for_timeout(2500)
+                v["metin"] = s.evaluate("() => document.body.innerText")
         if len(v["metin"].strip()) < 15:
             self.not_et(bolum, "boş ekran", ad, f"ekranda yazı yok ({s.hareket})")
-        if not s.hareket.startswith("json") and (m := SIZINTI.search(v["metin"].replace(HTML, ""))):   # JSON'daki null kullanıcının kendi verisidir
+        if not s.hareket.startswith("json") and (m := next((x for x in SIZINTI.finditer(v["metin"].replace(HTML, "")) if x[0].lower() not in self.izin), None)):   # JSON'daki null kullanıcının kendi verisidir
             self.not_et(bolum, "ekranda kalmış değer", ad, f"{m[0]} ({s.hareket})")
         if v["yana"] > 2:
-            tasan = s.evaluate(TASMA, self.haric)
+            tasan = s.evaluate(TASMA, self.tasma_haric)
             self.not_et(bolum, "yana taşma", ad, f"{(tasan or ['sayfa'])[0][:70]} ({s.hareket})")
         if "boşluksuz" in s.hareket:   # sayfa kaymasa da kutusunda kesilen uzun sözcük okunmaz (19 Aralık 2026: 4 projede, yan panel ve etiket)
-            kesik = [x for x in s.evaluate(TASMA, self.haric) if "kutusundan" in x]
+            kesik = [x for x in s.evaluate(TASMA, self.tasma_haric) if "kutusundan" in x and '""' not in x]   # yazısız simge düğmesinin büyütülmüş dokunma alanı kesik sözcük değildir
             if kesik:
                 self.not_et(bolum, "uzun sözcük kutusunda kesildi", ad, f"{kesik[0][:70]} ({s.hareket})")
 
@@ -163,13 +176,31 @@ class Hoyrat(Kosu):
         self.sayac["basış"] += kez
         return yeni, [x for x in s.evaluate(METIN).splitlines() if x.strip() and x not in once]
 
+    def secici(self, s):
+        if s.locator(PENCERE).count():   # açık pencere varken arkadaki düğmelere kullanıcı da basamaz; ilk 10 düğme hakkı pencerenindir
+            return ", ".join(f"{p} {b}" for p in PENCERE.split(", ") for b in ("button:visible", "[role=button]:visible")).replace(":visible ", " ")
+        return DUGME if s.locator("main, [role=main]").count() else DUGME_HEPSI
+
+    def ayni_ekran(self, ekranlar):
+        """Yalnız adresle açılan iki ekran aynı yazıyı gösteriyorsa adres yanlıştır: test o ekranı hiç görmez, 0 bulgu yazar
+        (22 Aralık 2026: Kesit Power BI'da 12 ekranın beşi başka uygulamanın adresiyle yazılmıştı, hep ana sayfa denetleniyordu)."""
+        gorulen = {}
+        for k in [x for x in ekranlar if x.get("sayfa") and not x.get("adimlar")]:
+            s, ad = self.ekran(k, "maymun")
+            metin = re.sub(r"\s+", " ", s.evaluate("() => (document.querySelector('main') || document.body).innerText")).strip()
+            s.context.close()
+            if metin in gorulen:
+                self.not_et("ayar", "ekran açılmadı", ad, f"\"{gorulen[metin]}\" ekranıyla aynı içerik: adres ({k['sayfa']}) uygulamada yok")
+            gorulen.setdefault(metin, ad)
+
     def dugmeler(self, s, en_cok=10):
         """Ekrandaki düğmelerin yazıları; aynı yazılılardan biri yeter (tablodaki 40 "Aç" düğmesi)."""
         return s.evaluate("""([q, h]) => { const g = new Set(); return [...document.querySelectorAll(q.replaceAll(':visible', ''))].filter(e => e.offsetParent && !e.disabled && !(h && e.closest(h)))
-          .map(e => (e.innerText || e.getAttribute('aria-label') || '').trim()).filter(y => y && !g.has(y) && g.add(y)) }""", [DUGME, self.haric])[:en_cok]
+          .map(e => (e.innerText || e.getAttribute('aria-label') || '').trim()).filter(y => y && !g.has(y) && g.add(y)) }""", [self.secici(s), self.haric])[:en_cok]
 
     def dugme(self, s, yazi):
-        return s.locator(DUGME).filter(has_text=yazi).first if s.locator(DUGME).filter(has_text=yazi).count() else s.get_by_role("button", name=yazi).first
+        d = s.locator(self.secici(s)).filter(has_text=yazi)
+        return d.first if d.count() else s.get_by_role("button", name=yazi).first
 
     def yazi(self, k):
         for ad_m, metin in METINLER.items():
@@ -213,10 +244,10 @@ class Hoyrat(Kosu):
         if "kabul" in k:
             return self.dosya_alani(k, k["kabul"])
         s, ad = self.ekran(k, "dosya")
-        kabul = s.evaluate("() => [...document.querySelectorAll('input[type=file]')].map(e => e.accept)")
+        kabul = s.evaluate("() => [...document.querySelectorAll('input[type=file]')].map(e => e.webkitdirectory ? null : e.accept)")
         s.context.close()
         for i, t in enumerate(kabul):
-            if (t, i) not in self.basilan:   # tek sayfalı uygulamada gizli dosya alanları her ekranda yeniden görünür
+            if t is not None and (t, i) not in self.basilan:   # klasör seçici (Measure Sieve) dosya listesi almaz   # tek sayfalı uygulamada gizli dosya alanları her ekranda yeniden görünür
                 self.basilan.add((t, i))
                 self.dosya_alani({**k, "sira": i}, t)
 
@@ -240,7 +271,7 @@ class Hoyrat(Kosu):
             if len(liste) > 1 and not coklu:
                 s.context.close()
                 return
-            once = s.evaluate(METIN)
+            once, gorsel = s.evaluate(METIN), s.evaluate(GORSEL)
             yollar = []   # diskten verilir: bellekten aktarım 45 MB'ta 20 sn sürer, donma sanılır
             for x in liste:
                 yollar.append(klasor / x["name"])
@@ -262,10 +293,11 @@ class Hoyrat(Kosu):
                 s.hareket = f"{ad_d}, gönder"
             for _ in range(40):
                 s.wait_for_timeout(250)
-                if s.soz or s.istek or s.evaluate(METIN) != once:
+                if s.soz or s.istek or s.evaluate(METIN) != once or s.evaluate(GORSEL) != gorsel:
                     break
             else:
-                self.not_et("dosya", "dosya sessizce yutuldu", ad, ad_d)
+                if not soz:   # seçince dosya adı listeye geldi, basılan düğme ekranı eski hâline döndürdü: yutulmuş sayılmaz (İvme)
+                    self.not_et("dosya", "dosya sessizce yutuldu", ad, ad_d)
             s.wait_for_timeout(2500)
             soz += [x for x in s.evaluate(METIN).splitlines() if x.strip() and x not in once]
         except Error as e:
@@ -378,7 +410,7 @@ class Hoyrat(Kosu):
                         continue
                     d = h.nth(r.randrange(h.count()))
                     s.hareket = f"tohum {tohum}, adım {adim}: seç"
-                    d.select_option(index=r.randrange(d.locator("option").count()), timeout=800)
+                    d.select_option(index=r.randrange(max(1, d.locator("option").count())), timeout=800)
                 elif is_ == "geri":
                     s.hareket = f"tohum {tohum}, adım {adim}: geri"
                     if s.evaluate("() => history.length > 2"):
@@ -435,6 +467,8 @@ def main():
         t = pw.chromium.launch()
         h = Hoyrat(t, a.adres, ayar, a.tohum, a.adet)
         h.ayrinti = a.ayrinti
+        if a.yalniz in (None, "maymun"):
+            h.ayni_ekran(ekranlar)
         for bolum in [a.yalniz] if a.yalniz else BOLUMLER:
             for k in (ayar.get("hoyrat", {}).get("dosya") or ekranlar) if bolum == "dosya" else ekranlar:
                 try:
