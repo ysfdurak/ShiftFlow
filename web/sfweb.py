@@ -205,19 +205,39 @@ def load_sample(_=None):
     return {"focus": "Vardiya verisi"}
 
 
+def _check_rows(n):
+    if n > MAX_UPLOAD_ROWS:
+        raise ShiftFlowError(f"Demo en fazla {MAX_UPLOAD_ROWS:,} satır kabul eder; dosyada {n:,} satır var."
+                             .replace(",", "."))
+
+
+def _text_row_count(path):
+    """Metin dosyasının veri satırı sayısı, tabloya çevirmeden. Emin olunamayan yerde az sayar (fazla saymaz):
+    böylece sınırın altındaki dosya yanlışlıkla reddedilmez, kararsız kalanı çözümleme sonrası denetim yakalar."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):   # UTF-16: bayt sayımı güvenilir değil
+        return 0
+    data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    if data.count(b"\n") <= MAX_UPLOAD_ROWS:
+        return 0
+    data = b"".join(data.split(b'"')[::2])       # tırnak içindeki satır sonu yeni satır değildir
+    return sum(1 for line in data.split(b"\n") if line.strip()) - 1   # başlık
+
+
 def _read_upload(path, sheet):
     """Yüklenen dosyayı okur. Excel'de üstteki rapor başlığı satırları atlanır (M7)."""
     if os.path.splitext(path)[1].lower() in sio.EXCEL_EXT:
         df = sio.read_excel_find_header(path, sheet)
     else:
+        # Sınır çözümlemeden ÖNCE: 25 MB'lık CSV reddedilene kadar sayfayı 10-13 sn donduruyordu (22 Aralık 2026)
+        _check_rows(_text_row_count(path))
         df = sio.read_source(path, sheet)
     if len(df) == 0:
         # Yalnız başlık satırı olan dosya sessizce "0 satır ✓" yükleniyordu (M5): kaynak adımı uyarır.
         df.attrs["read_warnings"] = list(df.attrs.get("read_warnings", [])) + [
             "Dosyada başlık satırından başka satır yok: 0 veri satırı okundu."]
-    if len(df) > MAX_UPLOAD_ROWS:
-        raise ShiftFlowError(f"Demo en fazla {MAX_UPLOAD_ROWS:,} satır kabul eder; dosyada {len(df):,} satır var."
-                             .replace(",", "."))
+    _check_rows(len(df))
     return df
 
 
