@@ -54,7 +54,7 @@ Kaldır	Remove
 Henüz kutucuk yok. 'Kutucuk ekle' ile başlayın.	No tiles yet. Start with 'Add tile'.
 Sonuç: {n} satır × {n} sütun (önce {n} satır)	Result: {n} rows × {n} columns (before: {n} rows)
 Sonuca {q} sütunu ekle (eşleşmeyenleri filtrelemek için)	Add a {q} column to the result (to filter the unmatched)
-Çalışılan veri kümesi	Working dataset:
+Çalışılan veri kümesi	Working dataset
 Formüldeki {q} tablosu yok.	The {q} table in the formula does not exist.
 Şu an seçili dönem	Currently selected period:
 Seçim hesaplanamadı	Selection could not be calculated

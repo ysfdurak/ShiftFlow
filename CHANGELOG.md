@@ -4,6 +4,8 @@
 
 - **Düzeltme (motor, iki arayüz): grafik başlığı ve göstergesi çubukların üstüne binmiyor.** Dosyada "üst üste bindirme" ayarı yazılmadığı için gerçek Excel başlığı en uzun çubuğun, göstergeyi son grubun üstüne koyuyordu; LibreOffice ayrı çizdiği için testte görünmüyordu. Çok serili yatay çubuk grafiği de yükseldi. Test: `tests/test_output_format.py`. (Windows denemesi, 22 Aralık 2026.)
 
+- **Düzeltme (masaüstü, İngilizce arayüz): işlem penceresinin başı.** "Working dataset:: Toplama (adım 4)" yazıyordu; artık "Working dataset: Toplama (step 4)". Test: `tests/test_ui_dil.py`. (Windows denemesi, 22 Aralık 2026.)
+
 - **Düzeltme (motor, iki arayüz): CSV okuma ortak pakette.** Tek sütunda "1,5" iki sütuna bölünmez; Excel'in `sep=;` satırı veri sayılmaz.
 
 - **Gerçek dosya denemesi (606 iş kitabı, 1.017 sayfa): toplamlar ve başlıklar.** Bölüm sonundaki toplamlar ve altındaki illerin toplamı olan bölge satırları da, sayıları doğrulanırsa, "toplam satırı var" uyarısına girer ve "Toplam satırını çıkar" adımıyla çıkar; önce yalnız dosyanın dibine bakılıyordu. İki satırlı başlık ("Krediler" altında "Kamu, Özel") tek başlıkta birleşir. Başlığı olmayan sayı listesinde ilk veri satırı sütun adı yapılmaz. Test: `tests/test_gercek_veri.py`.
