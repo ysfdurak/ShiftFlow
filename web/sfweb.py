@@ -379,6 +379,7 @@ def state(a):
         return out
     ds = s.workflow.datasets[focus]
     out["total_rows"] = s.has_total_rows(focus)
+    out["merged"] = s.merged_columns(focus)
     sts = s.step_statuses(focus)
     steps = []
     for i, st in enumerate(sts):
@@ -528,6 +529,11 @@ def fix_variants(a):
     return _session.fix_variants(a["dataset"], a["index"], a["columns"]) or {}
 
 
+def fill_merged(a):
+    _session.fill_merged(a["dataset"])
+    return {}
+
+
 def drop_totals(a):
     """'Toplam satırını çıkar' tek tıkla: adım akışın başına eklenir, ertesi dosyada da çalışır."""
     _session.drop_totals(a["dataset"])
@@ -633,7 +639,7 @@ COMMANDS = {f.__name__: f for f in (
     meta, reset, load_sample, load_file, load_workflow, bind_file, bind_sample, sheets, build_demo_flow, next_day,
     state, columns, add_step,
     edit_step, excel_template, set_period, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
-    ignore_variants, drop_totals, undo, redo, step_params, export, workflow_json)}
+    ignore_variants, drop_totals, fill_merged, undo, redo, step_params, export, workflow_json)}
 
 
 def dispatch(name: str, args_json: str = "null") -> str:

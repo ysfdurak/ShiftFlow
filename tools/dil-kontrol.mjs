@@ -75,6 +75,8 @@ const ornek = [
    "This change breaks dataset 'Personel performansı': the summary uses columns 'Ad Soyad', 'Ekip', which no longer exist after the change. Change or delete dataset 'Personel performansı' first."],
   ["Sütun bulunamadı (7. adım): 'toplanan adet'. Bunu mu demek istediniz: 'Toplanan Adet'?", "Column not found (step 7): 'toplanan adet'. Did you mean 'Toplanan Adet'?"],
   ["Dosya boş: 'empty.csv'. İçinde okunacak satır yok.", "The file is empty: 'empty.csv'. There are no rows to read."],
+  ["Dosyada birleştirilmiş hücre var ('Bölge', 'Ekip'): 3 hücre boş okundu; bu sütuna göre gruplanırsa toplamlar eksik çıkar. 'Aşağı doldur' adımını ekleyin.",
+   "The file has merged cells ('Bölge', 'Ekip'): 3 cells were read as empty; grouping by this column would leave them out of the totals. Add the 'Fill down' step."],
   // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır
   ["Vardiya verisi", "Vardiya verisi"],
   ["Toplanan Adet", "Toplanan Adet"],
