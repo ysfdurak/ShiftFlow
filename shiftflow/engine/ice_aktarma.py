@@ -153,11 +153,21 @@ def ayrac_bul(metin):
     return en_iyi if en_iyi is not None else ';'
 
 
+_KACIS = '\ue000'
+
+
 def satirlara_ayir(metin, ayrac=None):
     """Metin → (satirlar, ayrac): başlık seçmeden bütün satırlar (ice-aktarma.mjs satirlaraAyir). "sep=;" satırı boş olur."""
     metin = metin[1:] if metin.startswith('\ufeff') else metin
     a = ayrac or ayrac_bul(metin)
     satirlar = csv_ayristir(metin, a)
+    if '\\' + a in metin and _KACIS not in metin:   # ters bölüyle kaçırılmış ayraç (açıklaması ice-aktarma.mjs'te)
+        diger = csv_ayristir(metin.replace('\\' + a, _KACIS), a)
+
+        def cesit(tablo):
+            return len({len(r) for r in tablo if len(r) > 1})
+        if cesit(diger) < cesit(satirlar):
+            satirlar = [[h.replace(_KACIS, a) for h in r] for r in diger]
     if _SEP.match(metin):
         satirlar[0] = ['']
     return satirlar, a
