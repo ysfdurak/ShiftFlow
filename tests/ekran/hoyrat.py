@@ -18,6 +18,7 @@ Ekran listesi ayardaki "duzen" bölümünden gelir; isteğe bağlı "hoyrat": {"
 Yalnız yerel adreste koşar: canlı siteyi doldurmasın.
 """
 import argparse
+import asyncio
 import collections
 import contextlib
 import json
@@ -199,8 +200,14 @@ class Hoyrat(Kosu):
           .map(e => (e.innerText || e.getAttribute('aria-label') || '').trim()).filter(y => y && !g.has(y) && g.add(y)) }""", [self.secici(s), self.haric])[:en_cok]
 
     def dugme(self, s, yazi):
-        d = s.locator(self.secici(s)).filter(has_text=yazi)
-        return d.first if d.count() else s.get_by_role("button", name=yazi).first
+        """Düğme, dugmeler() ile aynı ölçüyle (innerText) aranır. Metin süzgeci çok satırlı düğmeyi ("1 / Hiç bilmiyorum / …") bulamıyor,
+        120 sn bekleyip sessizce atlıyordu: hem yavaştı hem o düğmeler hiç denenmiyordu (Kesit Power BI, 22 Aralık 2026)."""
+        d = s.evaluate_handle("""([q, y]) => [...document.querySelectorAll(q.replaceAll(':visible', ''))].find(e => e.offsetParent && !e.disabled
+          && (e.innerText || e.getAttribute('aria-label') || '').trim() === y)""", [self.secici(s), yazi]).as_element()
+        if not d:   # önceki basış ekranı değiştirdi
+            self.sayac["ekrandan kalkan düğme"] += 1
+            raise Error(f"düğme yok: {yazi[:40]}")
+        return d
 
     def yazi(self, k):
         for ad_m, metin in METINLER.items():
@@ -211,8 +218,10 @@ class Hoyrat(Kosu):
                 return
             s.evaluate(MAKUL, self.haric)
             for i, a in enumerate(s.locator(ALAN).all()):
+                if i >= s.locator(ALAN).count():   # aramaya yazınca liste kısaldı: silinen her alan 30 sn bekletiyordu (Kesit Python, 110 alan)
+                    break
                 try:
-                    tur = a.evaluate("e => e.type || 'text'")
+                    tur = a.evaluate("e => e.type || 'text'", timeout=1500)
                     if tur in ("checkbox", "radio", "file", "range", "color", "button", "submit"):
                         continue
                     if tur in ("date", "datetime-local", "month", "time"):
@@ -340,12 +349,21 @@ class Hoyrat(Kosu):
             self.saglam(s, ad, "seri")
             s.context.close()
 
+    @staticmethod
+    def govde(r):
+        """Yanıtın gövdesi. Düğme sayfayı değiştirdiyse ("Demodan çık") tarayıcı gövdeyi atar ve Playwright süresiz bekler: Destek'in seri
+        bölümü 2 saat sınırına dek takılı kaldı (22 Aralık 2026). Açık arayüzde süre sınırı olmadığı için iç çağrı 3 sn ile sınırlanır."""
+        try:
+            return r._sync(asyncio.wait_for(r._impl_obj.text(), 3))
+        except (TimeoutError, asyncio.TimeoutError):
+            raise ValueError("gövde okunamadı") from None
+
     def cift(self, s, bolum, ad, istekler):
         yanit = collections.defaultdict(set)
         for _, yol, durum, r in istekler:
             if 200 <= durum < 300 and not any(x in yol for x in self.cift_olur):
                 try:
-                    v = r.json()
+                    v = json.loads(self.govde(r))
                     yanit[yol].add(str(v.get("id") or v.get("no") or v.get("kod") or json.dumps(v, sort_keys=True)) if isinstance(v, dict) else str(v))
                 except (Error, ValueError):
                     continue
@@ -373,7 +391,7 @@ class Hoyrat(Kosu):
                 try:
                     y.evaluate(MAKUL, self.haric)
                     self.sayac["eş zamanlı basış"] += 1
-                    self.dugme(y, yazi).evaluate("e => { setTimeout(() => e.click(), 1000 - Date.now() % 1000) }", timeout=1000)
+                    self.dugme(y, yazi).evaluate("e => { setTimeout(() => e.click(), 1000 - Date.now() % 1000) }")
                 except Error:
                     continue
             s.wait_for_timeout(1500)
