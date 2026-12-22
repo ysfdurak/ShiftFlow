@@ -42,7 +42,9 @@ from ..engine import periods as pr
 from ..engine.autorun import DEFAULT_FILE_NAME, format_file_name
 from ..engine.errors import ShiftFlowError
 from ..engine.excel_out import CHART_TYPES, template_warnings
+from . import dil
 from .common import ColumnChecklist, PreviewTable, ask, busy, fmt_n, info, set_status, show_error, status_label
+from .table_model import format_date
 
 
 def _buttons(dlg, ok="Kaydet", cancel="Vazgeç"):
@@ -229,7 +231,7 @@ class ArchiveDialog(QDialog):
         self.d_from, self.d_to = QDateEdit(QDate.currentDate().addDays(-7)), QDateEdit(QDate.currentDate())
         for d in (self.d_from, self.d_to):
             d.setCalendarPopup(True)
-            d.setDisplayFormat("dd.MM.yyyy")
+            d.setDisplayFormat("d MMM yyyy" if dil.LANG == "en" else "dd.MM.yyyy")
             d.setKeyboardTracking(False)
         dr = QHBoxLayout()
         dr.addWidget(self.d_from)
@@ -300,7 +302,7 @@ class ArchiveDialog(QDialog):
         rows = self.archive.periods(name) if name else []
         self.periods.setRowCount(len(rows))
         for i, r in enumerate(rows):
-            for j, v in enumerate([date.fromisoformat(r["date"]).strftime("%d.%m.%Y"), r["shift"], fmt_n(r["rows"]),
+            for j, v in enumerate([format_date(r["date"]), r["shift"], fmt_n(r["rows"]),
                                    r["written"].replace("T", " ")]):
                 it = QTableWidgetItem(v)
                 it.setData(Qt.UserRole, r["key"])
@@ -424,7 +426,7 @@ class PeriodBar(QWidget):
         lay.addWidget(lbl)
         self.date = QDateEdit()
         self.date.setCalendarPopup(True)
-        self.date.setDisplayFormat("dd.MM.yyyy")
+        self.date.setDisplayFormat("d MMM yyyy" if dil.LANG == "en" else "dd.MM.yyyy")
         # Elle yazarken her tuşta dönem değişip yeniden hesaplanmasın; Enter/alan değişince uygulanır.
         self.date.setKeyboardTracking(False)
         lay.addWidget(self.date)

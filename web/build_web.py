@@ -82,6 +82,9 @@ def engine_zip(path: str):
         for f in sorted(glob.glob(os.path.join(ROOT, "shiftflow", "engine", "*.py"))):
             if os.path.basename(f) not in SKIP:
                 z.write(f, "shiftflow/engine/" + os.path.basename(f))
+        # Excel'e yazılan uyarı ve adım metinleri İngilizcede masaüstü sözlüğüyle çevrilir
+        for f in ("__init__.py", "dil.py", "dil_en.tsv"):
+            z.write(os.path.join(ROOT, "shiftflow", "ui", f), "shiftflow/ui/" + f)
         z.write(os.path.join(HERE, "sfweb.py"), "sfweb.py")
 
 

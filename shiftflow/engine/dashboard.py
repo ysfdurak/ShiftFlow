@@ -15,6 +15,7 @@ import pandas as pd
 
 from . import operations as ops
 from .errors import ShiftFlowError
+from .io import screen_date
 
 KINDS = {"kpi": "Sayı (KPI)", "column": "Sütun grafiği", "bar": "Çubuk grafiği", "line": "Çizgi grafiği",
          "table": "Tablo"}
@@ -35,7 +36,7 @@ class TileData:
 
 def _fmt_label(v) -> str:
     if isinstance(v, pd.Timestamp):
-        return v.strftime("%d.%m") if not (v.hour or v.minute) else v.strftime("%d.%m %H:%M")
+        return screen_date(v, year=False)
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
     return str(v)

@@ -17,6 +17,24 @@ from PySide6.QtGui import QBrush, QColor
 
 from ..engine.values import type_label
 
+MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _en() -> bool:
+    from . import dil
+    return dil.LANG == "en"
+
+
+def _sep(s: str) -> str:
+    """'1,250.5' → arayüz dilinin yazımı: İngilizcede olduğu gibi, Türkçede '1.250,5'."""
+    return s if _en() else s.replace(",", "§").replace(".", ",").replace("§", ".")
+
+
+def format_date(d) -> str:
+    """Türkçede 02.03.2026; İngilizcede ay adıyla (2 Mar 2026): ABD'li ve İngiliz kullanıcı aynı günü okur."""
+    ts = pd.Timestamp(d)
+    return f"{ts.day} {MONTHS_EN[ts.month - 1]} {ts.year}" if _en() else ts.strftime("%d.%m.%Y")
+
 
 def format_value(v) -> str:
     if v is None or v is pd.NA or v is pd.NaT:
@@ -25,27 +43,27 @@ def format_value(v) -> str:
         if math.isnan(v):
             return ""
         if float(v).is_integer() and abs(v) < 1e15:
-            return f"{int(v):,}".replace(",", ".")
-        s = f"{v:,.4f}".rstrip("0").rstrip(".")
-        return s.replace(",", "§").replace(".", ",").replace("§", ".")
+            return _sep(f"{int(v):,}")
+        return _sep(f"{v:,.4f}".rstrip("0").rstrip("."))
     if isinstance(v, (int, np.integer)) and not isinstance(v, bool):
-        return f"{int(v):,}".replace(",", ".")
+        return _sep(f"{int(v):,}")
     if isinstance(v, (pd.Timestamp, datetime, np.datetime64)):
         ts = pd.Timestamp(v)
         if pd.isna(ts):
             return ""
         if ts.hour or ts.minute or ts.second:
-            return ts.strftime("%d.%m.%Y %H:%M")
-        return ts.strftime("%d.%m.%Y")
+            return format_date(ts) + ts.strftime(" %H:%M")
+        return format_date(ts)
     if isinstance(v, (bool, np.bool_)):
-        return "Evet" if v else "Hayır"
+        return ("Yes" if v else "No") if _en() else ("Evet" if v else "Hayır")
     return str(v)
 
 
 def copy_value(v) -> str:
-    """Panoya kopyalanacak değer: Excel'in Türkçe ayarında doğru okunur."""
+    """Panoya kopyalanacak değer: Excel'in arayüz dilindeki ayarında doğru okunur (Türkçede virgül, İngilizcede nokta)."""
     if isinstance(v, (float, np.floating)) and not math.isnan(v):
-        return (str(int(v)) if float(v).is_integer() else repr(float(v))).replace(".", ",")
+        s = str(int(v)) if float(v).is_integer() else repr(float(v))
+        return s if _en() else s.replace(".", ",")
     if isinstance(v, (int, np.integer)) and not isinstance(v, bool):
         return str(int(v))
     return format_value(v)

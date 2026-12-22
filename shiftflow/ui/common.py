@@ -71,7 +71,9 @@ def busy():
 
 
 def fmt_n(n) -> str:
-    return f"{int(n):,}".replace(",", ".")
+    from . import dil
+    s = f"{int(n):,}"
+    return s if dil.LANG == "en" else s.replace(",", ".")
 
 
 class FilterHeader(QHeaderView):

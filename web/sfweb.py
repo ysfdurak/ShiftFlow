@@ -28,7 +28,9 @@ import pandas as pd
 import shiftflow
 from shiftflow.engine import Session, ShiftFlowError, operations, variants
 from shiftflow.engine import excel_en, excel_out
+from shiftflow.ui import dil
 from shiftflow.engine import io as sio
+from shiftflow.engine.io import screen_date
 from shiftflow.engine.session import data_period
 from shiftflow.engine.values import en_number, type_kind
 
@@ -102,7 +104,7 @@ def _cell(v):
     if isinstance(v, (pd.Timestamp, datetime)):
         if pd.isna(v):
             return None
-        return v.strftime("%d.%m.%Y") if not (v.hour or v.minute) else v.strftime("%d.%m.%Y %H:%M")
+        return screen_date(v)
     if isinstance(v, (np.bool_, bool)):
         return bool(v)
     if isinstance(v, (np.integer, int)):
@@ -129,7 +131,7 @@ def _col_cell(series):
         def f(v):
             if v is None or v is pd.NaT or (isinstance(v, (pd.Timestamp, datetime)) and pd.isna(v)):
                 return None
-            return v.strftime("%d.%m.%Y %H:%M") if isinstance(v, (pd.Timestamp, datetime)) else _cell(v)
+            return screen_date(v, time=True) if isinstance(v, (pd.Timestamp, datetime)) else _cell(v)
         return f
     return _cell
 
@@ -171,7 +173,9 @@ def _status(st, index: int) -> dict:
 
 
 # ================================================================ komutlar
-def meta(_=None):
+def meta(a=None):
+    if (a or {}).get("lang"):
+        dil.set_language(a["lang"])  # başlıksız sütun adı ve Excel'deki uyarılar dile göre
     return {
         "version": shiftflow.__version__,
         "conditions": operations.CONDITION_OPS,
@@ -615,8 +619,8 @@ def export(a):
             info.insert(1, ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → ertesi gün 07:00 (örnek veri)"))
             if en:
                 info[1] = ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → next day 07:00 (sample data)")
-        excel_out.write_excel(path, sheets_, warnings=warnings, notes=_notes_en(notes) if en else notes,
-                              labels=LABELS_EN if en else None, info=_info_en(info) if en else info,
+        excel_out.write_excel(path, sheets_, warnings=warnings, notes=_notes_en(notes, dil.T) if en else notes,
+                              labels=LABELS_EN if en else None, info=_info_en(info, dil.T) if en else info,
                               period=_session.data_period_text())
     finally:
         _session.strict_validation = False
