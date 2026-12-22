@@ -406,6 +406,7 @@ Ortak terimler: ysfdurak.com Hâkimiyet → Altyapı ve Mimari el kitapları; ç
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-22 | Tarayıcı sürümünde ortak arayüz ve tarih parçaları bağlandı: odaktaki sayı alanı tekerlekle değişmez, dosya tarihi cihazın günüdür. |
 | 2026-12-22 | CSV kodlaması, ayracı ve ayrıştırması ortak pakette (`shiftflow/engine/ice_aktarma.py`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Tek sütunda "1,5" iki sütuna bölünmüyor, `sep=;` satırı veri sayılmıyor. |
 | 2026-12-15 | 3.13.0: vardiya günü, TOPLAM satırını çıkarma, göreli tarih, Uyarılar sayfası ayarı. |
 | 2026-12-22 | 3.14.1: Excel çıktısında formül enjeksiyonu kapandı, eksik uyarılar kitapta; Windows paketi yayımlandı (3.12.0'dan sonraki ilk) |

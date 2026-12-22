@@ -6,6 +6,11 @@
 //   PyodideBackend : yayındaki sürüm; Python tarayıcının içinde çalışır, ağ yok.
 //   DevBackend     : yalnız geliştirme/test (?dev=1); aynı sfweb.py yerel test sunucusunda çalışır.
 
+import { sayiAlaniKoru } from "./ortak-arayuz.js";
+import { yerelGun } from "./ortak-zaman.js";
+
+sayiAlaniKoru();   // sayfayı kaydırmak odaktaki sayı alanını değiştirmesin
+
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -720,7 +725,7 @@ function periodDefault() {
   const c = ui.st.period_ctx;
   if (c) return { date: c.date, shift: c.shift === "Tüm gün" ? "" : c.shift };
   const m = /(\d{2})\.(\d{2})\.(\d{4})/.exec(ui.st.sample_day || "");
-  const d = m ? `${m[3]}-${m[2]}-${m[1]}` : new Date().toISOString().slice(0, 10);
+  const d = m ? `${m[3]}-${m[2]}-${m[1]}` : yerelGun();
   return { date: d, shift: ui.meta.shifts[0] || "" };
 }
 

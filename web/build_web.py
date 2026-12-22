@@ -44,7 +44,7 @@ WHEELS = ["openpyxl==3.1.5", "et_xmlfile==2.0.0"]
 # veya yerel disk/SQLite isteyen (kütüphane, arşiv, kurtarma, paket, otomatik çalıştırma).
 SKIP = {"wms_probe.py", "excel_live.py", "mailer.py", "library.py", "archive.py", "recovery.py",
         "autorun.py", "package.py"}
-STATIC = ["index.html", "style.css", "app.js", "i18n.js", "i18n-en.js", "_headers"]
+STATIC = ["index.html", "style.css", "app.js", "i18n.js", "i18n-en.js", "ortak-arayuz.js", "ortak-zaman.js", "_headers"]
 
 
 MOTOR_SOZLUGU = os.path.join(ROOT, "shiftflow", "ui", "dil_en.tsv")
