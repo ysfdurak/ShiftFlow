@@ -27,7 +27,21 @@ class PyodideBackend {
       s.onerror = () => reject(new Error("Pyodide yüklenemedi. Sayfayı yenileyin; sorun sürerse bağlantınızı kontrol edin."));
       document.head.appendChild(s);
     });
-    this.py = await globalThis.loadPyodide({ indexURL });
+    // İndirme yarıda kesilirse Pyodide hatayı içinde yutar ve hiç dönmez: "yükleniyor" penceresi açık kalıyordu
+    // (hoyrat testi, 22 Aralık 2026). Kesilen ilk motor dosyası yüklemenin hatası sayılır.
+    const indir = globalThis.fetch;
+    let koptu;
+    const kopus = new Promise((_, reject) => { koptu = reject; });
+    globalThis.fetch = (adres, ...a) => indir.call(globalThis, adres, ...a).catch((e) => {
+      if (!String(adres?.url || adres).startsWith(indexURL)) throw e;
+      koptu(new Error("Pyodide yüklenemedi. Sayfayı yenileyin; sorun sürerse bağlantınızı kontrol edin."));
+      return new Promise(() => {});
+    });
+    try {
+      this.py = await Promise.race([globalThis.loadPyodide({ indexURL }), kopus]);
+    } finally {
+      globalThis.fetch = indir;
+    }
     progress("pandas ve numpy yükleniyor…");
     await this.py.loadPackage(manifest.packages, { checkIntegrity: true });
     progress("Excel kitaplığı (openpyxl) yükleniyor…");
