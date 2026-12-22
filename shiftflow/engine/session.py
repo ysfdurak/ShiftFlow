@@ -48,7 +48,10 @@ class StepStatus:
     ignored: list[str] = field(default_factory=list)
 
 
-def total_row_warning(rows) -> str:
+def total_row_warning(rows, inner: int = 0) -> str:
+    if inner:
+        return (f"Dosyada, başka satırların toplamı olan {len(rows)} satır var (ilki satır {rows[0] + 1}); veri gibi sayılırsa "
+                "toplamlar iki katına çıkar. 'Toplam satırını çıkar' adımını ekleyin.")
     no = ", ".join(str(i + 1) for i in rows)
     return (f"Dosyanın dibinde toplam satırı var (satır {no}); veri gibi sayılırsa toplamlar iki katına çıkar. "
             "'Toplam satırını çıkar' adımını ekleyin.")
@@ -423,7 +426,7 @@ class Session:
             self._cache_put(sig, (df, st))
         if o.type == "source" and self.has_total_rows(name):
             # Önbellekteki durum değişmez: 'Toplam satırını çıkar' eklenince uyarı kendiliğinden kalkar.
-            st = replace(st, warnings=st.warnings + [total_row_warning(df.attrs["total_rows"])])
+            st = replace(st, warnings=st.warnings + [total_row_warning(df.attrs["total_rows"], df.attrs.get("inner_totals", 0))])
         merged = self.merged_columns(name)
         if merged:
             st = replace(st, warnings=st.warnings + [merged_warning(merged)])

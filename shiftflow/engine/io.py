@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 import pandas as pd
 
 from .errors import DataImportError, ExportError
-from .values import infer_types, total_rows
+from .values import infer_types, sum_rows, total_rows
 
 try:  # Hızlı okuma motoru; yoksa openpyxl kullanılır.
     import python_calamine  # noqa: F401
@@ -205,9 +205,14 @@ def _finish(raw: pd.DataFrame, header: bool, merged=()) -> pd.DataFrame:
     df = df.map(lambda v: v.strip() if isinstance(v, str) else v)
     df = df.replace({"": None})
     totals = total_rows(df)  # tip tespitinden önce: 'TOPLAM' yazan tarih hücresi sonra boşalır
+    inner, parents = sum_rows(df)
+    inner = sorted((set(inner) | set(parents)) - set(totals))
+    totals = sorted(set(totals) | set(inner))
     out = infer_types(df, mostly_dates=True)
     if totals:
         out.attrs["total_rows"] = totals
+    if inner:
+        out.attrs["inner_totals"] = len(inner)
     if blanks:
         out.attrs["merged_cols"] = {df.columns[i]: n for i, n in sorted(blanks.items())}
     return out
@@ -227,6 +232,39 @@ def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True, 
     return _finish(raw, header, [(a - header_row, b - header_row, c) for a, b, c in merged])
 
 
+def _numeric_head(rows: list[list], hr: int) -> bool:
+    """Başlık sanılan satır aslında veri mi: hücrelerinin çoğu sayı (yıl başlıkları hariç)."""
+    cells = [c for c in rows[hr] if not (c is None or c != c or (isinstance(c, str) and not c.strip()))] if hr < len(rows) else []
+    nums = [c for c in cells if isinstance(c, (int, float)) and not isinstance(c, bool)]
+    if len(cells) < 2 or len(nums) <= len(cells) / 2 or all(float(c).is_integer() and 1900 <= c <= 2100 for c in nums):
+        return False
+    return not all(float(c).is_integer() and i + 1 == int(c) for i, c in enumerate(nums))  # 1, 2, 3 ... 31 gün başlığı
+
+
+def _group_heads(rows: list[list], hr: int) -> list | None:
+    """İki satırlı başlık: üstte grup adı (birleştirilmiş 'Krediler'), altta alt başlık ('Kamu', 'Özel').
+    Üst satır yalnız metinse, altı dolu bir sütunda boşsa ve altı boş bir sütunun adını taşıyorsa (ör. 'İller')
+    iki satır tek başlık olur: 'Krediler Kamu', 'Krediler Özel'."""
+    if hr < 1 or hr >= len(rows):
+        return None
+
+    def blank(v):
+        return v is None or v != v or (isinstance(v, str) and not v.strip())
+
+    top, sub = rows[hr - 1], rows[hr]
+    filled = [v for v in top if not blank(v)]
+    if len(filled) < 2 or not all(isinstance(v, str) for v in filled):
+        return None
+    if not any(blank(t) and not blank(s) for t, s in zip(top, sub)) or not any(not blank(t) and blank(s) for t, s in zip(top, sub)):
+        return None
+    out, g = [], None
+    for t, s in zip(top, sub):
+        if not blank(t):
+            g = str(t).strip()
+        out.append((g if not blank(t) else None) if blank(s) else f"{g} {str(s).strip()}" if g else s)
+    return out
+
+
 def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
     """Excel'i okur; üstte rapor başlığı ("WMS Toplama Raporu …", "Oluşturma: …") varsa asıl
     başlık satırını masaüstünün rapor tanıma tahminiyle (`reports.guess_header_row`) bulur.
@@ -243,13 +281,22 @@ def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
         raise DataImportError(f"Excel dosyası okunamadı: {os.path.basename(path)}.", detail=str(exc)) from exc
     rows = raw.to_numpy(dtype=object).tolist()
     hr = guess_header_row(rows)
+    if _numeric_head(rows, hr):  # başlığı olmayan liste: ilk veri satırı sütun adı yapılmaz
+        df = frame_from_rows(rows, 0, header=False, merged=merged_rows(path, sheet))
+        df.attrs["read_messages"] = ["Başlık satırı bulunamadı; sütunlar numaralandırıldı."]
+        return df
+    group = _group_heads(rows, hr)
     if hr > 0:
-        widths = [len(_row_cells(r)) for r in rows[:hr + 1]]
-        if any(w >= 0.6 * widths[-1] for w in widths[:-1]):
-            hr = 0  # üstteki satırlardan biri tablo gibi dolu: başlık tahmini güvenilmez
+        cells = [_row_cells(r) for r in rows[:hr + 1]]
+        above = cells[:-2] if group else cells[:-1]
+        # yalnız sayı taşıyan satır (dönem kodu: 202401, 202402 …) veri değil, başlığın üst satırıdır
+        if any(len(c) >= 0.6 * len(cells[-1]) and any(isinstance(v, str) for v in c) for c in above):
+            hr, group = 0, None  # üstteki satırlardan biri tablo gibi dolu: başlık tahmini güvenilmez
     merged = merged_rows(path, sheet)
     if not hr:
         return _finish(raw, True, merged)
+    if group:
+        rows = rows[:hr] + [group] + rows[hr + 1:]
     df = frame_from_rows(rows, hr, merged=merged)
     skipped = ["'" + str(c).strip().replace("'", "’")[:40] + "'" for r in rows[:hr] for c in _row_cells(r)][:3]
     df.attrs["read_messages"] = [f"Başlık {hr + 1}. satırda bulundu; üstteki {hr} satır atlandı"
@@ -331,6 +378,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
         raise DataImportError(f"Bu desene uyan dosya yok: {pattern}")
     frames, notes, first_cols = [], [], None
     merged: dict = {}
+    inner = 0
     totals, offset = [], 0  # her dosyanın dibindeki toplam satırı, birleşik tablodaki sırasıyla
     for f in files:
         try:
@@ -348,6 +396,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
                     + ([f"fazla sütun: {', '.join(map(str, extra))}"] if extra else [])))
         totals += [offset + i for i in df.attrs.get("total_rows", [])]
         offset += len(df)
+        inner += df.attrs.get("inner_totals", 0)
         for c, n in df.attrs.get("merged_cols", {}).items():
             merged[c] = merged.get(c, 0) + n
         df = df.copy()
@@ -357,6 +406,8 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     cols = [c for c in out.columns if c != FILE_COLUMN] + [FILE_COLUMN]
     out = out[cols]
     out.attrs = {"total_rows": totals} if totals else {}
+    if inner:
+        out.attrs["inner_totals"] = inner
     if merged:
         out.attrs["merged_cols"] = merged
     out.attrs["notes"] = [f"{len(files)} dosya okundu, {len(out):,} satır.".replace(",", ".")] + notes

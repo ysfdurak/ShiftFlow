@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Gerçek dosya denemesi (606 iş kitabı, 1.017 sayfa): toplamlar ve başlıklar.** Bölüm sonundaki toplamlar ve altındaki illerin toplamı olan bölge satırları da, sayıları doğrulanırsa, "toplam satırı var" uyarısına girer ve "Toplam satırını çıkar" adımıyla çıkar; önce yalnız dosyanın dibine bakılıyordu. İki satırlı başlık ("Krediler" altında "Kamu, Özel") tek başlıkta birleşir. Başlığı olmayan sayı listesinde ilk veri satırı sütun adı yapılmaz. Test: `tests/test_gercek_veri.py`.
+
 - **Düzeltme (motor, iki arayüz): birleştirilmiş hücreli dosya uyarısız eksik toplanmıyor.** Bölge adı üç satıra birleştirilmiş raporda yalnız ilk satır o bölgeye sayılıyordu (60 yerine 10). Kaynak adımı artık sütunu ve boş kalan hücre sayısını yazar, "Aşağı doldur" eklenince uyarı kalkar; tarayıcı demosunda tek tıkla eklenir. Birleştirilmiş tutar hücresi için uyarı verilmez: aşağı doldurulursa toplam şişer. Açık Excel penceresinden okunan raporda ve .xls dosyada denetlenmez. Test: `tests/test_birlesik_hucre.py`.
 
 ## 3.14.1 — 2026-12-22 (güvenlik ve eksik uyarı düzeltmeleri)
