@@ -63,6 +63,8 @@ def main(argv=None) -> int:
     from .ui import dil
     dil.set_language(dil.chosen_language(QSettings("ShiftFlow", "DataStudio")))
     if dil.LANG == "en":
+        from PySide6.QtCore import QLocale
+        QLocale.setDefault(QLocale("en_GB"))  # Türkçe Windows'ta da takvim ve ondalık kutuları İngilizce yazılır
         dil.install()
     else:
         install_turkish(app)

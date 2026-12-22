@@ -221,8 +221,12 @@ class Session:
         self._commit(mut, focus=name)
         return name
 
+    def _aliased(self, name, df):
+        spec = self.workflow.sources.get(name)
+        return sio.alias_headers(df, [c.get("name") for c in spec.expected_columns]) if spec is not None and df is not None else df
+
     def _set_data(self, name, df):
-        self.data[name] = df
+        self.data[name] = self._aliased(name, df)
         self._token_seq += 1
         self._tokens[name] = self._token_seq
 
@@ -235,7 +239,7 @@ class Session:
             if d:
                 cmap = {**d.column_map, **cmap}
         cmap.update(column_map or {})
-        return reports.compare_columns(spec.expected_columns, df, cmap)
+        return reports.compare_columns(spec.expected_columns, self._aliased(name, df), cmap)
 
     def bind_source(self, name: str, df: pd.DataFrame, path: str | None = None, sheet=None,
                     header: bool | None = None, column_map: dict | None = None):
@@ -928,16 +932,17 @@ class Session:
         return sio.read_source(spec.path, spec.sheet, spec.header)
 
     def export(self, path: str, items: list | None = None, context: dict | None = None,
-               warnings: list | None = None, lang: str = "tr") -> list[str]:
+               warnings: list | None = None, lang: str = "tr", translate=None) -> list[str]:
         """items: [(veri kümesi, sayfa adı)] veya [(veri kümesi, sayfa adı, seçenekler)].
         Verilmezse kayıtlı çıktı listesi (grafik ve şablon ayarlarıyla) kullanılır.
-        lang="en": sistem etiketleri (Toplam, Uyarılar, Rapor bilgisi) İngilizce; tarayıcı demosuyla aynı."""
+        lang="en": sistem etiketleri (Toplam, Uyarılar, Rapor bilgisi) İngilizce; tarayıcı demosuyla aynı.
+        translate: uyarı ve adım metinlerini çeviren işlev (arayüz sözlüğü); verilmezse metin Türkçe kalır."""
         if items is None:
             items = [(o["dataset"], o.get("sheet") or o["dataset"], o) for o in self.workflow.outputs]
         if not items:
             items = [(n, n) for n in self.workflow.datasets]
         with self.strict():
-            return self._export(path, items, context, warnings, lang)
+            return self._export(path, items, context, warnings, lang, translate)
 
     def strict(self):
         """Bu blok içinde 'Raporu durdur' doğrulamaları çıktıyı engeller."""
@@ -953,7 +958,7 @@ class Session:
                 self.strict_validation = old
         return cm()
 
-    def _export(self, path, items, context, warnings, lang="tr"):
+    def _export(self, path, items, context, warnings, lang="tr", translate=None):
         sheets = []
         for it in items:
             ds, sheet = it[0], it[1]
@@ -990,8 +995,8 @@ class Session:
         from . import excel_en
         return sio.write_excel(path, sheets, protected_paths=protected, template=rs.get("template"),
                                context=context, warnings=warnings,
-                               notes=excel_en.notes_en(notes) if en and notes else notes,
-                               info=excel_en.info_en(info) if en and info else info,
+                               notes=excel_en.notes_en(notes, translate) if en and notes else notes,
+                               info=excel_en.info_en(info, translate) if en and info else info,
                                labels=excel_en.LABELS_EN if en else None,
                                period=self.data_period_text())
 
@@ -1127,7 +1132,7 @@ class Session:
 
         Önceden dışa aktarılan kitapta yalnız veri vardı: hangi dosyadan, hangi dönem, hangi adımlarla
         üretildiği ve hangi satırların kuralı sağlamadığı yazmıyordu."""
-        rows = [("Rapor", "Oluşturuldu", datetime.now().strftime("%d.%m.%Y %H:%M"))]
+        rows = [("Rapor", "Oluşturuldu", sio.screen_date(datetime.now(), time=True))]
         for name, spec in self.workflow.sources.items():
             rows.append(("Kaynak", name, os.path.basename(spec.path) if spec.path else "yapıştırılan / örnek veri"))
             per = data_period(self.data.get(name))

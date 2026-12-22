@@ -89,8 +89,9 @@ class BuildResult:
 
 
 class ReportBuilder:
-    def __init__(self, session, library, provider=None, archive=None, period=None, lang="tr"):
+    def __init__(self, session, library, provider=None, archive=None, period=None, lang="tr", translate=None):
         self.session, self.library, self.provider = session, library, provider
+        self.translate = translate  # Excel'deki uyarı metinlerini çeviren işlev (arayüz sözlüğü)
         self.lang = lang  # Excel sistem etiketlerinin dili (masaüstü arayüzü İngilizceyse "en")
         self.archive = archive if archive is not None else getattr(session, "archive", None)
         self.period = period
@@ -410,7 +411,7 @@ class ReportBuilder:
                                notes=["Hatalı veri kümeleri olduğu için çıktı dosyası oluşturulmadı."])
         path = path or self.output_path()
         export_warnings: list[str] = []
-        sheets = self.session.export(path, context=self.placeholders(), warnings=export_warnings, lang=self.lang)
+        sheets = self.session.export(path, context=self.placeholders(), warnings=export_warnings, lang=self.lang, translate=self.translate)
         notes = []
         if self.period is not None:
             notes.append(f"Dönem: {self.period.label}")

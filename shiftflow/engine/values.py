@@ -13,8 +13,51 @@ _NUM_RE = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
 _YEAR_FIRST_RE = r"^\d{4}[./-]\d{1,2}[./-]\d{1,2}(?:[ T]|$)"
 
 
-def parse_dates(values):
+_DAY_MONTH_RE = r"^(\d{1,2})([./-])(\d{1,2})[./-]\d{2,4}(?:\s+(.*))?$"
+
+
+def date_votes(values) -> tuple[int, int]:
+    """(gün başta, ay başta) olduğu kesin olan değer sayısı: 25/1/2024 ve 1/25/2024."""
+    p = pd.Series(values, dtype="object").astype("string").str.strip().str.extract(_DAY_MONTH_RE)
+    a, b = pd.to_numeric(p[0], errors="coerce"), pd.to_numeric(p[2], errors="coerce")
+    return int(((a > 12) & (b <= 12)).sum()), int(((b > 12) & (a <= 12)).sum())
+
+
+def date_order(values, hint: str | None = None) -> str:
+    """Sütunun gün-ay sırası: 'dmy' ya da 'mdy'. Karar sütun için bir kez verilir; değer değer çözülünce
+    "1/25/2024" 25 Ocak, hemen altındaki "1/2/2024" 1 Şubat oluyordu (ABD dosyaları, 22 Aralık 2026).
+
+    Sıra: 12'den büyük parça gündür; nokta varsa gün başta; hep aynı kalan parça gündür (1/1, 2/1 … 12/1 ABD'de
+    aylık liste); AM/PM varsa ay başta; sonra ``hint`` (dosyanın öbür tarih sütunları); yoksa gün başta."""
+    p = pd.Series(values, dtype="object").dropna().astype("string").str.strip().str.extract(_DAY_MONTH_RE).dropna(subset=[0])
+    if p.empty:
+        return "dmy"
+    a, b = pd.to_numeric(p[0]), pd.to_numeric(p[2])
+    dmy, mdy = int(((a > 12) & (b <= 12)).sum()), int(((b > 12) & (a <= 12)).sum())
+    if dmy != mdy:
+        return "mdy" if mdy > dmy else "dmy"
+    if p[1].eq(".").any():
+        return "dmy"
+    if a.nunique() >= 3 and b.nunique() == 1:
+        return "mdy"
+    if b.nunique() >= 3 and a.nunique() == 1:
+        return "dmy"
+    if p[3].str.contains(r"\b[ap]\.?m\b", case=False, regex=True).fillna(False).any():
+        return "mdy"
+    return hint or "dmy"
+
+
+def _order_unknown(values) -> bool:
+    """Bütün günler 12 ve altında, işaret eğik çizgi ve iki parça da değişken ya da ikisi de sabit: sıra değerden anlaşılmıyor."""
+    p = pd.Series(values, dtype="object").astype("string").str.strip().str.extract(_DAY_MONTH_RE).dropna(subset=[0])
+    if p.empty or not p[1].eq("/").all() or p[0].eq(p[2]).all():
+        return False
+    return date_order(values, "mdy") != date_order(values, "dmy")
+
+
+def parse_dates(values, order: str | None = None):
     """Tarih metnini tarihe çevirir: gg.aa.yyyy gün başta, yyyy-aa-gg (ISO) yıl başta.
+    Sütunda sıra ``date_order`` ile bir kez belirlenir (ABD dosyasında ay başta).
 
     pandas'ın ``dayfirst=True`` seçeneği ISO metne de uygulanır ve
     "2026-11-02"yi 11 Şubat okur; bu yüzden yıl başta olan değerler ayrıca
@@ -28,7 +71,8 @@ def parse_dates(values):
     txt = s.astype("string").str.strip()
     txt = txt.mask(txt.eq(""))
     ymd = txt.str.match(_YEAR_FIRST_RE).fillna(False).astype(bool)
-    out = pd.to_datetime(txt.mask(ymd), dayfirst=True, errors="coerce", format="mixed")
+    first = (order or date_order(txt.mask(ymd))) == "dmy"
+    out = pd.to_datetime(txt.mask(ymd), dayfirst=first, errors="coerce", format="mixed")
     if ymd.any():
         iso = pd.to_datetime(txt[ymd], dayfirst=False, yearfirst=True, errors="coerce", format="mixed")
         out[ymd] = iso
@@ -36,7 +80,50 @@ def parse_dates(values):
     return out.iloc[0] if scalar else out
 
 
-def _parse_number_text(text: str):
+_GROUPED = {",": re.compile(r"[1-9]\d{0,2}(,\d{3})+"), ".": re.compile(r"[1-9]\d{0,2}(\.\d{3})+")}
+
+
+def number_votes(values) -> list[int]:
+    """Sütundaki sayı yazımının kanıtı: [Türkçe (1.234,56), İngilizce (1,234.56), belirsiz virgül (1,234), belirsiz nokta (1.234)]."""
+    tr = en = amb_c = amb_d = 0
+    for v in values:
+        if not isinstance(v, str):
+            continue
+        t = re.sub(r"[\s ₺$€£%+()-]|TL", "", v)
+        c, d = t.count(","), t.count(".")
+        if not (c or d) or not t.replace(",", "").replace(".", "").isdigit():
+            continue
+        if c and d:
+            if t.rfind(",") > t.rfind("."):
+                tr += 1
+            else:
+                en += 1
+        elif c:
+            if not _GROUPED[","].fullmatch(t):
+                tr += c == 1
+            elif c > 1:
+                en += 1
+            else:
+                amb_c += 1
+        elif not _GROUPED["."].fullmatch(t):
+            en += d == 1
+        elif d > 1:
+            tr += 1
+        else:
+            amb_d += 1
+    return [tr, en, amb_c, amb_d]
+
+
+def number_style(values, hint: str | None = None) -> str:
+    """Sütunun sayı yazımı: 'tr' ya da 'en'. Karar sütun için bir kez verilir: "1.5" ile aynı sütundaki "1.234"
+    binlik sayılıp 1234 oluyordu; İngilizce dosyada "1,234" de 1,234 okunuyordu (22 Aralık 2026)."""
+    tr, en, _, _ = number_votes(values)
+    if tr != en:
+        return "en" if en > tr else "tr"
+    return hint or "tr"
+
+
+def _parse_number_text(text: str, style: str = "tr"):
     """'1.234,56' / '1234.56' / '1,5' / '%12' gibi metinleri sayıya çevirir.
 
     Başarısız olursa None döner. Türk yerel ayarı esas alınır:
@@ -49,8 +136,20 @@ def _parse_number_text(text: str):
         return None
     for sym in ("₺", "TL", "$", "€"):
         t = t.replace(sym, "")
+    neg = len(t) > 2 and t[0] == "(" and t[-1] == ")"  # muhasebe yazımı: (1.250,00) eksi demektir
+    if neg:
+        inner = _parse_number_text(t[1:-1], style) if t[1:2].isdigit() or t[1:2] in "%.," else None
+        return None if inner is None else -inner
     percent = t.endswith("%") or t.startswith("%")
     t = t.strip("%")
+    if style == "en":
+        # İngilizce yazım: virgül binlik, nokta ondalık. Kendi biçimi açıkça Türkçe olan değer (1.234,56) aşağıdaki kuralla okunur.
+        if _GROUPED[","].fullmatch(t.lstrip("+-").split(".")[0]):
+            t = t.replace(",", "") if t.count(".") <= 1 else t
+        if t.count(".") == 1 and "," not in t:
+            if not _NUM_RE.match(t):
+                return None
+            return float(t) / 100 if percent else float(t)
     if "," in t and "." in t:
         # Ondalık ayırıcı sondaki işarettir; önündeki kısım ya düz rakam ya da
         # düzgün üçlü gruplar olmalı ("1.2.34,56" gibi bozuk gruplama sayı sayılmaz).
@@ -132,15 +231,15 @@ def total_rows(df: pd.DataFrame, tail: int = 3) -> list[int]:
 _WEAK_TOTAL = re.compile(r"^(sub ?total|total|toplam|ara toplam|alt toplam)\b.+|.+\s(toplamı?|total)$")
 
 
-def _cell_number(v):
+def _cell_number(v, style: str = "tr"):
     if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float, np.integer, np.floating)):
         return None if v != v else float(v)
-    return _parse_number_text(v) if isinstance(v, str) and v.strip() else None
+    return _parse_number_text(v, style) if isinstance(v, str) and v.strip() else None
 
 
-def sum_rows(df: pd.DataFrame) -> tuple[list[int], list[int]]:
+def sum_rows(df: pd.DataFrame, styles: dict | None = None) -> tuple[list[int], list[int]]:
     """Tablonun içindeki toplam satırları: (adında toplam yazanlar, bölge gibi üst satırlar).
 
     Yalnız ada bakılmaz ('Toplam' adlı bir ürün olabilir): satırdaki sayılar, üstündeki bölümün toplamına eşit
@@ -166,7 +265,7 @@ def sum_rows(df: pd.DataFrame) -> tuple[list[int], list[int]]:
     named = any(labels)
     cols = []
     for c in range(df.shape[1]):
-        vals = [_cell_number(r[c]) for r in rows]
+        vals = [_cell_number(r[c], (styles or {}).get(c, "tr")) for r in rows]
         text = sum(1 for r, x, k in zip(rows, vals, labels) if x is None and not k and isinstance(r[c], str) and r[c].strip() not in ("", "-"))
         got = sum(x is not None for x in vals)
         if got and text <= 0.15 * got:
@@ -231,15 +330,17 @@ def sum_rows(df: pd.DataFrame) -> tuple[list[int], list[int]]:
     return totals, sorted(parents)
 
 
-def to_number(series: pd.Series) -> tuple[pd.Series, int]:
-    """Seriyi sayıya çevirir. (sonuç, çevrilemeyen dolu hücre sayısı) döner."""
+def to_number(series: pd.Series, style: str | None = None) -> tuple[pd.Series, int]:
+    """Seriyi sayıya çevirir. (sonuç, çevrilemeyen dolu hücre sayısı) döner. Yazım (1.234,56 / 1,234.56) sütundan belirlenir."""
     if pd.api.types.is_bool_dtype(series):
         return series.astype(float), 0
     if pd.api.types.is_numeric_dtype(series):
         return series.astype(float), 0
     out = np.full(len(series), np.nan)
     bad = 0
-    for i, v in enumerate(series.to_numpy(dtype=object)):
+    arr = series.to_numpy(dtype=object)
+    style = style or number_style(arr)
+    for i, v in enumerate(arr):
         if v is None or (isinstance(v, float) and np.isnan(v)) or v is pd.NA:
             continue
         if isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool):
@@ -248,7 +349,7 @@ def to_number(series: pd.Series) -> tuple[pd.Series, int]:
         s = str(v)
         if not s.strip():
             continue
-        p = _parse_number_text(s)
+        p = _parse_number_text(s, style)
         if p is None:
             bad += 1
         else:
@@ -280,7 +381,26 @@ def tr_title(s: str) -> str:
 MOSTLY_DATES = 0.8  # dolu hücrelerin en az bu kadarı tarihse sütun tarih kalır, kalanlar bildirilir
 
 
-def _mostly_dates(s: pd.Series, col, warnings: list[str]):
+def table_hints(df: pd.DataFrame, delimiter: str | None = None) -> tuple[str | None, str | None]:
+    """Dosya genelinin (sayı yazımı, tarih sırası): kendi başına belirsiz sütun ("1,234", "3/4/2024") buna göre okunur.
+    Virgülle ayrılmış dosyada ondalık virgül olmaz; kanıt yoksa ayırıcı da işarettir."""
+    tr = en = dmy = mdy = 0
+    for i in range(df.shape[1]):
+        s = df.iloc[:, i]
+        if s.dtype != object and not pd.api.types.is_string_dtype(s):
+            continue
+        vals = [v for v in s.head(2000).to_numpy(dtype=object) if isinstance(v, str)]
+        if not vals:
+            continue
+        a, b, _, _ = number_votes(vals)
+        tr, en = tr + (a > b), en + (b > a)
+        g, m = date_votes(vals)
+        dmy, mdy = dmy + (g > m), mdy + (m > g)
+    num = "en" if en > tr else "tr" if tr > en else {",": "en", ";": "tr"}.get(delimiter)
+    return num, "mdy" if mdy > dmy else "dmy" if dmy > mdy else None
+
+
+def _mostly_dates(s: pd.Series, col, warnings: list[str], hint=None):
     """Sütunun çoğu tarihse tarihe çevrilmiş seriyi döner; okunamayan hücreler boş kalır ve
     `warnings`'e satır numarasıyla yazılır. Tek bir metin hücre bütün sütunu metne çevirmesin
     (çok gözlü tarama M8: '03.11.2026 08:00' yazılmış ya da bozuk bir hücre). Uymuyorsa None."""
@@ -291,7 +411,7 @@ def _mostly_dates(s: pd.Series, col, warnings: list[str]):
     like = txt.str.match(_DATE_RE)
     if like.mean() < MOSTLY_DATES:
         return None
-    parsed = parse_dates(s)
+    parsed = parse_dates(s, date_order(s, hint))
     bad = filled.index[parsed[filled.index].isna().to_numpy()]
     if len(bad) == 0 or (len(filled) - len(bad)) < MOSTLY_DATES * len(filled):
         return None
@@ -304,7 +424,7 @@ def _mostly_dates(s: pd.Series, col, warnings: list[str]):
     return parsed
 
 
-def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = False) -> pd.DataFrame:
+def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = False, delimiter: str | None = None) -> pd.DataFrame:
     """Metin olarak okunan sütunlarda sayı ve tarih tipini tahmin eder.
 
     Bir sütun yalnızca dolu hücrelerinin tamamı sayıya çevrilebiliyorsa
@@ -316,6 +436,7 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
     """
     out = df.copy()
     read_warnings: list[str] = []
+    num_hint, date_hint = table_hints(df, delimiter)
     for col in out.columns:
         s = out[col]
         if s.dtype != object and not pd.api.types.is_string_dtype(s):
@@ -326,12 +447,15 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
         sample = filled.head(2000)
         stxt = sample.astype(str).str.strip()
         if stxt.str.match(_DATE_RE).all():
-            parsed = parse_dates(s)
+            parsed = parse_dates(s, date_order(s, date_hint))
             if parsed[~is_empty(s)].notna().all():
                 out[col] = parsed
+                if num_hint == "en" and date_hint is None and _order_unknown(filled):
+                    read_warnings.append(f"'{col}' sütununda gün ile ay ayırt edilemedi; tarihler gün/ay/yıl sırasıyla okundu. "
+                                         "Dosya ay/gün/yıl yazıyorsa tarihi yıl-ay-gün biçiminde kaydedin.")
                 continue
         if mostly_dates:
-            parsed = _mostly_dates(s, col, read_warnings)
+            parsed = _mostly_dates(s, col, read_warnings, date_hint)
             if parsed is not None:
                 out[col] = parsed
                 continue
@@ -341,23 +465,24 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
         # son haneleri yuvarlanır ve farklı kodlar aynı değere düşer: metin kalır.
         if filled.astype(str).str.strip().str.match(r"^[+-]?\d{16,}$").any():
             continue
-        _, bad_sample = to_number(sample)
+        style = number_style(filled.to_numpy(dtype=object), num_hint)
+        _, bad_sample = to_number(sample, style)
         if bad_sample and not sample.astype(str).str.strip().str.match(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}").all():
             continue  # açıkça metin sütunu; tamamını taramaya gerek yok
         txt = filled.astype(str).str.strip()
         if txt.str.match(r"^0\d+$").any():
             continue
-        num, bad = to_number(filled) if not bad_sample else (None, 1)
+        num, bad = to_number(filled, style) if not bad_sample else (None, 1)
         if bad == 0:
-            full, _ = to_number(s)
+            full, _ = to_number(s, style)
             if (full.dropna() % 1 == 0).all() and full.notna().any():
                 full = full.astype("Int64") if full.isna().any() else full.astype("int64")
             out[col] = full
             continue
         if txt.str.match(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}").all():
-            parsed = parse_dates(txt)
+            parsed = parse_dates(txt, date_order(txt, date_hint))
             if parsed.notna().all():
-                out[col] = parse_dates(s)
+                out[col] = parse_dates(s, date_order(txt, date_hint))
     if read_warnings:
         out.attrs["read_warnings"] = read_warnings
     return out
