@@ -113,12 +113,19 @@ def main_tour_steps(w) -> list:
     ]
 
 
+
+def _new_session() -> Session:
+    s = Session()
+    s.workflow.name = dil.T(s.workflow.name)  # dosya adına girer: "New workflow 2026-12-23.xlsx"
+    return s
+
+
 class MainWindow(QMainWindow):
     def __init__(self, session: Session | None = None, library: ReportLibrary | None = None, provider=None,
                  archive: Archive | None = None, outlook: mailer.OutlookMailer | None = None,
                  recovery: Recovery | None = None):
         super().__init__()
-        self.session = session or Session()
+        self.session = session or _new_session()
         if library is None:
             try:
                 library = ReportLibrary()
@@ -1093,7 +1100,7 @@ class MainWindow(QMainWindow):
                 return
             if self.view_step is not None:
                 info(self, "Pivot ve gruplama, veri kümesinin son sonucunu kullanır (ara sonucu değil).")
-            d = cls(df, preset=preset, parent=self, dataset_label=src, name=f"{src} - {cls.default_name}")
+            d = cls(df, preset=preset, parent=self, dataset_label=src, name=f"{src} - {dil.T(cls.default_name)}")
         if d.exec() != QDialog.Accepted:
             return
         p, name = d.params(), d.dataset_name()
@@ -2140,7 +2147,7 @@ class MainWindow(QMainWindow):
     def new_session(self):
         if not self._confirm_discard():
             return
-        self.session = Session()
+        self.session = _new_session()
         self.session.library = self.library
         self.session.archive = self.archive
         self.workflow_path = None

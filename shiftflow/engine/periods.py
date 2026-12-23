@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from .errors import ShiftFlowError
+from .io import screen_date
 
 DEFAULT_SHIFTS = [
     {"name": "Gece", "start": "00:00", "end": "08:00"},
@@ -96,7 +97,7 @@ class Period:
         # Gece yarısında biten dönem "24:00" ile gösterilir ("Tüm gün (00:00–00:00)" yanlış okunuyordu).
         end = "24:00" if self.end.time() == time(0, 0) and self.end.date() > self.start.date() else f"{self.end:%H:%M}"
         span = f"{self.start:%H:%M}–{end}"
-        return f"{self.date:%d.%m.%Y} · {self.shift_label} ({span})"
+        return f"{screen_date(self.date, time=False)} · {self.shift_label} ({span})"
 
     def context(self) -> dict:
         return {"date": self.date.isoformat(), "shift": self.shift_label, "start": self.start.isoformat(),

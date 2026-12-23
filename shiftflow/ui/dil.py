@@ -248,6 +248,8 @@ def install() -> None:
 
     combo_add._sf_dil = True
     W.QComboBox.addItem = combo_add
+    _wrap_method(W.QAbstractSpinBox, "setSpecialValueText")
+    _wrap_init(W.QProgressDialog, positions=(0, 1))  # (metin, iptal düğmesi)
     _wrap_method(W.QMenu, "addMenu")
     _wrap_method(W.QMenu, "addSection")
     _wrap_method(W.QMenu, "setTitle")
