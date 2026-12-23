@@ -240,16 +240,16 @@ def turkce_mi(yazi, sozcukler=(), izin=()):
 
 
 def evren_adlari(klasor, yol):
-    """Ortak demo evrenindeki (sablonlar/evren) kişi, mağaza, şehir ve tedarikçi adları: özel addır, İngilizcede de aynı kalabilir."""
+    """Ortak demo evrenindeki (sablonlar/evren) mağaza, şehir ve tedarikçi adları özel addır, İngilizcede de aynı kalır. Kişi adı kalmaz:
+    İngilizce demoda ad_en görünür (kullanıcı kararı, 23 Aralık 2026). Dönen: (izinli adlar, görünmemesi gereken kişi adları)."""
     if not yol:
-        return []
+        return [], []
     with open(os.path.join(klasor, yol), encoding="utf-8") as f:
         e = json.load(f)
-    adlar = {x.get(a) for b in ("kisiler", "magazalar", "tedarikciler", "depolar", "tesisler") for x in e.get(b, [])
+    adlar = {x.get(a) for b in ("magazalar", "tedarikciler", "depolar", "tesisler") for x in e.get(b, [])
              for a in (("ad", "sehir") if b not in ("depolar", "tesisler") else ("sehir",))}
-    tam = {a for a in adlar if a}
-    return [*tam, *(a.split()[0] for a in tam if " " in a and a in {x["ad"] for x in e.get("kisiler", [])}),   # "Ayşe" tek başına
-            *(f"{a.split()[0]} {a.split()[-1][0]}." for a in tam if " " in a)]                                     # "Ayşe K."
+    adlar |= {k.get("ad_en") for k in e.get("kisiler", [])}   # "Ben Archer": "ben" Türkçe sözcük sayılmasın
+    return [a for a in adlar if a], [k["ad"] for k in e.get("kisiler", []) if k.get("ad_en") and k["ad_en"] != k["ad"]]
 
 
 def dosya_metinleri(yol, ad):
@@ -591,12 +591,15 @@ class Kosu:
         başlıklar İngilizce, örnek adlar ve ayar ekranı Türkçeydi; testler yalnız başlıklara ve sayılara bakıyordu."""
         if "en" not in self.dil_ek:
             return self.ekle("turkce", "ayar", 'İngilizce sürüm yoksa "yok": {"turkce": "neden"} yazın')
-        izin, haric = [*IZINLI, *k.get("izin", []), *evren_adlari(self.ayar.get("_klasor", "."), k.get("evren"))], k.get("haric", "")
+        yer_adi, kisi_adi = evren_adlari(self.ayar.get("_klasor", "."), k.get("evren"))
+        izin, haric = [*IZINLI, *k.get("izin", []), *yer_adi], k.get("haric", "")
+        kisi = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, kisi_adi)) + r")(?!\w)") if kisi_adi else None
         sozcuk, bulunan = set(), collections.OrderedDict()
 
         def bak(yer, ciftler):
             for alt, yazi in ciftler:
-                if kalan := turkce_mi(yazi, sozcuk, izin):
+                m = kisi and kisi.search(yazi)   # "Kaan Aydemir": Türkçe harfi olmayan ad da bulunur
+                if kalan := (m[0] if m else turkce_mi(yazi, sozcuk, izin)):
                     bulunan.setdefault(yazi.strip()[:80], (f"{yer} · {alt}", kalan))
         ekranlar = k.get("ekranlar") or self.ayar.get("duzen") or [""]   # en azından açılış
         for e in ekranlar:
