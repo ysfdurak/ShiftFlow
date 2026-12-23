@@ -31,7 +31,7 @@ Bu belge projenin merkezidir: ne yaptığını, neden böyle kurulduğunu, nası
 | **Teknoloji** | Python 3.10+, pandas, openpyxl, PySide6 (Qt); tarayıcı demosu Pyodide |
 | **Canlı demo** | https://shiftflow.ysfdurak.com/ (İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/ShiftFlow |
-| **Sürüm** | 3.14.1 (22 Aralık 2026, masaüstü ve tarayıcı demosu eşit) |
+| **Sürüm** | 3.15.0 (23 Aralık 2026, masaüstü ve tarayıcı demosu eşit) |
 | **Boyut** | ~18.500 satır Python (motor + arayüz), 421 otomatik test |
 | **Durum** | Çalışır; gerçek Excel/Outlook COM ve gerçek WMS raporuyla saha denemesi bekliyor |
 
@@ -410,5 +410,6 @@ Ortak terimler: ysfdurak.com Hâkimiyet → Altyapı ve Mimari el kitapları; ç
 | 2026-12-22 | CSV kodlaması, ayracı ve ayrıştırması ortak pakette (`shiftflow/engine/ice_aktarma.py`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Tek sütunda "1,5" iki sütuna bölünmüyor, `sep=;` satırı veri sayılmıyor. |
 | 2026-12-15 | 3.13.0: vardiya günü, TOPLAM satırını çıkarma, göreli tarih, Uyarılar sayfası ayarı. |
 | 2026-12-22 | 3.14.1: Excel çıktısında formül enjeksiyonu kapandı, eksik uyarılar kitapta; Windows paketi yayımlandı (3.12.0'dan sonraki ilk) |
+| 2026-12-23 | 3.15.0: ABD tarihli ve virgüllü binlikli dosyalar doğru okunur, İngilizce pencere baştan sona İngilizce, gerçek raporların iç toplamları tanınır; Windows paketi yayımlandı |
 | 2026-12-15 | 3.14.0: masaüstü ve tarayıcı demosu eşitlendi (demoya 15 adım, çok koşullu filtre, formülde %, iki yolda aynı Excel kitabı); `tests/test_esitleme.py` farkı CI'da yakalar. |
 | 2026-12-07 | Doküman oluşturuldu (3.12.0: İngilizce arayüz, dil taraması testi, Windows örneklem testi, Python sürüm kontrolü). |

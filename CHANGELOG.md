@@ -2,6 +2,10 @@
 
 ## Yayınlanmamış
 
+## 3.15.0 — 2026-12-23 (ABD dosyaları, tam İngilizce arayüz, gerçek rapor düzenleri)
+
+Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.15.0).
+
 - **Düzeltme (motor, iki arayüz): grafik başlığı ve göstergesi çubukların üstüne binmiyor.** Dosyada "üst üste bindirme" ayarı yazılmadığı için gerçek Excel başlığı en uzun çubuğun, göstergeyi son grubun üstüne koyuyordu; LibreOffice ayrı çizdiği için testte görünmüyordu. Çok serili yatay çubuk grafiği de yükseldi. Test: `tests/test_output_format.py`. (Windows denemesi, 22 Aralık 2026.)
 
 - **Düzeltme (masaüstü, İngilizce arayüz): işlem penceresinin başı.** "Working dataset:: Toplama (adım 4)" yazıyordu; artık "Working dataset: Toplama (step 4)". Test: `tests/test_ui_dil.py`. (Windows denemesi, 22 Aralık 2026.)
