@@ -62,7 +62,8 @@ class ImportDialog(QDialog):
             if sheet in sheets:
                 self.sheet.setCurrentText(sheet)
             f.addRow("Çalışma sayfası:", self.sheet)
-        self.header = QCheckBox("İlk satır sütun başlıklarıdır")
+        self.header = QCheckBox("Sütun başlıkları var")
+        self.header.setToolTip("Başlık satırı kendiliğinden bulunur; üstündeki rapor adı ve tarih satırları atlanır.")
         self.header.setChecked(header)
         f.addRow("", self.header)
         default = name or (os.path.splitext(os.path.basename(path))[0] if path else "Yapıştırılan veri")
@@ -105,8 +106,10 @@ class ImportDialog(QDialog):
             self.preview.set_frame(None)
             self.ok.setEnabled(False)
             return
-        set_status(self.status, f"{fmt_n(len(self.df))} satır × {fmt_n(self.df.shape[1])} sütun alınacak. "
-                                "Kaynak dosya değiştirilmez.")
+        notes, warns = self.df.attrs.get("read_messages", []), self.df.attrs.get("read_warnings", [])
+        set_status(self.status, "\n".join([f"{fmt_n(len(self.df))} satır × {fmt_n(self.df.shape[1])} sütun alınacak. "
+                                           "Kaynak dosya değiştirilmez.", *notes, *("⚠ " + w for w in warns[:6])]),
+                   "warn" if warns else "ok")
         self.preview.set_frame(self.df)
         self.types.setText(dil.T("Sütun tipleri:") + " " + ", ".join(f"{c} ({dil.T(type_label(self.df[c]))})" for c in self.df.columns[:40]))
         self.ok.setEnabled(True)
@@ -274,7 +277,7 @@ class BindSourcesDialog(QDialog):
                 problems.append(f"{n}: yapıştırılan veri; yeniden yapıştırın.")
                 continue
             try:
-                df = run_task(self, lambda: sio.read_source(spec.path, spec.sheet, spec.header),
+                df = run_task(self, lambda: sio.read_source(spec.path, spec.sheet, spec.header, spec.incoming_columns()),
                               f"{n} okunuyor…")
             except ShiftFlowError as exc:
                 problems.append(f"{n}: {exc.message}")

@@ -267,7 +267,7 @@ def _read_upload(path, sheet):
         n = sio.excel_row_count(path, sheet) - 1     # başlık
         if n > MAX_UPLOAD_ROWS + 50:                 # üstteki rapor başlığı satırları (M7) da sayılır; sınıra yakını aşağıdaki denetim bilir
             _check_rows(n)
-        df = sio.read_excel_find_header(path, sheet)
+        df = sio.read_source(path, sheet)     # masaüstüyle aynı yol: başlık satırı kendiliğinden bulunur
     else:
         # Sınır çözümlemeden ÖNCE: 25 MB'lık CSV reddedilene kadar sayfayı 10-13 sn donduruyordu (22 Aralık 2026)
         _check_rows(_text_row_count(path))

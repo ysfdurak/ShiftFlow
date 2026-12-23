@@ -58,7 +58,7 @@ def _xlsx(tmp_path, satir, bos_bicimli=0, baslik_ustu=()):
 
 
 def test_excel_siniri_asinca_okunmadan_reddedilir(tmp_path, monkeypatch, sinir):
-    monkeypatch.setattr(sfweb.sio, "read_excel_find_header", lambda *a: pytest.fail("dosya okundu"))
+    monkeypatch.setattr(sfweb.sio, "read_source", lambda *a: pytest.fail("dosya okundu"))
     with pytest.raises(sfweb.ShiftFlowError, match="dosyada 300 satır var"):
         sfweb._read_upload(_xlsx(tmp_path, 300), None)
 

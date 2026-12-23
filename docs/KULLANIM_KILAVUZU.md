@@ -45,7 +45,7 @@ Kaynak dosya hiçbir zaman değiştirilmez. Bir adım hata verirse uygulanmaz ve
 | Klasördeki tüm dosyalar | Giriş → **Klasörden…**: klasör ve desen seçin (`toplama_*.xlsx`). Uyan dosyalar alt alta tek kaynak olur, her satıra **Kaynak dosya** sütunu yazılır. Desen kaydedilir: sonraki çalıştırmalarda klasör yeniden taranır, yeni günün dosyası kendiliğinden gelir. Sütunları farklı dosyalar uyarıyla birleştirilir. |
 | Birden fazla kaynak | Yukarıdakileri tekrarlayın; her kaynak ayrı veri kümesi olur. |
 
-Alma penceresinde "İlk satır sütun başlıklarıdır" seçeneği, kaynağın adı, satır/sütun sayısı ve sütun tipleri görünür. Türkçe sayı biçimi (`1.234,56`) ve tarihler (`31.12.2026`) otomatik tanınır. Başında sıfır olan kodlar (`00123`) metin olarak korunur.
+Alma penceresinde "Sütun başlıkları var" seçeneği (başlık satırı kendiliğinden bulunur, üstündeki rapor adı atlanır), kaynağın adı, satır/sütun sayısı ve sütun tipleri görünür. Türkçe sayı biçimi (`1.234,56`) ve tarihler (`31.12.2026`) otomatik tanınır. Başında sıfır olan kodlar (`00123`) metin olarak korunur.
 
 ## 4. İşlem ekleme
 

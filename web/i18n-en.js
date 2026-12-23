@@ -342,6 +342,8 @@ window.SF_EN = {
 "Başlık {n}. satırda bulundu; üstteki {n} satır atlandı ({q}).": "Header found in row {n}; the {n} rows above were skipped ({q}).",
 "Başlık {n}. satırda bulundu; üstteki {n} satır atlandı.": "Header found in row {n}; the {n} rows above were skipped.",
 "{q} sütununda {n} hücre tarih olarak okunamadı ve boş bırakıldı: satır {n} ({q}). Sütun tarih olarak kaldı.": "{n} cells in column {q} could not be read as dates and were left empty: row {n} ({q}). The column stays a date column.",
+"{q} sütununda {n} hücre hata veriyor ({q}); boş sayıldı, toplama girmedi. Satır: {n}.": "{n} cells in column {q} hold an error ({q}); read as blank and left out of totals. Row: {n}.",
+"{q} sütununda {n} hücre hata veriyor ({q}); boş sayıldı, toplama girmedi. İlk satırlar: {n}.": "{n} cells in column {q} hold an error ({q}); read as blank and left out of totals. First rows: {n}.",
 "{q} sütununda gün ile ay ayırt edilemedi; tarihler gün/ay/yıl sırasıyla okundu. Dosya ay/gün/yıl yazıyorsa tarihi yıl-ay-gün biçiminde kaydedin.": "Day and month could not be told apart in column {q}; dates were read as day/month/year. If the file uses month/day/year, save the dates as year-month-day.",
 "{q} sütununda {n} hücre tarih olarak okunamadı ve boş bırakıldı: satır {n} … ({q}). Sütun tarih olarak kaldı.": "{n} cells in column {q} could not be read as dates and were left empty: row {n} … ({q}). The column stays a date column.",
 "{q} sütununda saat de var; {q} günün tamamıyla ({n}:{n}–{n}:{n}) karşılaştırıldı.": "Column {q} also has times; {q} was compared with the whole day ({n}:{n}–{n}:{n}).",

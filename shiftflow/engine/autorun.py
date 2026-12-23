@@ -219,7 +219,7 @@ class ReportBuilder:
     def use_file(self, sp: SourcePlan, path: str, sheet=None, header=True):
         sp.path, sp.chosen, sp.messages = path, None, []
         try:
-            sp.df = sio.read_source(path, sheet, header)
+            sp.df = sio.read_source(path, sheet, header, self.session.workflow.sources[sp.source].incoming_columns())
         except ShiftFlowError as exc:
             sp.status, sp.df = ("not_found" if not (os.path.exists(path) or sio.is_pattern(path)) else "error"), None
             sp.messages.append(exc.message)
@@ -231,6 +231,9 @@ class ReportBuilder:
         else:
             mtime = screen_date(datetime.fromtimestamp(os.path.getmtime(path)), time=True)
             sp.messages.append(f"Dosya: {os.path.basename(path)} (son değişiklik {mtime})")
+        if not sio.is_pattern(path):
+            sp.messages += sp.df.attrs.get("read_messages", [])
+        sp.messages += ["⚠ " + w for w in sp.df.attrs.get("read_warnings", [])]
         self._check(sp)
 
     def _check(self, sp: SourcePlan):
