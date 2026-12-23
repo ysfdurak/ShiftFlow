@@ -198,6 +198,62 @@ def merged_rows(path: str, sheet: str | None = None) -> list[tuple[int, int, int
     return out
 
 
+# Excel hata hücreleri: okuma motoru bunları boş verir. Dosyada İngilizce kod durur, CSV'de Türkçesi de yazılabilir.
+_ERR_TR = {"#N/A": "#YOK", "#REF!": "#BAŞV!", "#VALUE!": "#DEĞER!", "#NAME?": "#AD?", "#DIV/0!": "#SAYI/0!", "#NUM!": "#SAYI!", "#NULL!": "#BOŞ!"}
+_ERR_TEXT = {**{k: k for k in _ERR_TR}, **{v: k for k, v in _ERR_TR.items()}}
+_ERR_CELL_RE = re.compile(rb'<(?:\w+:)?c\s([^>]*\bt="e"[^>]*)>(.*?)</(?:\w+:)?c>', re.S)
+
+
+def error_cells(path: str, sheet: str | None = None) -> dict[tuple[int, int], str]:
+    """Hata veren hücreler (#N/A, #REF! …): (satır, sütun) → kod, 0'dan sayılır. Yalnız .xlsx/.xlsm; okunamazsa boş."""
+    if os.path.splitext(path)[1].lower() not in {".xlsx", ".xlsm"}:
+        return {}
+    out, rest = {}, b""
+    try:
+        with zipfile.ZipFile(path) as z, z.open(_sheet_part(z, sheet)) as fh:
+            while True:
+                chunk = fh.read(1 << 20)
+                rows = (rest + chunk).split(b"</row>")
+                rest = rows.pop() if chunk else b""
+                for row in rows:
+                    if b't="e"' not in row:
+                        continue
+                    for m in _ERR_CELL_RE.finditer(row):
+                        ref, val = re.search(rb'\br="([A-Z]+)(\d+)"', m[1]), re.search(rb"<(?:\w+:)?v>(.*?)</", m[2])
+                        if ref:
+                            out[int(ref[2]) - 1, _col_no(ref[1])] = val[1].decode() if val else "#N/A"
+                if not chunk:
+                    break
+    except (OSError, KeyError, StopIteration, AttributeError, zipfile.BadZipFile, ElementTree.ParseError, RuntimeError):
+        return {}
+    return out
+
+
+def _error_warnings(raw: pd.DataFrame, errors: dict, header: bool, names, offset: int) -> list[str]:
+    """Hata hücreleri için sütun başına bir uyarı; metin olarak yazılmış "#YOK" hücresi de boşaltılır (raw yerinde değişir)."""
+    found: dict[int, list] = {}
+    row_pos, col_pos, first = {r: i for i, r in enumerate(raw.index)}, {c: i for i, c in enumerate(raw.columns)}, 1 if header else 0
+    for (r, c), code in errors.items():
+        if c in col_pos and row_pos.get(r, -1) >= first:
+            found.setdefault(col_pos[c], []).append((r, code))
+    for j in range(raw.shape[1]):
+        col = raw.iloc[:, j]
+        hit = col.isin(_ERR_TEXT)
+        if hit.any():
+            found.setdefault(j, []).extend((r, _ERR_TEXT[v]) for r, v in col[hit].items() if row_pos[r] >= first)
+            raw.iloc[hit.to_numpy().nonzero()[0], j] = None
+    out = []
+    for j, cells in sorted(found.items()):
+        cells = sorted(set(cells))
+        if not cells:
+            continue
+        at = ", ".join(str(r + 1 + offset) for r, _ in cells[:5])
+        code = cells[0][1] if _header_lang == "en" else _ERR_TR.get(cells[0][1], cells[0][1])
+        out.append(f"'{names[j]}' sütununda {len(cells)} hücre hata veriyor ('{code}'); boş sayıldı, toplama girmedi. "
+                   f"{'İlk satırlar' if len(cells) > 5 else 'Satır'}: {at}.")
+    return out
+
+
 def _merged_blanks(raw: pd.DataFrame, merged, header: bool) -> dict[int, int]:
     """Sütun sırası → birleştirme yüzünden boş gelen satır sayısı. Sayı hücreleri sayılmaz: birleştirilmiş bir
     tutar zaten bir kez toplanır, aşağı doldurulursa toplam şişer."""
@@ -241,13 +297,14 @@ def read_excel(path: str, sheet: str | None = None, header: bool = True) -> pd.D
         raise DataImportError(
             f"Excel dosyası okunamadı: {os.path.basename(path)}.", detail=str(exc)
         ) from exc
-    return _finish(raw, header, merged_rows(path, sheet))
+    return _finish(raw, header, merged_rows(path, sheet), errors=error_cells(path, sheet))
 
 
-def _finish(raw: pd.DataFrame, header: bool, merged=(), delimiter: str | None = None) -> pd.DataFrame:
-    raw = _drop_empty_edges(raw)
+def _finish(raw: pd.DataFrame, header: bool, merged=(), delimiter: str | None = None, errors=None, offset: int = 0) -> pd.DataFrame:
+    """errors: hata hücreleri (raw'ın satır ve sütun sırasıyla). offset: raw'ın üstünde atlanan satır sayısı (iletide dosya satırı yazılsın)."""
+    raw = _drop_empty_edges(raw).copy()
     blanks = _merged_blanks(raw, merged, header)
-    raw = raw.reset_index(drop=True)
+    labelled, raw = raw, raw.reset_index(drop=True)
     if raw.empty:
         raise DataImportError("Seçilen kaynakta veri bulunamadı (tablo boş).")
     if header:
@@ -257,6 +314,11 @@ def _finish(raw: pd.DataFrame, header: bool, merged=(), delimiter: str | None = 
     else:
         df = raw
     df = clean_headers(df, header)
+    err_warn = _error_warnings(labelled, errors or {}, header, list(df.columns), offset)
+    if err_warn:
+        kept, body = df.columns, labelled.iloc[1:] if header else labelled
+        df = body.reset_index(drop=True)
+        df.columns = kept
     df = df.map(lambda v: v.strip() if isinstance(v, str) else v)
     df = df.replace({"": None})
     totals = total_rows(df)  # tip tespitinden önce: 'TOPLAM' yazan tarih hücresi sonra boşalır
@@ -265,6 +327,8 @@ def _finish(raw: pd.DataFrame, header: bool, merged=(), delimiter: str | None = 
     inner = sorted((set(inner) | set(parents)) - set(totals))
     totals = sorted(set(totals) | set(inner))
     out = infer_types(df, mostly_dates=True, delimiter=delimiter)
+    if err_warn:
+        out.attrs["read_warnings"] = err_warn + list(out.attrs.get("read_warnings", []))
     if totals:
         out.attrs["total_rows"] = totals
     if inner:
@@ -275,7 +339,7 @@ def _finish(raw: pd.DataFrame, header: bool, merged=(), delimiter: str | None = 
 
 
 def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True, merged=(),
-                    delimiter: str | None = None) -> pd.DataFrame:
+                    delimiter: str | None = None, errors=None) -> pd.DataFrame:
     """Ham satırlardan (açık Excel, ham sayfa) tablo üretir.
 
     `header_row` başlık satırının sırasıdır; üstündeki rapor başlığı/tarih
@@ -286,16 +350,67 @@ def frame_from_rows(rows: list[list], header_row: int = 0, header: bool = True, 
         raise DataImportError("Seçilen kaynakta veri bulunamadı (tablo boş).")
     width = max(len(r) for r in body)
     raw = pd.DataFrame([list(r) + [None] * (width - len(r)) for r in body], dtype=object)
-    return _finish(raw, header, [(a - header_row, b - header_row, c) for a, b, c in merged], delimiter=delimiter)
+    return _finish(raw, header, [(a - header_row, b - header_row, c) for a, b, c in merged], delimiter=delimiter,
+                   errors={(a - header_row, c): v for (a, c), v in (errors or {}).items()}, offset=header_row)
 
 
-def _numeric_head(rows: list[list], hr: int) -> bool:
-    """Başlık sanılan satır aslında veri mi: hücrelerinin çoğu sayı (yıl başlıkları hariç)."""
-    cells = [c for c in rows[hr] if not (c is None or c != c or (isinstance(c, str) and not c.strip()))] if hr < len(rows) else []
-    nums = [c for c in cells if isinstance(c, (int, float)) and not isinstance(c, bool)]
-    if len(cells) < 2 or len(nums) <= len(cells) / 2 or all(float(c).is_integer() and 1900 <= c <= 2100 for c in nums):
+_NUM_TEXT_RE = re.compile(r"^[-+(]?\s*[₺$€£]?\s*\d[\d.,\s\u00a0]*\s*(?:TL|₺|€|\$|%)?\s*\)?$")
+_DATE_TEXT_RE = re.compile(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}(?:[ T]\d{1,2}:\d{2}.*)?$")
+
+
+def _cell_kind(v) -> str | None:
+    """Hücrenin türü: 'num', 'date', 'text'; boş ve hata hücresi None."""
+    if v is None or v != v or (isinstance(v, str) and (not v.strip() or v.strip() in _ERR_TEXT)):
+        return None
+    if isinstance(v, str):
+        t = v.strip()
+        return "date" if _DATE_TEXT_RE.match(t) else "num" if _NUM_TEXT_RE.match(t) else "text"
+    return "num" if isinstance(v, (int, float)) and not isinstance(v, bool) else "text" if isinstance(v, bool) else "date"
+
+
+def _no_header(rows: list[list], hr: int) -> bool:
+    """Başlık sanılan satır aslında veri mi? Her sütunda satırın hücresi altındakilerle karşılaştırılır.
+
+    Sayı sütununda sayı, tarih sütununda tarih ya da kod sütununda aynı kalıpta kod ('K1' üstünde 'K2') veri olduğunu;
+    sayı ya da tarih sütununda yazı ise başlık olduğunu gösterir. Yıl (2023, 2024) ve gün (1, 2, 3 …) başlıkları başlıktır.
+    Kural Kıyas (core.js › headless) ve Otopano eklentisiyle (DzNoHead) aynıdır."""
+    if hr >= len(rows):
         return False
-    return not all(float(c).is_integer() and i + 1 == int(c) for i, c in enumerate(nums))  # 1, 2, 3 ... 31 gün başlığı
+    head = rows[hr]
+    body = [r for r in rows[hr + 1:hr + 201] if any(_cell_kind(v) for v in r)]
+    if len(body) < 2:
+        return False
+    nums = [float(v) for v in head if _cell_kind(v) == "num" and not isinstance(v, str)]
+    run = len(nums) >= 3 and all(v.is_integer() and (i == 0 or v == nums[i - 1] + 1) for i, v in enumerate(nums))
+
+    def shape(v):
+        return re.sub(r"\d+", "9", re.sub(r"[^\W\d_]+", "A", str(v).strip()))
+
+    def year(v):
+        t = str(v).strip()
+        return bool(re.fullmatch(r"(19|20)\d\d(\.0)?|2100", t))
+
+    hits = 0
+    for c, v in enumerate(head):
+        kind = _cell_kind(v)
+        col = [r[c] for r in body if c < len(r) and _cell_kind(r[c])]
+        if kind is None or len(col) < 2:
+            continue
+        kinds = [_cell_kind(x) for x in col]
+        if kinds.count("num") >= 0.9 * len(col):
+            if kind != "num" or run or (year(v) and sum(map(year, col)) < len(col) / 2):
+                return False
+            hits += 1
+        elif kinds.count("date") >= 0.9 * len(col):
+            if kind != "date":
+                return False
+            hits += 1
+        elif kind == "text" and any(ch.isdigit() for ch in str(v)) and sum(shape(x) == shape(v) for x in col) >= 0.8 * len(col):
+            hits += 1
+    return hits > 0
+
+
+NO_HEADER = "Başlık satırı bulunamadı; sütunlar numaralandırıldı."
 
 
 def _group_heads(rows: list[list], hr: int) -> list | None:
@@ -337,11 +452,7 @@ def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
     except Exception as exc:
         raise DataImportError(f"Excel dosyası okunamadı: {os.path.basename(path)}.", detail=str(exc)) from exc
     rows = raw.to_numpy(dtype=object).tolist()
-    hr = guess_header_row(rows)
-    if _numeric_head(rows, hr):  # başlığı olmayan liste: ilk veri satırı sütun adı yapılmaz
-        df = frame_from_rows(rows, 0, header=False, merged=merged_rows(path, sheet))
-        df.attrs["read_messages"] = ["Başlık satırı bulunamadı; sütunlar numaralandırıldı."]
-        return df
+    hr, errors = guess_header_row(rows), error_cells(path, sheet)
     group = _group_heads(rows, hr)
     if hr > 0:
         cells = [_row_cells(r) for r in rows[:hr + 1]]
@@ -349,12 +460,16 @@ def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
         # yalnız sayı taşıyan satır (dönem kodu: 202401, 202402 …) veri değil, başlığın üst satırıdır
         if any(len(c) >= 0.6 * len(cells[-1]) and any(isinstance(v, str) for v in c) for c in above):
             hr, group = 0, None  # üstteki satırlardan biri tablo gibi dolu: başlık tahmini güvenilmez
+    if not group and _no_header(rows, hr):  # başlığı olmayan liste: ilk veri satırı sütun adı yapılmaz
+        df = frame_from_rows(rows, hr, header=False, merged=merged_rows(path, sheet), errors=errors)
+        df.attrs["read_messages"] = [NO_HEADER]
+        return df
     merged = merged_rows(path, sheet)
     if not hr:
-        return _finish(raw, True, merged)
+        return _finish(raw, True, merged, errors=errors)
     if group:
         rows = rows[:hr] + [group] + rows[hr + 1:]
-    df = frame_from_rows(rows, hr, merged=merged)
+    df = frame_from_rows(rows, hr, merged=merged, errors=errors)
     skipped = ["'" + str(c).strip().replace("'", "’")[:40] + "'" for r in rows[:hr] for c in _row_cells(r)][:3]
     df.attrs["read_messages"] = [f"Başlık {hr + 1}. satırda bulundu; üstteki {hr} satır atlandı"
                                  + (f" ({', '.join(skipped)})" if skipped else "") + "."]
@@ -386,6 +501,10 @@ def parse_text_table(text: str, header: bool = True, delimiter: str | None = Non
         delimiter = "\t"   # Excel'den kopyalanan tablo
     rows, delimiter = satirlara_ayir(text, delimiter)
     rows = [r for r in rows if any(h.strip() for h in r)]
+    if header and _no_header(rows, 0):
+        df = frame_from_rows(rows, header=False, delimiter=delimiter)
+        df.attrs["read_messages"] = [NO_HEADER]
+        return df
     return frame_from_rows(rows, header=header, delimiter=delimiter)
 
 
@@ -414,6 +533,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     frames, notes, first_cols = [], [], None
     merged: dict = {}
     inner = 0
+    warns: list[str] = []
     totals, offset = [], 0  # her dosyanın dibindeki toplam satırı, birleşik tablodaki sırasıyla
     for f in files:
         try:
@@ -432,6 +552,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
         totals += [offset + i for i in df.attrs.get("total_rows", [])]
         offset += len(df)
         inner += df.attrs.get("inner_totals", 0)
+        warns += [f"{os.path.basename(f)}: {w}" for w in df.attrs.get("read_warnings", [])]
         for c, n in df.attrs.get("merged_cols", {}).items():
             merged[c] = merged.get(c, 0) + n
         df = df.copy()
@@ -445,19 +566,31 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
         out.attrs["inner_totals"] = inner
     if merged:
         out.attrs["merged_cols"] = merged
+    if warns:
+        out.attrs["read_warnings"] = warns
     out.attrs["notes"] = [f"{len(files)} dosya okundu, {count(len(out))} satır."] + notes
     out.attrs["files"] = [os.path.basename(f) for f in files]
     return out
 
 
-def read_source(path: str, sheet: str | None = None, header: bool = True) -> pd.DataFrame:
+def read_source(path: str, sheet: str | None = None, header: bool = True, expected=None) -> pd.DataFrame:
+    """header: tabloda sütun başlıkları var; Excel'de yeri kendiliğinden bulunur (üstteki rapor adı satırları atlanır).
+    expected: kayıtlı akışın beklediği sütunlar. Başlık aranmadan önce kaydedilmiş akış ilk satırı sütun adı saymış olabilir;
+    beklenen sütunlar yalnız o okumada varsa öyle okunur, akış bozulmaz."""
     if is_pattern(path):
         return read_folder(path, sheet, header)
     if not os.path.exists(path):
         raise DataImportError(f"Dosya bulunamadı: {path}")
     ext = os.path.splitext(path)[1].lower()
     if ext in EXCEL_EXT:
-        return read_excel(path, sheet, header)
+        if not header:
+            return read_excel(path, sheet, False)
+        df = read_excel_find_header(path, sheet)
+        if expected and not set(expected) <= set(df.columns):
+            plain = read_excel(path, sheet, True)
+            if set(expected) <= set(plain.columns):
+                return plain
+        return df
     if ext in CSV_EXT:
         return read_csv(path, header)
     raise DataImportError(f"Desteklenmeyen dosya türü: {ext}. Excel (.xlsx) veya CSV seçin.")

@@ -700,7 +700,8 @@ Sütun eşleme	Column mapping
 Veri dosyaları (*.xlsx *.xlsm *.xls *.csv *.txt *.tsv);;Excel (*.xlsx *.xlsm *.xls);;CSV (*.csv *.txt *.tsv)	Data files (*.xlsx *.xlsm *.xls *.csv *.txt *.tsv);;Excel (*.xlsx *.xlsm *.xls);;CSV (*.csv *.txt *.tsv)
 Sayı	Number
 Veri dosyası seç	Choose a data file
-İlk satır sütun başlıklarıdır	The first row holds the column headings
+Sütun başlıkları var	The table has column headings
+Başlık satırı kendiliğinden bulunur; üstündeki rapor adı ve tarih satırları atlanır.	The heading row is found automatically; report title and date rows above it are skipped.
 Veri kaynağının adı:	Data source name:
 Eşlemeyi uygula	Apply mapping
 Kaynakları bağla — yeni verilerle çalıştır	Link sources — run with new data
@@ -1795,3 +1796,5 @@ Sayfalar	Sheets
 Gece ({n}:{n}–{n}:{n})	Night ({n}:{n}–{n}:{n})
 Gündüz ({n}:{n}–{n}:{n})	Day ({n}:{n}–{n}:{n})
 Akşam ({n}:{n}–{n}:{n})	Evening ({n}:{n}–{n}:{n})
+{q} sütununda {n} hücre hata veriyor ({q}); boş sayıldı, toplama girmedi. Satır: {n}.	{n} cells in column {q} hold an error ({q}); read as blank and left out of totals. Row: {n}.
+{q} sütununda {n} hücre hata veriyor ({q}); boş sayıldı, toplama girmedi. İlk satırlar: {n}.	{n} cells in column {q} hold an error ({q}); read as blank and left out of totals. First rows: {n}.

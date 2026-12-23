@@ -45,6 +45,11 @@ class SourceSpec:
     reference_id: str | None = None  # kütüphanedeki referans tablo (sabit veri)
     archive: dict | None = None  # arşiv kaynağı: {"set":..., "range": {...}}
 
+    def incoming_columns(self) -> list[str]:
+        """Dosyada bulunması beklenen sütun adları (eşlenmiş sütunun dosyadaki adıyla)."""
+        rev = {v: k for k, v in self.column_map.items()}
+        return [rev.get(c["name"], c["name"]) for c in self.expected_columns]
+
 
 @dataclass
 class Step:

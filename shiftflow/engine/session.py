@@ -929,7 +929,7 @@ class Session:
 
     def load_source_file(self, name: str) -> pd.DataFrame:
         spec = self.workflow.sources[name]
-        return sio.read_source(spec.path, spec.sheet, spec.header)
+        return sio.read_source(spec.path, spec.sheet, spec.header, spec.incoming_columns())
 
     def export(self, path: str, items: list | None = None, context: dict | None = None,
                warnings: list | None = None, lang: str = "tr", translate=None) -> list[str]:
