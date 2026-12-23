@@ -79,7 +79,7 @@ class ImportDialog(QDialog):
         self.types.setObjectName("dialogHelp")
         lay.addWidget(self.types)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Al")
+        bb.button(QDialogButtonBox.Ok).setText("Veriyi al")
         bb.button(QDialogButtonBox.Cancel).setText("Vazgeç")
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)

@@ -15,7 +15,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from . import expression
+from . import expression, io
 from .errors import JoinConfirmationRequired, MissingColumnError, ShiftFlowError, TypeMismatchError
 from .values import (
     _parse_number_text,
@@ -86,7 +86,9 @@ def _need(df: pd.DataFrame, cols, label: str):
 
 
 def _fmt_n(n: int) -> str:
-    return f"{n:,}".replace(",", ".")
+    """İletilerdeki satır sayısı, arayüz dilinde: 84.711 / 84,711 (İngilizcede "84.711" ondalık okunur)."""
+    s = f"{n:,}"
+    return s if io.header_language() == "en" else s.replace(",", ".")
 
 
 # ---------------------------------------------------------------- filtre

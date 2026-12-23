@@ -23,6 +23,8 @@ for p in list((ROOT / "shiftflow/ui").glob("*.py")) + list((ROOT / "shiftflow/en
             s = n.value.strip()
             if 2 < len(s) < 400 and re.search(r"[A-Za-zÇĞİÖŞÜçğıöşü]{3}", s) and not re.fullmatch(r"[a-z_0-9.]+", s):
                 LITS.add(s)
+# İki harfli ya da küçük harfli kısa metinler LITS'e girmez ("Al" ve "hepsi" Windows denemesinde kaldı, 23 Aralık 2026)
+KISA = {"al", "hepsi", "tümü", "yok", "var", "evet", "hayır", "iptal", "tamam", "sil"}
 TR = re.compile(r"[çğışöüÇĞİŞÖÜ]")
 seen=set()
 def note(where, t):
@@ -30,12 +32,12 @@ def note(where, t):
     for line in t.split("\n"):
         s=re.sub(r'<[^>]+>','',line).strip()
         if not s or s in seen: continue
-        if TR.search(s) or s in LITS:
+        if TR.search(s) or s in LITS or s.lower() in KISA:
             seen.add(s); print(where, "::", s[:150], flush=True)
 def walk(obj, where):
     note(where+".title", obj.windowTitle())
     for wd in obj.findChildren(QWidget):
-        for attr in ("text","toolTip","placeholderText","title","windowTitle"):
+        for attr in ("text","toolTip","placeholderText","title","windowTitle","specialValueText"):
             f=getattr(wd,attr,None)
             if callable(f):
                 try: note(where, f())
@@ -64,6 +66,10 @@ for key in dlg.STEP_DIALOGS:
 for key in dlg.DERIVED_DIALOGS:
     try: w.add_derived(key)
     except Exception as e: print("ERR", key, e)
+from shiftflow.ui.source_dialogs import ImportDialog
+d = ImportDialog(w, text="Ad\tAdet\nA\t1\nB\t2", name="deneme"); walk(d, "ImportDialog")
+d = QProgressDialog("Rapor oluşturuluyor…", "İptal", 0, 0, w); walk(d, "QProgressDialog")
+note("rapor", "Sayfalar: Satis") if dil.T("Sayfalar: Satis").startswith("Sayfalar") else None
 for name in ("add_join","add_append","open_parameters","open_find","about"):
     try: getattr(w,name)()
     except Exception as e: print("ERR", name, e)

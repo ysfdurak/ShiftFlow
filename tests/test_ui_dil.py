@@ -147,3 +147,33 @@ def test_screen_dates_in_english_use_month_names():
     finally:
         dil.set_language("tr")
     assert [sio.screen_date(d), sio.screen_date(d, year=False, time=False)] == ["02.03.2026 07:30", "02.03"]
+
+
+def test_windows_trial_leftovers_are_english(en):
+    """Gerçek veriyle Windows denemesinde (23 Aralık 2026) İngilizce arayüzde Türkçe kalanlar."""
+    from datetime import date, datetime
+
+    import pandas as pd
+
+    from shiftflow.engine import io, operations
+    from shiftflow.engine.periods import Period
+    from shiftflow.engine.session import data_period
+
+    for tr, eng in {"Veriyi al": "Import", "İptal": "Cancel", "hepsi": "all", "Sayfalar:": "Sheets:", "Yeni iş akışı": "New workflow",
+                    "Gündüz (08:00–16:00)": "Day (08:00–16:00)", "Toplam": "Sum"}.items():
+        assert dil.T(tr) == eng
+    io.set_header_language("en")
+    try:
+        assert operations._fmt_n(84711) == "84,711"
+        df = pd.DataFrame({"t": [datetime(2011, 11, 1), datetime(2011, 11, 30)]})
+        assert data_period(df)[2] == "1 Nov 2011 – 30 Nov 2011"
+        assert "23 Dec 2026" in Period(date(2026, 12, 23), "Day", datetime(2026, 12, 23, 8), datetime(2026, 12, 23, 16)).label
+    finally:
+        io.set_header_language("tr")
+    assert operations._fmt_n(84711) == "84.711"
+
+
+def test_automatic_summary_column_name_is_english(en):
+    from shiftflow.ui.dialogs import _english_value_name
+
+    assert _english_value_name({"column": "Quantity", "func": "sum"}) == "Quantity (Sum)"

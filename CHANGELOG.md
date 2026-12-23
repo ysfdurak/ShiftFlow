@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (masaüstü, İngilizce arayüz): gerçek veriyle Windows denemesinde kalan Türkçeler.** "Al" ve "İptal" düğmeleri, "hepsi", "Sayfalar", "Yeni iş akışı" (dosya adına giriyordu), vardiya adları, özetin sütun ve veri kümesi adı ("Quantity (Toplam)", "- Özet") çevrildi. Satır sayısı "84,711", dönem ve veri tarihi "1 Nov 2011" yazılır. Dil taraması artık kısa sözcükleri, sayı kutusu metinlerini, dosya alma ve ilerleme pencerelerini de okur. Test: `tests/test_ui_dil.py`, `tests/test_ui_dil_tarama.py`. (84.711 satırlık İngiltere satış verisi, 23 Aralık 2026.)
+
 ## 3.15.0 — 2026-12-23 (ABD dosyaları, tam İngilizce arayüz, gerçek rapor düzenleri)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.15.0).

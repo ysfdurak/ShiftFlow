@@ -588,7 +588,7 @@ class ReportSettingsDialog(QDialog):
         self.notes_sheet.setToolTip("Şablonunuzun sayfa listesi değişmemeliyse kapatın; uyarılar ve adımlar ekranda görünmeye devam eder.")
         f.addRow("", self.notes_sheet)
         self.period_mode = QComboBox()
-        self.period_mode.addItem("Vardiya", "shift")
+        self.period_mode.addItem("Vardiya" if dil.LANG != "en" else "Shift", "shift")
         self.period_mode.addItem("Gün", "day")
         self.period_mode.setCurrentIndex(0 if rs.get("period_mode", "shift") == "shift" else 1)
         f.addRow("Varsayılan dönem türü:", self.period_mode)

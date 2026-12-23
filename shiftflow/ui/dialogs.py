@@ -88,7 +88,7 @@ class OpDialog(QDialog):
         self._timer.timeout.connect(self.refresh)
         if self.needs_name:
             f = QFormLayout()
-            self.name_edit = QLineEdit(name or self.default_name)
+            self.name_edit = QLineEdit(name or dil.T(self.default_name))
             f.addRow("Yeni veri kümesinin adı:", self.name_edit)
             root.addLayout(f)
         self.build()
@@ -1286,7 +1286,8 @@ class ValueList(QWidget):
         for k, lab in ops.AGG_FUNCS.items():
             fn.addItem(lab, k)
         fn.setCurrentIndex(max(0, fn.findData(v.get("func", "sum"))))
-        name = QLineEdit(v.get("name", ""))
+        given = v.get("name", "")
+        name = QLineEdit("" if given == _english_value_name(v) else given)  # kendiliğinden verilen ad kutuya yazılmaz
         name.setPlaceholderText("sütun adı (isteğe bağlı)")
         rm = QPushButton("✕")
         rm.setFixedWidth(28)
@@ -1317,8 +1318,15 @@ class ValueList(QWidget):
             v = {"column": c.currentText(), "func": f.currentData()}
             if n.text().strip():
                 v["name"] = n.text().strip()
+            elif dil.LANG == "en":  # motorun kendiliğinden verdiği ad Türkçedir: "Quantity (Toplam)"
+                v["name"] = _english_value_name(v)
             out.append(v)
         return out
+
+
+def _english_value_name(v):
+    func = ops.AGG_FUNCS.get(v.get("func"), "")
+    return f"{v.get('column')} ({dil.T(func)})"
 
 
 def _default_value(df):

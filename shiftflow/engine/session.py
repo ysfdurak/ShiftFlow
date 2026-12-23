@@ -124,8 +124,8 @@ def data_period(df) -> tuple | None:
         s = df[c]
         if pd.api.types.is_datetime64_any_dtype(s) and s.notna().any():
             lo, hi = s.min(), s.max()
-            f = "%d.%m.%Y %H:%M" if ((s.dropna().dt.floor("D") != s.dropna()).any()) else "%d.%m.%Y"
-            return lo, hi, f"{lo.strftime(f)} – {hi.strftime(f)}"
+            clock = bool((s.dropna().dt.floor("D") != s.dropna()).any())
+            return lo, hi, f"{sio.screen_date(lo, time=clock)} – {sio.screen_date(hi, time=clock)}"
     return None
 
 

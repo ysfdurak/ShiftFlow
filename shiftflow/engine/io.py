@@ -74,6 +74,10 @@ def set_header_language(lang: str) -> None:
     _header_lang = "en" if lang == "en" else "tr"
 
 
+def header_language() -> str:
+    return _header_lang
+
+
 def empty_header(n: int) -> str:
     return f"{_EMPTY_HEADER[_header_lang]} {n}"
 
