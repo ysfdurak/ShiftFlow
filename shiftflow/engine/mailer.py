@@ -35,12 +35,25 @@ from email.utils import formatdate
 
 import pandas as pd
 
+from . import io
 from .errors import ShiftFlowError
-from .excel_out import fill_placeholders
+from .excel_out import TOTAL_LABEL, fill_placeholders
 
 EMAIL_RE = re.compile(r"^[^@\s;,]+@[^@\s;,]+\.[^@\s;,]+$")
 DEFAULT_SUBJECT = "{akis} – {vardiya} {tarih}"
 DEFAULT_INTRO = "Merhaba,\n\n{donem} raporu ektedir.\n\nİyi çalışmalar."
+DEFAULT_INTRO_EN = "Hello,\n\nThe report for {donem} is attached.\n\nKind regards"
+
+
+def default_intro(saved: str | None = None) -> str:
+    """Kullanıcı metni aynen kalır; hazır metin arayüz dilinde gelir (bir dilde kaydedilip öbüründe açılsa da)."""
+    if saved and saved not in (DEFAULT_INTRO, DEFAULT_INTRO_EN):
+        return saved
+    return DEFAULT_INTRO_EN if io.header_language() == "en" else DEFAULT_INTRO
+
+
+def _sep(s: str) -> str:
+    return s if io.header_language() == "en" else s.replace(",", "§").replace(".", ",").replace("§", ".")
 
 
 def split_addresses(text: str | list | None) -> list[str]:
@@ -87,17 +100,24 @@ def _fmt(v) -> str:
         return ""
     if isinstance(v, float):
         if v.is_integer():
-            return f"{int(v):,}".replace(",", ".")
-        return f"{v:,.2f}".replace(",", "§").replace(".", ",").replace("§", ".")
+            return io.count(int(v))
+        return _sep(f"{v:,.2f}")
     if isinstance(v, int) and not isinstance(v, bool):
-        return f"{v:,}".replace(",", ".")
+        return io.count(v)
     if isinstance(v, pd.Timestamp):
-        return v.strftime("%d.%m.%Y %H:%M") if (v.hour or v.minute) else v.strftime("%d.%m.%Y")
+        return io.screen_date(v)
     return str(v)
 
 
 def table_html(df: pd.DataFrame, max_rows: int = 30) -> str:
     """Outlook'ta düzgün görünen, satır içi stilli basit HTML tablo."""
+    if io.header_language() == "en":  # pivotun toplam adı motorundur, veri değil
+        def en(v):
+            return v[: -len(TOTAL_LABEL)] + "Grand Total" if isinstance(v, str) and (v == TOTAL_LABEL or v.endswith(" | " + TOTAL_LABEL)) else v
+        df = df.rename(columns=en)
+        if len(df.columns) and len(df) and df.iloc[-1, 0] == TOTAL_LABEL:
+            df = df.copy()
+            df.iloc[-1, 0] = "Grand Total"
     th = "border:1px solid #c9d0d6;background:#dde7f0;padding:4px 8px;text-align:left;font-weight:bold"
     td = "border:1px solid #d9dee3;padding:4px 8px"
     head = "".join(f'<th style="{th}">{html.escape(str(c))}</th>' for c in df.columns)
@@ -112,19 +132,22 @@ def table_html(df: pd.DataFrame, max_rows: int = 30) -> str:
             align = "right" if isinstance(v, (int, float)) and not isinstance(v, bool) else "left"
             text = _fmt(v)
             if j in decimal_cols and isinstance(v, (int, float)) and not isinstance(v, bool) and v == v:
-                text = f"{float(v):,.2f}".replace(",", "§").replace(".", ",").replace("§", ".")
+                text = _sep(f"{float(v):,.2f}")
             cells.append(f'<td style="{td};text-align:{align}">{html.escape(text)}</td>')
         rows.append("<tr>" + "".join(cells) + "</tr>")
     more = ""
     if len(df) > max_rows:
-        more = f'<p style="color:#666;font-size:12px">… ilk {max_rows} satır gösterildi ({len(df)} satır var; tamamı ekte).</p>'
+        note = (f"… first {max_rows} rows shown (of {io.count(len(df))}; all rows are in the attachment)." if io.header_language() == "en"
+                else f"… ilk {max_rows} satır gösterildi ({io.count(len(df))} satır var; tamamı ekte).")
+        more = f'<p style="color:#666;font-size:12px">{note}</p>'
     return (f'<table style="border-collapse:collapse;font-family:Segoe UI,Arial,sans-serif;font-size:13px">'
             f"<thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>{more}")
 
 
 def build_draft(settings: dict, context: dict, attachment: str | None = None,
                 summary: pd.DataFrame | None = None, notes: list[str] | None = None) -> MailDraft:
-    shift = context.get("vardiya", "")
+    en = io.header_language() == "en"
+    shift = context.get("vardiya_adi", context.get("vardiya", ""))
     extra = (settings.get("per_shift") or {}).get(shift, {})
     to = split_addresses(settings.get("to")) + split_addresses(extra.get("to"))
     cc = split_addresses(settings.get("cc")) + split_addresses(extra.get("cc"))
@@ -132,12 +155,12 @@ def build_draft(settings: dict, context: dict, attachment: str | None = None,
     to = list(dict.fromkeys(to))
     cc = [a for a in dict.fromkeys(cc) if a not in to]
     subject = fill_placeholders(settings.get("subject") or DEFAULT_SUBJECT, context).strip(" –-")
-    intro = fill_placeholders(settings.get("intro") or DEFAULT_INTRO, context)
+    intro = fill_placeholders(default_intro(settings.get("intro")), context)
     parts = [f'<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px">'
              + "<br>".join(html.escape(line) for line in intro.splitlines()) + "</div>"]
     text = [intro]
     if summary is not None and len(summary.columns):
-        title = settings.get("summary_title") or settings.get("summary_dataset") or "Özet"
+        title = settings.get("summary_title") or settings.get("summary_dataset") or ("Summary" if en else "Özet")
         parts.append(f'<h3 style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;margin:16px 0 6px">'
                      f"{html.escape(str(title))}</h3>")
         parts.append(table_html(summary, int(settings.get("summary_rows", 30))))
@@ -146,7 +169,7 @@ def build_draft(settings: dict, context: dict, attachment: str | None = None,
         parts.append('<p style="color:#666;font-size:12px;font-family:Segoe UI,Arial,sans-serif">'
                      + "<br>".join(html.escape(n) for n in notes) + "</p>")
     parts.append('<p style="color:#999;font-size:11px;font-family:Segoe UI,Arial,sans-serif">'
-                 "Bu mail ShiftFlow Data Studio ile hazırlandı.</p>")
+                 + ("This email was prepared with ShiftFlow Data Studio.</p>" if en else "Bu mail ShiftFlow Data Studio ile hazırlandı.</p>"))
     attachments = [attachment] if attachment and settings.get("attach", True) else []
     return MailDraft(to=to, cc=cc, bcc=bcc, subject=subject, html="\n".join(parts),
                      text="\n\n".join(text), attachments=attachments)

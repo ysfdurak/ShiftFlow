@@ -86,9 +86,7 @@ def _need(df: pd.DataFrame, cols, label: str):
 
 
 def _fmt_n(n: int) -> str:
-    """İletilerdeki satır sayısı, arayüz dilinde: 84.711 / 84,711 (İngilizcede "84.711" ondalık okunur)."""
-    s = f"{n:,}"
-    return s if io.header_language() == "en" else s.replace(",", ".")
+    return io.count(n)
 
 
 # ---------------------------------------------------------------- filtre

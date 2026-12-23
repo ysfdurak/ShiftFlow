@@ -29,6 +29,7 @@ import pandas as pd
 from . import io as sio
 from . import reports as rp
 from .errors import ShiftFlowError
+from .io import count, screen_date
 
 BLOCKING = {"needs_mapping", "ambiguous", "not_found", "stale", "error"}
 STATUS_LABELS = {
@@ -144,7 +145,7 @@ class ReportBuilder:
                 sp.status = "error"
                 sp.messages.append(exc.message)
                 return sp
-            sp.messages.append(f"Arşivden {desc} · {len(sp.df):,} satır".replace(",", "."))
+            sp.messages.append(f"Arşivden {desc} · {count(len(sp.df))} satır")
             if sp.df.empty:
                 sp.messages.append("Arşivde bu döneme ait kayıt yok; boş tablo kullanılacak.")
             sp.status = "changed" if sp.df.empty else "ok"
@@ -227,7 +228,7 @@ class ReportBuilder:
             sp.messages.append(f"Klasör: {len(files)} dosya ({os.path.basename(path)})")
             sp.messages += [n for n in sp.df.attrs.get("notes", [])[1:]]
         else:
-            mtime = datetime.fromtimestamp(os.path.getmtime(path)).strftime("%d.%m.%Y %H:%M")
+            mtime = screen_date(datetime.fromtimestamp(os.path.getmtime(path)), time=True)
             sp.messages.append(f"Dosya: {os.path.basename(path)} (son değişiklik {mtime})")
         self._check(sp)
 
@@ -366,7 +367,7 @@ class ReportBuilder:
         for ds, set_name in self.archive_targets():
             replaced = self.archive.has_period(set_name, self.period.key)
             n = self.archive.write(set_name, self.session.result(ds), self.period)
-            notes.append(f"Arşive yazıldı: {set_name} · {n:,} satır".replace(",", ".")
+            notes.append(f"Arşive yazıldı: {set_name} · {count(n)} satır"
                          + (" (bu dönemin önceki kaydı değiştirildi)" if replaced else ""))
         return notes
 
@@ -374,9 +375,9 @@ class ReportBuilder:
         p = self.period
         now = datetime.now()
         return {"akis": self.session.workflow.name or "Rapor",
-                "tarih": (p.date if p else now.date()).strftime("%d.%m.%Y"),
-                "vardiya": p.shift_label if p else "", "donem": p.label if p else "",
-                "saat": now.strftime("%H:%M"), "olusturma": now.strftime("%d.%m.%Y %H:%M")}
+                "tarih": screen_date(p.date if p else now.date(), time=False),
+                "vardiya": p.shift_text if p else "", "vardiya_adi": p.shift_label if p else "", "donem": p.label if p else "",
+                "saat": now.strftime("%H:%M"), "olusturma": screen_date(now, time=True)}
 
     def build(self, plans: list[SourcePlan], path: str | None = None, archive: bool = True) -> BuildResult:
         blocking = [p for p in plans if p.blocking]
@@ -415,7 +416,7 @@ class ReportBuilder:
         notes = []
         if self.period is not None:
             notes.append(f"Dönem: {self.period.label}")
-        notes += [f"{p.source}: {p.where} · {len(p.df):,} satır".replace(",", ".") for p in plans]
+        notes += [f"{p.source}: {p.where} · {count(len(p.df))} satır" for p in plans]
         if archive:
             notes += self.write_archive()
         notes += [f"{p.source}: {m}" for p in plans for m in rp.describe_changes(p.changes)]
@@ -437,7 +438,8 @@ def mail_draft(builder, result: "BuildResult"):
     summary = None
     if ms.get("summary_dataset") in builder.session.workflow.datasets:
         summary = builder.session.result(ms["summary_dataset"])
-    return mailer.build_draft(ms, builder.placeholders(), result.path, summary, result.notes)
+    notes = [builder.translate(n) for n in result.notes] if builder.lang == "en" and builder.translate else result.notes
+    return mailer.build_draft(ms, builder.placeholders(), result.path, summary, notes)
 
 
 def format_file_name(template: str, workflow_name: str, now: datetime, period=None) -> str:
@@ -449,7 +451,7 @@ def format_file_name(template: str, workflow_name: str, now: datetime, period=No
     values = {
         "akis": workflow_name, "tarih": d.strftime("%Y-%m-%d"), "saat": now.strftime("%H%M"),
         "gun": d.strftime("%d"), "ay": d.strftime("%m"), "yil": d.strftime("%Y"),
-        "vardiya": period.shift_label if period is not None else "",
+        "vardiya": period.shift_text if period is not None else "",
     }
     out = re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), template)
     out = re.sub(r'[<>:"/\\|?*]', "_", out).strip() or "Rapor"

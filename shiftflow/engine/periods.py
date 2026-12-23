@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from .errors import ShiftFlowError
-from .io import screen_date
+from .excel_en import SHIFTS_EN
+from .io import header_language, screen_date
 
 DEFAULT_SHIFTS = [
     {"name": "Gece", "start": "00:00", "end": "08:00"},
@@ -89,6 +90,11 @@ class Period:
         return self.shift or WHOLE_DAY
 
     @property
+    def shift_text(self) -> str:
+        """Dosya adında, mailde ve iletide yazılan ad; `shift_label` arşiv ve ayar anahtarıdır, dile göre değişmez."""
+        return SHIFTS_EN.get(self.shift_label, self.shift_label) if header_language() == "en" else self.shift_label
+
+    @property
     def key(self) -> str:
         return f"{self.date.isoformat()}|{self.shift_label}"
 
@@ -97,7 +103,7 @@ class Period:
         # Gece yarısında biten dönem "24:00" ile gösterilir ("Tüm gün (00:00–00:00)" yanlış okunuyordu).
         end = "24:00" if self.end.time() == time(0, 0) and self.end.date() > self.start.date() else f"{self.end:%H:%M}"
         span = f"{self.start:%H:%M}–{end}"
-        return f"{screen_date(self.date, time=False)} · {self.shift_label} ({span})"
+        return f"{screen_date(self.date, time=False)} · {self.shift_text} ({span})"
 
     def context(self) -> dict:
         return {"date": self.date.isoformat(), "shift": self.shift_label, "start": self.start.isoformat(),

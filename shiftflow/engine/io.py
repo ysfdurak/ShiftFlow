@@ -78,6 +78,12 @@ def header_language() -> str:
     return _header_lang
 
 
+def count(n: int) -> str:
+    """İletilerdeki satır sayısı, arayüz dilinde: 84.711 / 84,711 (İngilizcede "84.711" ondalık okunur)."""
+    s = f"{n:,}"
+    return s if _header_lang == "en" else s.replace(",", ".")
+
+
 def empty_header(n: int) -> str:
     return f"{_EMPTY_HEADER[_header_lang]} {n}"
 
@@ -439,7 +445,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
         out.attrs["inner_totals"] = inner
     if merged:
         out.attrs["merged_cols"] = merged
-    out.attrs["notes"] = [f"{len(files)} dosya okundu, {len(out):,} satır.".replace(",", ".")] + notes
+    out.attrs["notes"] = [f"{len(files)} dosya okundu, {count(len(out))} satır."] + notes
     out.attrs["files"] = [os.path.basename(f) for f in files]
     return out
 

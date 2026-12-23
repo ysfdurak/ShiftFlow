@@ -15,7 +15,7 @@ import pandas as pd
 
 from . import operations as ops
 from .errors import ShiftFlowError
-from .io import screen_date
+from .io import count, screen_date
 
 KINDS = {"kpi": "Sayı (KPI)", "column": "Sütun grafiği", "bar": "Çubuk grafiği", "line": "Çizgi grafiği",
          "table": "Tablo"}
@@ -56,7 +56,7 @@ def compute_tile(session, tile: dict) -> TileData:
         return out
     if kind == "table":
         out.table = df.head(int(tile.get("rows") or 10))
-        out.note = f"{len(df):,} satırdan ilk {len(out.table)}".replace(",", ".")
+        out.note = f"{count(len(df))} satırdan ilk {len(out.table)}"
         return out
     y, agg = tile.get("y"), tile.get("agg", "sum")
     if agg != "count" and (not y or y not in df.columns):
@@ -67,7 +67,7 @@ def compute_tile(session, tile: dict) -> TileData:
         res = ops.REGISTRY["group"].run([df.assign(_hepsi="")],
                                         {"by": ["_hepsi"], "values": [{"column": col, "func": agg}]}, title).df
         out.value = float(res.iloc[0, 1]) if len(res) else None
-        out.note = f"{AGGS.get(agg, agg)} · {len(df):,} satır".replace(",", ".")
+        out.note = f"{AGGS.get(agg, agg)} · {count(len(df))} satır"
         return out
     x = tile.get("x")
     if not x or x not in df.columns:

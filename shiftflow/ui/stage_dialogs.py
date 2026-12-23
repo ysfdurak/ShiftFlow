@@ -677,7 +677,7 @@ class ReportSettingsDialog(QDialog):
         self.cc = QLineEdit(m.get("cc", ""))
         self.bcc = QLineEdit(m.get("bcc", ""))
         self.subject = QLineEdit(m.get("subject") or mailer.DEFAULT_SUBJECT)
-        self.intro = QPlainTextEdit(m.get("intro") or mailer.DEFAULT_INTRO)
+        self.intro = QPlainTextEdit(mailer.default_intro(m.get("intro")))
         self.intro.setMaximumHeight(90)
         self.summary = QComboBox()
         self.summary.addItem("(tablo ekleme)", "")

@@ -22,6 +22,10 @@ def where_en(where: str) -> str:
     return re.sub(r"(^|› )başlangıç$", r"\1start", re.sub(r"(^|› )(\d+)\. adım$", r"\1step \2", where))
 
 
+# Hazır vardiya adlarının İngilizcesi (periods.shift_text); kullanıcının verdiği ad veridir, çevrilmez.
+SHIFTS_EN = {"Gece": "Night", "Gündüz": "Day", "Akşam": "Evening", "Sabah": "Morning", "Tüm gün": "Whole day"}
+
+
 def notes_en(notes, translate=None):
     """Uyarılar sayfası İngilizcede: adım yeri, uyarı metni arayüz sözlüğüyle (translate)."""
     t = translate or (lambda s: s)
