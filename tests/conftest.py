@@ -11,6 +11,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
+@pytest.fixture(autouse=True)
+def _turkce_basla():
+    """Arayüz dili süreç geneli bir değer: bir testin İngilizceye geçmesi sonrakine sızmasın."""
+    from shiftflow.ui import dil
+    dil.set_language("tr")
+    yield
+    dil.set_language("tr")
+
+
 @pytest.fixture
 def picking():
     return pd.DataFrame({

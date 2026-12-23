@@ -39,6 +39,7 @@ from ..engine import reports as rp
 from ..engine.autorun import DEFAULT_FILE_NAME, STATUS_LABELS, format_file_name
 from ..engine.errors import ShiftFlowError
 from ..engine.excel_live import FileWorkbookProvider, MultiProvider
+from . import dil
 from .common import ColumnChecklist, PreviewTable, ask, busy, fmt_n, info, set_status, show_error, status_label
 from .source_dialogs import FILE_FILTER, ColumnMapDialog
 
@@ -627,7 +628,7 @@ class RunSettingsDialog(QDialog):
         row.addWidget(self.dir, 1)
         row.addWidget(b)
         f.addRow("Çıktı klasörü:", row)
-        self.name = QLineEdit(rs.get("file_name") or DEFAULT_FILE_NAME)
+        self.name = QLineEdit(rs.get("file_name") or dil.fields(DEFAULT_FILE_NAME))
         self.name.textChanged.connect(self._preview)
         f.addRow("Dosya adı:", self.name)
         self.example = QLabel()

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
 
 from ..engine import package as pk
 from ..engine.errors import ShiftFlowError
+from . import dil
 from .common import show_error
 
 
@@ -60,7 +61,7 @@ class PackageDialog(QDialog):
         gf.addRow("Kime:", self.mail_to)
         self.mail_cc = QLineEdit()
         gf.addRow("Bilgi:", self.mail_cc)
-        self.mail_subject = QLineEdit("{akis} — {tarih} {vardiya}")
+        self.mail_subject = QLineEdit(dil.fields("{akis} — {tarih} {vardiya}"))
         gf.addRow("Konu:", self.mail_subject)
         lay.addWidget(g)
         bb = QDialogButtonBox()
@@ -96,7 +97,7 @@ class PackageDialog(QDialog):
         self.mail_on.setChecked(bool(m.get("enabled")))
         self.mail_to.setText(m.get("to", ""))
         self.mail_cc.setText(m.get("cc", ""))
-        self.mail_subject.setText(m.get("subject") or "{akis} — {tarih} {vardiya}")
+        self.mail_subject.setText(m.get("subject") or dil.fields("{akis} — {tarih} {vardiya}"))
 
     def _add_path(self, path):
         from PySide6.QtWidgets import QListWidgetItem

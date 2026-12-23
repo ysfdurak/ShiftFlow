@@ -58,7 +58,7 @@ def test_masaustu_ve_demo_ayni_ek_sayfalar(sf, tmp_path, lang):
     s: Session = sfweb._session
     path = str(tmp_path / f"masaustu_{lang}.xlsx")
     names = list(s.workflow.datasets)
-    s.export(path, [(n, n) for n in names], lang=lang)
+    s.export(path, [(n, n) for n in names], lang=lang, translate=sfweb.dil.T if lang == "en" else None)
     m_names, m_wb = _sayfalar(path)
     notes, info = ("Warnings", "Report info") if lang == "en" else ("Uyarılar", "Rapor bilgisi")
     assert d_names == m_names, (d_names, m_names)

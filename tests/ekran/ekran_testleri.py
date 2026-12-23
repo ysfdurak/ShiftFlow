@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ekran testleri: birim testlerinin göremediği, parçalar arasındaki on hata türü.
+"""Ekran testleri: birim testlerinin göremediği, parçalar arasındaki on bir hata türü.
 Kaynak: ysfdurak.com/sablonlar/ekran-testleri/ekran_testleri.py
 
   esit      aynı sayı bütün ekranlarda aynı mı
@@ -12,6 +12,8 @@ Kaynak: ysfdurak.com/sablonlar/ekran-testleri/ekran_testleri.py
   iki_sekme aynı tarayıcıda iki sekme: birinin kaydettiği, öbürünün sonraki kaydıyla siliniyor mu
   bos       hiç dokunulmamış form kaydedilmiyor, sonuç üretmiyor ve nedenini söylüyor mu
   dosya     indirilen Excel/CSV'de sayı metin olarak yazılmamış, undefined/NaN sızmamış mı
+  turkce    İngilizce kullanımda Türkçe kalan her şey: bütün ekranlar (duzen listesi), alan ipuçları, seçenekler ve indirilen
+            her dosya (dosya listesi: sayfa adı, hücre, formül metni, grafik, not). Ayarı yoksa da koşar
   kayma     açılış telefonda yavaş ağ ve işlemcide: düzen kayması (CLS) ve ilk büyük içerik (LCP) sınırda mı; ayarı
             yoksa varsayılan sınırlarla koşar (gece Lighthouse bütçesini aşacak site PR'da kırmızı olsun)
 
@@ -22,6 +24,7 @@ import argparse
 import collections
 import html
 import json
+import os
 import random
 import re
 import sys
@@ -33,9 +36,35 @@ except ImportError:   # sayı okuma testleri Playwright olmadan da koşar
     Error = sync_playwright = None
 
 UYARI = r"^(hata|error)\b|geçersiz|zorunlu|gerekli|boş (bırak|ol)|doldur|required|olmalı|olamaz|arası|en az|en çok|en fazla|seç|gir(in|iniz)?\b|yaz(ın|ınız)?\b|artır|invalid|must|between|at least|at most|enter|cannot"
+# İngilizcede de aynı kalan adlar: dil düğmesi, sanal şirket, portföy ürünleri (büyük/küçük yazılışı fark etmez)
+IZINLI = ("Türkçe", "Türkiye", "Yıldız Ev & Yaşam", "Yıldız Ev ve Yaşam", "Kıyas", "Sentetik Veri Atölyesi", "Sorgu Haritası", "Ölçü Eleği",
+          "Teşvik Laboratuvarı", "Sırdaş", "Duruş", "Kıvılcım", "İvme", "Diyalog Atölyesi", "Arıza Defteri", "Termin Olasılığı", "Nabız Analiz",
+          "Nabız", "Destek Merkezi", "Video İş Etüdü", "Video Zaman Etüdü", "Bütçe Sapma", "Bütçe Sapması", "Hâkimiyet Atölyesi",
+          "Aday Atölyesi", "İngilizce Atölyesi", "Ünite Atölyesi", "YÖKDİL")
 SAYI = re.compile(r"(?<![\w.,:/-])[-−+]?\d[\d.,]*")
 SAAT_TARIH = re.compile(r"\b\d{1,2}:\d{2}(:\d{2})?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b")
-TURLER = ("esit", "dil", "gecersiz", "taslak", "rastgele", "duzen", "bos", "dosya", "iki_sekme", "kayma")
+TURLER = ("esit", "dil", "gecersiz", "taslak", "rastgele", "duzen", "bos", "dosya", "iki_sekme", "turkce", "kayma")
+# Türkçe harfi olmayan sık sözcükler (İngilizcede anlamı olanlar alınmadı: var, ara, on, orta, sol, can)
+TR_SOZCUK = set("""ve ile veya bir toplam tarih ocak mart nisan temmuz ekim pazartesi cuma cumartesi pazar hafta saat dakika saniye gece adet
+kod tutar gider gelir fiyat birim genel detay ayar ayarlar veri veriler dosya dosyalar sayfa rapor raporlar tablo grafik liste sonuc durum
+kaydet kapat iptal tamam evet hepsi yeni eski ekle kaldir indir geri ileri devam bitir oturum kullanici personel yonetici ekip vardiya depo
+depolama toplama paketleme planlama kalite kontrol bakim uyari hata eksik fazla kimse hedef proje senaryo soru cevap puan adres bilgi
+kaynak kaynaklar giderler maliyet lehte aleyhte metin hareket stok yarin bekliyor kapanis bolum mudurluk""".split())
+GORUNEN = """h => {
+  const EN = window.I18N_EN || {}, kel = m => String(m).toLowerCase().split(/[^a-zçğıöşüâîû]+/).filter(k => /^[a-z]{3,}$/.test(k));
+  const ing = new Set(Object.values(EN).flatMap(kel)), tr = [...new Set(Object.keys(EN).flatMap(kel))].filter(k => !ing.has(k));
+  const gor = e => e.checkVisibility ? e.checkVisibility({visibilityProperty: true}) : e.offsetParent, disi = '[translate="no"], [lang="tr"], script, style, noscript, template' + (h ? ', ' + h : '');
+  const out = [], yer = e => e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList[0] ? '.' + e.classList[0] : '');
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement;
+    if (!n.nodeValue.trim() || e.closest(disi) || e.closest('textarea') || !(e.closest('option') ? gor(e.closest('select') || e) : gor(e))) continue;
+    out.push([yer(e), n.nodeValue.trim()]) }
+  for (const e of document.querySelectorAll('[placeholder], [title], [aria-label], img[alt], input[type=button], input[type=submit]')) {
+    if (e.closest(disi) || !gor(e)) continue;
+    for (const a of ['placeholder', 'title', 'aria-label', 'alt']) if (e.getAttribute(a)) out.push([yer(e) + ' ' + a, e.getAttribute(a)]);
+    if (/^(button|submit)$/.test(e.type) && e.tagName === 'INPUT') out.push([yer(e), e.value]) }
+  out.push(['sekme başlığı', document.title]);
+  return {metin: out, sozcuk: tr} }"""
 METIN = "() => document.body.innerText"
 # Hariç tutulan alanlar (duzen_haric) gizlenip okunan sayfa yazısı (19 Aralık 2026: Sentetik'te SQL NULL'u gösteren önizleme
 # "ekranda kalmış artık" sayılıyordu; haric yalnız taşma, tekerlek ve örtmede geçerliydi).
@@ -193,6 +222,61 @@ def dosya_sorunlari(yol, ad, metin_kalsin=()):
             if metinsel:
                 sorun.append(f"{sayfa.split('/')[-1]}: {len(metinsel)} sayı metin olarak yazılmış ({', '.join(metinsel[:6])})")
     return sorun
+
+
+def turkce_mi(yazi, sozcukler=(), izin=()):
+    """Yazıda kalan ilk Türkçe sözcük (yoksa ""): Türkçe harf ya da bilinen Türkçe sözcük. izin: özel ad ya da /desen/ (kişi, ürün, kurum)."""
+    yazi = re.sub("“[^”]*”", " ", yazi)
+    buyuk = str.maketrans("ıi", "Iİ")
+    for i in sorted(izin, key=len, reverse=True):
+        if not i.startswith("/"):
+            yazi = yazi.replace(i.translate(buyuk).upper(), " ").replace(i.translate(str.maketrans("Iİ", "ıi")).lower(), " ")
+        yazi = re.sub(i[1:-1], " ", yazi) if len(i) > 2 and i[0] == i[-1] == "/" else yazi.replace(i, " ")
+    yazi = re.sub(r"https?://\S+|\S*[\\/]\S*[\\/]\S*", " ", yazi)   # adres ve dosya yolu
+    if m := re.search(r"\w*[çğışöüÇĞİŞÖÜ]\w*", yazi):
+        return m[0]
+    duz = " ".join(x for x in yazi.split() if not re.search(r"[\d_]", x))   # rakamlı ya da alt çizgili sözcük kimliktir
+    return next((x for x in re.findall(r"[a-z]{2,}", duz.lower()) if x in TR_SOZCUK or x in sozcukler), "")
+
+
+def evren_adlari(klasor, yol):
+    """Ortak demo evrenindeki (sablonlar/evren) kişi, mağaza, şehir ve tedarikçi adları: özel addır, İngilizcede de aynı kalabilir."""
+    if not yol:
+        return []
+    with open(os.path.join(klasor, yol), encoding="utf-8") as f:
+        e = json.load(f)
+    adlar = {x.get(a) for b in ("kisiler", "magazalar", "tedarikciler", "depolar", "tesisler") for x in e.get(b, [])
+             for a in (("ad", "sehir") if b not in ("depolar", "tesisler") else ("sehir",))}
+    tam = {a for a in adlar if a}
+    return [*tam, *(a.split()[0] for a in tam if " " in a and a in {x["ad"] for x in e.get("kisiler", [])}),   # "Ayşe" tek başına
+            *(f"{a.split()[0]} {a.split()[-1][0]}." for a in tam if " " in a)]                                     # "Ayşe K."
+
+
+def dosya_metinleri(yol, ad):
+    """İndirilen dosyadaki okunabilir yazılar: [(yer, metin)]. Office dosyasında sayfa adı, hücre, formül içindeki "metin", not, grafik,
+    doğrulama iletisi; ötekilerde satırlar. Açılamayan tür (pdf, png, mp4) boş döner."""
+    kucuk = ad.lower()
+    if kucuk.endswith((".xlsx", ".xlsm", ".xlam", ".docx", ".pptx")):
+        out = []
+        with zipfile.ZipFile(yol) as z:
+            for n in z.namelist():
+                if not n.endswith(".xml") or re.search(r"(^|/)(styles|theme|_rels|app|core|\[Content)", n):
+                    continue
+                x = z.read(n).decode("utf-8", "replace")
+                if n.endswith("workbook.xml"):
+                    out += [("sayfa adı", html.unescape(m)) for m in re.findall(r'<sheet [^>]*?name="([^"]*)"', x)]
+                out += [(n.split("/")[-1], html.unescape(m)) for m in re.findall(r"<(?:\w+:)?(?:t|v)(?: [^>]*)?>([^<]+)</", x)]
+                for f in re.findall(r"<(?:f|formula1|formula|definedName)(?: [^>]*)?>([^<]+)</", x):
+                    out += [(n.split("/")[-1] + " formül", m) for m in re.findall(r'"([^"]{2,})"', html.unescape(f))]
+                out += [(n.split("/")[-1], html.unescape(m)) for m in re.findall(r'(?:prompt|error|promptTitle|errorTitle|formatCode)="([^"]+)"', x)]
+        return out
+    if kucuk.endswith((".csv", ".tsv", ".txt", ".md", ".json", ".html", ".svg", ".ics", ".sql", ".yaml", ".yml")):
+        with open(yol, encoding="utf-8-sig", errors="replace") as f:
+            metin = f.read()
+        if kucuk.endswith((".html", ".svg")):
+            metin = html.unescape(re.sub(r"<[^>]+>", "\n", re.sub(r"(?s)<(script|style)\b.*?</\1>|<!--.*?-->", "", metin)))
+        return [(f"satır {i}", x) for i, x in enumerate(metin.splitlines(), 1) if x.strip()]
+    return []
 
 
 class Kosu:
@@ -501,6 +585,57 @@ class Kosu:
                 self.ekle("dosya", k["ad"], f"{d} · {ad}: {x}")
             s.context.close()
 
+    def turkce(self, k):
+        """Bütün İngilizce ekranlar (duzen listesi) ve indirilen her dosya (dosya listesi). Kullanıcının yazdığı ya da özel ad olan metin
+        izin / haric ile ya da öğede translate="no" ile dışarıda bırakılır. 23 Aralık 2026: Bütçe Sapma'nın İngilizce raporunda
+        başlıklar İngilizce, örnek adlar ve ayar ekranı Türkçeydi; testler yalnız başlıklara ve sayılara bakıyordu."""
+        if "en" not in self.dil_ek:
+            return self.ekle("turkce", "ayar", 'İngilizce sürüm yoksa "yok": {"turkce": "neden"} yazın')
+        izin, haric = [*IZINLI, *k.get("izin", []), *evren_adlari(self.ayar.get("_klasor", "."), k.get("evren"))], k.get("haric", "")
+        sozcuk, bulunan = set(), collections.OrderedDict()
+
+        def bak(yer, ciftler):
+            for alt, yazi in ciftler:
+                if kalan := turkce_mi(yazi, sozcuk, izin):
+                    bulunan.setdefault(yazi.strip()[:80], (f"{yer} · {alt}", kalan))
+        ekranlar = k.get("ekranlar") or self.ayar.get("duzen") or [""]   # en azından açılış
+        for e in ekranlar:
+            e = {"sayfa": e} if isinstance(e, str) else e
+            if "en" not in e.get("diller", self.ayar.get("duzen_diller", ["en"])):
+                continue
+            s = self.ac(e.get("sayfa", ""), "en", salt_okuma=True)
+            s.on("dialog", lambda p: (bak(e.get("ad", "ileti"), [("ileti kutusu", p.message)]), p.accept()))
+            try:
+                self.adimlar(s, e.get("adimlar", []))
+            except Error as h:   # öteki ekranlar yine taranır
+                self.ekle("turkce", e.get("ad") or e.get("sayfa") or "açılış", "ekran açılamadı: " + str(h).splitlines()[0])
+                s.context.close()
+                continue
+            r = s.evaluate(GORUNEN, haric)
+            sozcuk |= set(r["sozcuk"])
+            bak(e.get("ad") or e.get("sayfa") or "açılış", r["metin"])
+            s.context.close()
+        for d in self.ayar.get("dosya", []):
+            if "en" not in d.get("diller", list(self.dil_ek)) or d.get("turkce") is False:
+                continue
+            s = self.ac(d.get("sayfa", ""), "en")
+            s.on("dialog", lambda p: p.accept())
+            self.adimlar(s, d.get("adimlar", []))
+            try:
+                with s.expect_download(timeout=d.get("sure_ms", 30000)) as f:
+                    s.locator(d["indir"]).first.click()
+            except Error as h:
+                self.ekle("turkce", d.get("ad", d["indir"]), "dosya indirilemedi: " + str(h).splitlines()[0])
+                s.context.close()
+                continue
+            ad = f.value.suggested_filename
+            bak(f"indirilen {ad}", [("dosya adı", re.sub(r"[_\-.]", " ", ad))] + dosya_metinleri(f.value.path(), ad))
+            s.context.close()
+        for yazi, (yer, kalan) in list(bulunan.items())[:k.get("en_cok", 40)]:
+            self.ekle("turkce", yer, f"“{kalan}” · {yazi!r}")
+        if len(bulunan) > k.get("en_cok", 40):
+            self.ekle("turkce", "toplam", f"{len(bulunan)} ayrı metin Türkçe kalmış")
+
     def kayma(self, k):
         """Açılış adresini telefonda (412×823, dokunmatik; her dilde) ve masaüstünde (1280×900, ilk dil) yavaş ağ ve 4× yavaş
         işlemciyle açar. Kayma (CLS, kullanıcı girdisiyle gelenler hariç) toplamı ve LCP zamanı ölçülür; hazirla adımları
@@ -562,6 +697,13 @@ class Kosu:
             if yalniz and tur != yalniz:
                 continue
             liste = self.ayar.get(tur, [])
+            if tur == "turkce":
+                if tur in self.ayar.get("yok", {}) or "en" not in self.dil_ek:
+                    continue
+                liste = [liste] if isinstance(liste, dict) else liste or [{}]
+                if not yalniz and liste[0].get("ayri_kosu"):   # İngilizce demo ayrı derlemede (ör. ivme-en): iş akışı orada --yalniz turkce ile koşar
+                    self.olcum.append("turkce: ayrı koşuda, " + liste[0]["ayri_kosu"])
+                    continue
             if tur == "kayma":   # geçiş kuralı: ayarı olmayan proje varsayılan sınırlarla ölçülür; kapatmak "yok" ile
                 if tur in self.ayar.get("yok", {}):
                     continue
@@ -584,7 +726,8 @@ def main():
     a = a.parse_args()
     with open(a.ayar, encoding="utf-8") as f:
         ayar = json.load(f)
-    eksik = [t for t in ([a.yalniz] if a.yalniz else TURLER) if not ayar.get(t) and t not in ayar.get("yok", {}) and t != "kayma"]   # kayma ayarsız da koşar
+    ayar["_klasor"] = os.path.dirname(os.path.abspath(a.ayar))
+    eksik = [t for t in ([a.yalniz] if a.yalniz else TURLER) if not ayar.get(t) and t not in ayar.get("yok", {}) and t not in ("kayma", "turkce")]   # bu ikisi ayarsız da koşar
     if eksik:
         print(f"Ayar eksik: {', '.join(eksik)}. Denetim yazın ya da \"yok\" altında nedenini belirtin.")
         return 2
@@ -594,7 +737,7 @@ def main():
         k.kos(a.yalniz)
         t.close()
     for o in k.olcum:
-        print("KAYMA", o)
+        print(o if o.startswith("turkce") else "KAYMA " + o)
     for b in k.bulgu:
         print("BULGU", b)
     print(f"ÖZET {k.denenen} denetim · {len(k.bulgu)} bulgu")

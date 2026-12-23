@@ -5,6 +5,7 @@ Tarayıcıdaki davranışlar `test_web_ciddiyet1.py`'de (Playwright).
 """
 import json
 import os
+import re
 import sys
 
 import pandas as pd
@@ -56,12 +57,19 @@ def test_formulde_virgul_ipucu_ve_yuzde_isleci():
 def test_ingilizce_ornek_akis_ingilizce_fonksiyon_adlari(sf):
     """M49: İngilizce demoda örnek akış ROUND ile kurulur (yardım ROUND diyor); sonuç Türkçe akışla aynı."""
     sf("build_demo_flow", {"lang": "en"})
-    en = sf("state", {"dataset": "Vardiya verisi"})
+    en = sf("state", {"dataset": "Shift data"})
     assert "ROUND(" in en["steps"][3]["label"] and "YUVARLA" not in en["steps"][3]["label"]
     sf("build_demo_flow")
     tr = sf("state", {"dataset": "Vardiya verisi"})
     assert "YUVARLA(" in tr["steps"][3]["label"]
-    assert en["preview"]["rows"] == tr["preview"]["rows"]
+    # Örnek İngilizcede İngilizce adlarla gelir (23 Aralık 2026); sayılar iki dilde aynı
+    sayi = lambda rows: [[v for v in r if isinstance(v, (int, float))] for r in rows]
+    assert sayi(en["preview"]["rows"]) == sayi(tr["preview"]["rows"]) and len(tr["preview"]["rows"]) > 10
+    from shiftflow.ui import dil
+    dil.set_language("en")
+    etiket = dil.T
+    metin = json.dumps([en["preview"]["columns"], en["preview"]["rows"], [etiket(x["label"]) for x in en["steps"]], [x["name"] for x in en["datasets"]]], ensure_ascii=False)
+    assert not re.search("[çğışöüÇĞİŞÖÜ]|Toplama|Paketleme|Sabah|Vardiya", metin), re.search(".{20}[çğışöüÇĞİŞÖÜ].{20}", metin)
 
 
 def test_ingilizce_excel_ve_akis_sistem_etiketleri(sf, tmp_path):
@@ -73,13 +81,13 @@ def test_ingilizce_excel_ve_akis_sistem_etiketleri(sf, tmp_path):
     assert "Warnings" in wb.sheetnames and "Uyarılar" not in wb.sheetnames
     assert [c.value for c in wb["Warnings"][1]] == ["Dataset", "Step", "Warning"]
     assert any(row[1] == "start" or str(row[1]).startswith("step ") for row in wb["Warnings"].iter_rows(min_row=2, values_only=True))
-    pivot = list(wb["Bölge özeti"].values)
+    pivot = list(wb["Zone summary"].values)
     assert pivot[0][-1] == "Grand Total" and pivot[-1][0] == "Grand Total"
-    kaynak = list(wb["Vardiya verisi"].values)
+    kaynak = list(wb["Shift data"].values)
     assert kaynak[-1][0] == "Total"
     tr = sf("export", {"lang": "tr"})
     wb = load_workbook(tr["path"])
-    assert "Uyarılar" in wb.sheetnames and list(wb["Bölge özeti"].values)[-1][0] == "Genel Toplam"
+    assert "Uyarılar" in wb.sheetnames and list(wb["Zone summary"].values)[-1][0] == "Genel Toplam"
     j = sf("workflow_json", {"lang": "en"})
     assert j["file"] == "ShiftFlow_flow.json" and json.loads(j["json"])["name"] == "New workflow"
     j = sf("workflow_json")

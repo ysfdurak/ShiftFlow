@@ -42,8 +42,8 @@ def test_ingilizce_onizleme_sayi_bicimi_ve_genel_toplam(tarayici, adres):  # noq
     assert "Genel Toplam" not in pg.inner_text("#grid")
     assert pg.eval_on_selector("#grid thead th:last-child", "e => e.firstChild.textContent") == "Grand Total"
     # Tablo çevrilmez (translate=no) ama içindeki ekran okuyucu metni (translate=yes) çevrilir (M60)
-    assert pg.get_by_role("columnheader", name=re.compile(r"^Bölge\s*\(text\)$")).count() == 1
-    _kume(pg, "Vardiya verisi")
+    assert pg.get_by_role("columnheader", name=re.compile(r"^Zone\s*\(text\)$")).count() == 1
+    _kume(pg, "Shift data")
     metin = pg.inner_text("#grid")
     assert "122.7" in metin and "122,7" not in metin
     # Türkçede değişmedi

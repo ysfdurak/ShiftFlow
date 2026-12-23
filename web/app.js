@@ -739,7 +739,7 @@ function quoteText(t) {
 function buildMenu() {
   const m = $("#add-menu");
   m.innerHTML = OPS.map((o, i) => o.group ? `<h5>${esc(o.group)}</h5>`
-    : `<button type="button" data-i="${i}">${esc(o.title)}${o.help ? `<small>${esc(o.help.split(".")[0])}.</small>` : ""}</button>`).join("");
+    : `<button type="button" data-i="${i}">${esc(o.title)}${o.help ? `<small>${esc(firstSentence(o.help))}</small>` : ""}</button>`).join("");
   m.querySelectorAll("button").forEach((b) => (b.onclick = () => { m.hidden = true; openForm(OPS[+b.dataset.i], $("[data-act=add-menu]")); }));
 }
 
@@ -1185,6 +1185,14 @@ function download(bytes, name, type) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// Adım menüsündeki kısa açıklama: metin önce bütün çevrilir, sonra ilk cümlesi alınır. Önce kesilince sözlükte bulunmuyor,
+// İngilizce menüde "Seçilen columnsların hepsi…" gibi karışık metin çıkıyordu (23 Aralık 2026). "örn." ve "e.g." cümle sonu değildir.
+function firstSentence(text) {
+  const whole = (window.SF_T || ((x) => x))(text);
+  const m = /^.*?(?<!örn|e\.g|vb|etc)\.(?=\s|$)/.exec(whole);
+  return m ? m[0] : whole;
+}
+
 // ================================================================ eylemler
 const ACTIONS = {
   async demo() {
@@ -1193,7 +1201,7 @@ const ACTIONS = {
     if (r.ok) {
       pendingError = null;
       await refresh({ focus: r.focus });
-      toast("Örnek akış kuruldu: 'Vardiya verisi' üzerinde 6 adım ve iki özet tablo. Önizlemedeki sarı uyarıya bakın.", 6000);
+      toast(`Örnek akış kuruldu: '${window.SF_LANG === "en" ? "Shift data" : "Vardiya verisi"}' üzerinde 6 adım ve iki özet tablo. Önizlemedeki sarı uyarıya bakın.`, 6000);
     }
   },
   async sample() {
