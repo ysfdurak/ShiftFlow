@@ -153,6 +153,12 @@ def _wrap_ws(text):
     return lead + _core(core, 0) + trail
 
 
+def fields(text: str) -> str:
+    """Dosya adı ve posta konusundaki yer tutucular arayüz dilinde: İngilizcede {flow} {date} {shift} (iki yazım da çalışır)."""
+    from ..engine.excel_out import fields_en
+    return fields_en(text) if LANG == "en" else text
+
+
 # ---------------------------------------------------------------- Qt sarmalayıcıları
 def _wrap_method(cls, name, positions=(0,), keywords=()):
     original = getattr(cls, name)

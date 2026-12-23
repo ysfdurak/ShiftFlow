@@ -663,7 +663,7 @@ Gözat…	Browse…
 Çıktı klasörü:	Output folder:
 Dosya adı:	File name:
 Rapor oluşunca dosyayı aç	Open the file when the report is created
-Kullanılabilir alanlar: {akis} iş akışı adı, {tarih} 2026-11-10, {saat} 0730, {gun}, {ay}, {yil}. Aynı adlı dosya varsa üzerine yazılmaz; sonuna (2), (3) eklenir.	Available fields: {akis} workflow name, {tarih} 2026-11-10, {saat} 0730, {gun}, {ay}, {yil}. An existing file with the same name is never overwritten; (2), (3) is appended.
+Kullanılabilir alanlar: {akis} iş akışı adı, {tarih} 2026-11-10, {saat} 0730, {gun}, {ay}, {yil}. Aynı adlı dosya varsa üzerine yazılmaz; sonuna (2), (3) eklenir.	Available fields: {flow} workflow name, {date} 2026-11-10, {time} 0730, {day}, {month}, {year}. An existing file with the same name is never overwritten; (2), (3) is appended.
 Çıktı klasörü	Output folder
 Çalışma kitabı / sayfa	Workbook / sheet
 Tanınan rapor	Recognised report
@@ -806,10 +806,10 @@ Vardiya başladıktan sonraki	Within
 …içinde rapor oluşturulursa varsayılan olarak biten (önceki) vardiya seçilir. Örn. 120 dakika: 16:40'ta varsayılan 08:00–16:00 vardiyasıdır.	…after a shift starts, a report created then defaults to the shift that ended (previous). E.g. 120 minutes: at 16:40 the default is the 08:00–16:00 shift.
 Excel çıktısında bu sayfaya gerçek bir Excel grafiği eklenir. 'Genel Toplam' satır ve sütunları grafiğe katılmaz. Değer sütunu seçmezseniz tüm sayısal sütunlar kullanılır; pivotta sütun adları her gün değişebiliyorsa bu seçeneği kullanın.	A real Excel chart is added to this sheet in the Excel output. 'Genel Toplam' rows and columns are left out of the chart. If you choose no value column, all numeric columns are used; use that option for a pivot whose column names may change every day.
 Değer sütunları (boş = tüm sayısal sütunlar):	Value columns (empty = all numeric columns):
-Dosya adında: {akis} iş akışı adı, {tarih} seçili dönemin tarihi (2026-11-10), {vardiya} seçili vardiya, {saat} oluşturma saati, {gun} {ay} {yil}. Aynı adlı dosya varsa üzerine yazılmaz; sonuna (2), (3) eklenir.	In the file name: {akis} workflow name, {tarih} date of the selected period (2026-11-10), {vardiya} selected shift, {saat} creation time, {gun} {ay} {yil}. An existing file with the same name is never overwritten; (2), (3) is appended.
+Dosya adında: {akis} iş akışı adı, {tarih} seçili dönemin tarihi (2026-11-10), {vardiya} seçili vardiya, {saat} oluşturma saati, {gun} {ay} {yil}. Aynı adlı dosya varsa üzerine yazılmaz; sonuna (2), (3) eklenir.	In the file name: {flow} workflow name, {date} date of the selected period (2026-11-10), {shift} selected shift, {time} creation time, {day} {month} {year}. An existing file with the same name is never overwritten; (2), (3) is appended.
 Arşivlenen veri kümeleri dönemiyle (tarih + vardiya) saklanır. Arşiv kümesi adı değişmezse iş akışının adı değişse de geçmiş korunur. Hiç seçim yapmazsanız çıktı sayfaları arşivlenir.	Archived datasets are stored with their period (date + shift). If the archive set name stays the same, history is kept even when the workflow is renamed. If you choose nothing, the output sheets are archived.
 Arşiv kümesi adı	Archive set name
-Kendi Excel şablonunuzu (başlık, renkler, sütun genişlikleri, formüllü özet hücreleri) seçin. Çıktı sayfası şablondaki aynı adlı sayfaya, 'Excel'e aktar' penceresinde belirtilen başlangıç hücresinden itibaren yazılır. Şablondaki formüller korunur ve Excel açılınca yeni veriyle hesaplanır. Aşağıdaki hücrelere {tarih}, {vardiya}, {donem}, {akis}, {olusturma} yazılabilir.	Choose your own Excel template (title, colours, column widths, summary cells with formulas). The output sheet is written into the template sheet with the same name, from the start cell set in the 'Export to Excel' window. Template formulas are kept and recalculated with the new data when Excel opens. The cells below can contain {tarih}, {vardiya}, {donem}, {akis}, {olusturma}.
+Kendi Excel şablonunuzu (başlık, renkler, sütun genişlikleri, formüllü özet hücreleri) seçin. Çıktı sayfası şablondaki aynı adlı sayfaya, 'Excel'e aktar' penceresinde belirtilen başlangıç hücresinden itibaren yazılır. Şablondaki formüller korunur ve Excel açılınca yeni veriyle hesaplanır. Aşağıdaki hücrelere {tarih}, {vardiya}, {donem}, {akis}, {olusturma} yazılabilir.	Choose your own Excel template (title, colours, column widths, summary cells with formulas). The output sheet is written into the template sheet with the same name, from the start cell set in the 'Export to Excel' window. Template formulas are kept and recalculated with the new data when Excel opens. The cells below can contain {date}, {shift}, {period}, {flow}, {created}.
 Hücre	Cell
 + Hücre	+ Cell
 Mail KENDİLİĞİNDEN GÖNDERİLMEZ. Rapor oluşunca önizleme açılır; Outlook'ta taslak olarak açabilir veya onaylayarak gönderebilirsiniz. Adresleri ';' ile ayırın.	The mail is NEVER SENT AUTOMATICALLY. When the report is created a preview opens; you can open it as an Outlook draft or approve and send it. Separate addresses with ';'.
@@ -1141,6 +1141,7 @@ Bul/değiştir	Find/replace
 @Dönem filtresi: 	Period filter: 
 @seçili vardiya/gün	selected shift/day
 @seçili gün	selected day
+@= EĞER(	= IF(
 @ VE 	 AND 
 @ VEYA 	 OR 
 @ eşit değildir 	 does not equal 

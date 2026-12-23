@@ -1,0 +1,419 @@
+{
+  "format": "shiftflow-workflow",
+  "schema_version": 3,
+  "name": "End of shift report",
+  "saved_at": "2026-11-10T11:41:37",
+  "sources": [
+    {
+      "name": "Picking",
+      "kind": "file",
+      "path": "data/picking_report_day1.xlsx",
+      "sheet": "Picking",
+      "header": true,
+      "expected_columns": [
+        {
+          "name": "Date",
+          "type": "date"
+        },
+        {
+          "name": "Time Stamp",
+          "type": "date"
+        },
+        {
+          "name": "Staff No",
+          "type": "text"
+        },
+        {
+          "name": "Zone",
+          "type": "text"
+        },
+        {
+          "name": "Order No",
+          "type": "text"
+        },
+        {
+          "name": "Units Picked",
+          "type": "number"
+        },
+        {
+          "name": "Target Units",
+          "type": "number"
+        },
+        {
+          "name": "Time (min)",
+          "type": "number"
+        },
+        {
+          "name": "Picking Errors",
+          "type": "number"
+        }
+      ],
+      "column_map": {},
+      "report_id": "r_ebcac8893c2",
+      "reference_id": null,
+      "archive": null
+    },
+    {
+      "name": "Staff",
+      "kind": "file",
+      "path": "data/staff_list.xlsx",
+      "sheet": "Staff",
+      "header": true,
+      "expected_columns": [
+        {
+          "name": "Staff No",
+          "type": "text"
+        },
+        {
+          "name": "Name",
+          "type": "text"
+        },
+        {
+          "name": "Shift",
+          "type": "text"
+        },
+        {
+          "name": "Team Leader",
+          "type": "text"
+        }
+      ],
+      "column_map": {},
+      "report_id": "r_e5950498246",
+      "reference_id": null,
+      "archive": null
+    }
+  ],
+  "datasets": [
+    {
+      "name": "Picking",
+      "origin": {
+        "type": "source",
+        "source": "Picking",
+        "inputs": [],
+        "params": {}
+      },
+      "steps": [
+        {
+          "op": "period_filter",
+          "params": {
+            "column": "Time Stamp"
+          },
+          "id": "8ccc89bd",
+          "note": ""
+        },
+        {
+          "op": "lookup",
+          "params": {
+            "table": "Staff",
+            "keys": [
+              [
+                "Staff No",
+                "Staff No"
+              ]
+            ],
+            "columns": [
+              {
+                "column": "Name"
+              },
+              {
+                "column": "Team Leader"
+              }
+            ],
+            "if_missing": "Not listed",
+            "on_duplicate": "first"
+          },
+          "id": "05121189",
+          "note": ""
+        },
+        {
+          "op": "calc",
+          "params": {
+            "name": "Attainment %",
+            "formula": "IFERROR(ROUND([Units Picked] / [Target Units] * 100; 1); 0)"
+          },
+          "id": "29d2f59e",
+          "note": ""
+        },
+        {
+          "op": "rules",
+          "params": {
+            "name": "Performance",
+            "default": "Normal",
+            "rules": [
+              {
+                "conditions": [
+                  {
+                    "column": "Target Units",
+                    "op": "eq",
+                    "value": "0"
+                  }
+                ],
+                "mode": "and",
+                "value": "No target"
+              },
+              {
+                "conditions": [
+                  {
+                    "column": "Attainment %",
+                    "op": "ge",
+                    "value": "110"
+                  }
+                ],
+                "mode": "and",
+                "value": "High"
+              },
+              {
+                "conditions": [
+                  {
+                    "column": "Attainment %",
+                    "op": "lt",
+                    "value": "80"
+                  },
+                  {
+                    "column": "Picking Errors",
+                    "op": "gt",
+                    "value": "0"
+                  }
+                ],
+                "mode": "and",
+                "value": "Check"
+              }
+            ]
+          },
+          "id": "d456a954",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "name": "Staff",
+      "origin": {
+        "type": "source",
+        "source": "Staff",
+        "inputs": [],
+        "params": {}
+      },
+      "steps": []
+    },
+    {
+      "name": "Team Summary",
+      "origin": {
+        "type": "group",
+        "source": null,
+        "inputs": [
+          "Picking"
+        ],
+        "params": {
+          "by": [
+            "Team Leader"
+          ],
+          "values": [
+            {
+              "column": "Units Picked",
+              "func": "sum",
+              "name": "Picked"
+            },
+            {
+              "column": "Target Units",
+              "func": "sum",
+              "name": "Target"
+            },
+            {
+              "column": "Picking Errors",
+              "func": "sum",
+              "name": "Errors"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "op": "calc",
+          "params": {
+            "name": "Attainment %",
+            "formula": "IFERROR(ROUND([Picked] / [Target] * 100; 1); 0)"
+          },
+          "id": "b069e369",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "name": "Performance Breakdown",
+      "origin": {
+        "type": "pivot",
+        "source": null,
+        "inputs": [
+          "Picking"
+        ],
+        "params": {
+          "rows": [
+            "Team Leader"
+          ],
+          "columns": [
+            "Performance"
+          ],
+          "values": [
+            {
+              "column": "Order No",
+              "func": "count"
+            }
+          ],
+          "totals": true
+        }
+      },
+      "steps": []
+    }
+  ],
+  "outputs": [
+    {
+      "dataset": "Team Summary",
+      "sheet": "Team Summary",
+      "chart": {
+        "type": "col",
+        "category": "Team Leader",
+        "values": [
+          "Picked",
+          "Target"
+        ],
+        "title": "Picking by team"
+      }
+    },
+    {
+      "dataset": "Performance Breakdown",
+      "sheet": "Performance",
+      "chart": {
+        "type": "bar",
+        "category": "Team Leader",
+        "values": []
+      }
+    },
+    {
+      "dataset": "Picking",
+      "sheet": "Detail"
+    }
+  ],
+  "run_settings": {
+    "output_dir": "",
+    "file_name": "{flow} {date} {shift}",
+    "open_after": true,
+    "period_mode": "shift",
+    "archive": {
+      "enabled": true,
+      "sets": {
+        "Team Summary": "End of shift / Team Summary"
+      }
+    },
+    "mail": {
+      "enabled": true,
+      "to": "shift.supervisor@example.com; warehouse.manager@example.com",
+      "cc": "",
+      "subject": "{flow} – {shift} {date}",
+      "intro": "Hello,\n\nPlease find attached the end of shift report for {period}.\n\nBest regards,",
+      "summary_dataset": "Team Summary",
+      "summary_rows": 20,
+      "attach": true,
+      "per_shift": {
+        "Gece": {
+          "to": "night.lead@example.com",
+          "cc": ""
+        }
+      }
+    }
+  },
+  "reports": {
+    "r_5950498246": {
+      "name": "Staff List",
+      "columns": [
+        {
+          "name": "Staff No",
+          "type": "text"
+        },
+        {
+          "name": "Name",
+          "type": "text"
+        },
+        {
+          "name": "Shift",
+          "type": "text"
+        },
+        {
+          "name": "Team Leader",
+          "type": "text"
+        }
+      ],
+      "key_columns": [
+        "Staff No",
+        "Name",
+        "Shift",
+        "Team Leader"
+      ],
+      "id": "r_e5950498246",
+      "workbook_hint": "",
+      "sheet_hint": "",
+      "min_score": 0.8,
+      "column_map": {},
+      "description": "",
+      "updated": "2026-11-10T11:41:37"
+    },
+    "r_bcac8893c2": {
+      "name": "WMS Picking Performance Report",
+      "columns": [
+        {
+          "name": "Date",
+          "type": "date"
+        },
+        {
+          "name": "Time Stamp",
+          "type": "date"
+        },
+        {
+          "name": "Staff No",
+          "type": "text"
+        },
+        {
+          "name": "Zone",
+          "type": "text"
+        },
+        {
+          "name": "Order No",
+          "type": "text"
+        },
+        {
+          "name": "Units Picked",
+          "type": "number"
+        },
+        {
+          "name": "Target Units",
+          "type": "number"
+        },
+        {
+          "name": "Time (min)",
+          "type": "number"
+        },
+        {
+          "name": "Picking Errors",
+          "type": "number"
+        }
+      ],
+      "key_columns": [
+        "Date",
+        "Time Stamp",
+        "Staff No",
+        "Zone",
+        "Order No",
+        "Units Picked",
+        "Target Units",
+        "Time (min)",
+        "Picking Errors"
+      ],
+      "id": "r_ebcac8893c2",
+      "workbook_hint": "",
+      "sheet_hint": "",
+      "min_score": 0.8,
+      "column_map": {},
+      "description": "Sample: WMS > Reports > Picking Performance (synthetic)",
+      "updated": "2026-11-10T11:41:37"
+    }
+  }
+}

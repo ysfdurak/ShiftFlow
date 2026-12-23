@@ -29,6 +29,7 @@ import pandas as pd
 from . import io as sio
 from . import reports as rp
 from .errors import ShiftFlowError
+from .excel_out import FIELDS_EN
 from .io import count, screen_date
 
 BLOCKING = {"needs_mapping", "ambiguous", "not_found", "stale", "error"}
@@ -453,6 +454,6 @@ def format_file_name(template: str, workflow_name: str, now: datetime, period=No
         "gun": d.strftime("%d"), "ay": d.strftime("%m"), "yil": d.strftime("%Y"),
         "vardiya": period.shift_text if period is not None else "",
     }
-    out = re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), template)
+    out = re.sub(r"\{(\w+)\}", lambda m: values.get(FIELDS_EN.get(m.group(1), m.group(1)), m.group(0)), template)
     out = re.sub(r'[<>:"/\\|?*]', "_", out).strip() or "Rapor"
     return out[:150]

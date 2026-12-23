@@ -60,7 +60,7 @@
      "bekle": 2500
     },
     {
-     "tikla": ".ds-pick:has-text('Bölge özeti')"
+     "tikla": ".ds-pick:has-text('Bölge özeti'), .ds-pick:has-text('Zone summary')"
     },
     {
      "bekle": 1500

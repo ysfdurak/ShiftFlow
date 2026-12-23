@@ -52,6 +52,37 @@ _ZONES = ["A Blok", "B Blok", "Soğuk Oda", "Yüksek Raf"]
 _SHIFTS = [("Sabah", 7), ("Akşam", 15), ("Gece", 23)]
 
 
+# İngilizce arayüzde örnek de İngilizcedir: sütun, bölge, vardiya, ekip ve özet adları (23 Aralık 2026'ya kadar İngilizce
+# demo "Pivot: rows [Bölge]" gösteriyordu). Sayılar ve bilerek konan sorunlar iki dilde aynıdır.
+_EN = {
+    "Vardiya verisi": "Shift data", "Personel listesi": "Staff list", "Bölge özeti": "Zone summary",
+    "Personel performansı": "Staff performance", "Tarih": "Date", "Vardiya": "Shift", "Personel ID": "Staff ID", "Bölge": "Zone",
+    "Sipariş No": "Order No", "Toplanan Adet": "Units Picked", "Hatalı Adet": "Units Wrong", "Süre (dk)": "Time (min)",
+    "Ad Soyad": "Name", "Ekip": "Team", "Adet/Saat": "Units/Hour", "Hata %": "Error %", "Durum": "Status",
+    "Hedefte": "On target", "Hedef altı": "Below target", "Listede yok": "Not on the list", "Toplam Adet": "Total Units",
+    "Toplam Süre (dk)": "Total Time (min)", "Hatalı": "Wrong", "Sabah": "Morning", "Akşam": "Evening", "Gece": "Night",
+    "A Blok": "Block A", "A Blok ": "Block A ", "a blok": "block a", "B Blok": "Block B", "Soğuk Oda": "Cold Room",
+    "Yüksek Raf": "High Rack", "Toplama 1": "Picking 1", "Toplama 2": "Picking 2", "Paketleme": "Packing",
+    **dict(zip(_NAMES, ["Alice Reed", "Martin Shaw", "Ella Frost", "Ben Foster", "Zoe Palmer", "Eric Lane", "Sara Quinn", "Carl Booth",
+                        "Dana Hughes", "Henry Cole", "Mary Kent", "Owen Price", "Gina Marsh", "Sam Turner", "Ivy Dawson",
+                        "Tom Barker", "Beth Curtis", "Kevin Doyle"])),
+}
+
+
+def _o(text: str) -> str:
+    """Örnekteki adın arayüz dilindeki karşılığı."""
+    return _EN.get(text, text) if dil.LANG == "en" else text
+
+
+def _sample(day: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """sample_frames'in arayüz dilindeki hâli."""
+    frames = sample_frames(day)
+    if dil.LANG != "en":
+        return frames
+    return tuple(df.rename(columns=_EN).apply(lambda c: c if pd.api.types.is_numeric_dtype(c) or str(c.dtype).startswith("datetime")
+                                              else c.map(lambda v: _EN.get(v, v))) for df in frames)
+
+
 def sample_frames(day: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Sentetik vardiya verisi + personel listesi. Gerçek kişi/şirket verisi değildir.
 
@@ -202,11 +233,12 @@ def reset(_=None):
 
 def load_sample(_=None):
     reset()
-    data, staff = sample_frames(0)
-    _session.add_source("Vardiya verisi", data, kind="paste")
-    _session.add_source("Personel listesi", staff, kind="paste")
-    _sample_bound.update(_SAMPLE_SOURCES)
-    return {"focus": "Vardiya verisi"}
+    data, staff = _sample(0)
+    names = [_o(n) for n in _SAMPLE_SOURCES]
+    _session.add_source(names[0], data, kind="paste")
+    _session.add_source(names[1], staff, kind="paste")
+    _sample_bound.update(names)
+    return {"focus": names[0]}
 
 
 def _check_rows(n):
@@ -273,6 +305,11 @@ def load_workflow(a):
     return {"focus": names[0] if names else None, "unbound": _session.unbound_sources()}
 
 
+def _sample_main() -> str:
+    """Yüklü örneğin ana tablosu (örnek yüklendikten sonra dil değişse de bulunur)."""
+    return next((n for n in ("Vardiya verisi", "Shift data") if n in _sample_bound), "Vardiya verisi")
+
+
 _SAMPLE_SOURCES = ("Vardiya verisi", "Personel listesi")
 
 
@@ -286,9 +323,9 @@ def bind_file(a):
 
 def bind_sample(_=None):
     """Yüklenen akışın örnek kaynaklarına (Vardiya verisi, Personel listesi) örnek veriyi bağlar."""
-    data, staff = sample_frames(_day)
+    data, staff = _sample(_day)
     done = []
-    for name, df in zip(_SAMPLE_SOURCES, (data, staff)):
+    for name, df in zip([_o(n) for n in _SAMPLE_SOURCES], (data, staff)):
         if name in _session.workflow.sources:
             _session.bind_source(name, df)
             _sample_bound.add(name)
@@ -307,33 +344,35 @@ def build_demo_flow(a=None):
 
     İngilizce arayüzde formüller İngilizce Excel adlarıyla (ROUND) kurulur; motor iki adı da tanır.
     Önceden İngilizce demoda adımlar "YUVARLA(…)" gösteriyor, yardım ise ROUND diyordu (M49)."""
-    rnd = "ROUND" if (a or {}).get("lang") == "en" else "YUVARLA"
+    dil.set_language((a or {}).get("lang") or "tr")
+    rnd = "ROUND" if dil.LANG == "en" else "YUVARLA"
+    o = _o
     load_sample()
-    s, d = _session, "Vardiya verisi"
-    s.add_step(d, "filter", {"conditions": [{"column": "Toplanan Adet", "op": "gt", "value": "0"}], "mode": "and"})
-    s.add_step(d, "lookup", {"table": "Personel listesi", "keys": [["Personel ID", "Personel ID"]],
-                             "columns": [{"column": "Ad Soyad", "as": "Ad Soyad"}, {"column": "Ekip", "as": "Ekip"}],
-                             "if_missing": "Listede yok", "on_duplicate": "first"})
-    s.add_step(d, "calc", {"name": "Adet/Saat", "formula": f"{rnd}([Toplanan Adet] / [Süre (dk)] * 60; 1)"})
-    s.add_step(d, "calc", {"name": "Hata %", "formula": f"{rnd}([Hatalı Adet] / [Toplanan Adet] * 100; 2)"})
-    s.add_step(d, "conditional", {"name": "Durum", "conditions": [{"column": "Adet/Saat", "op": "ge", "value": "90"}],
-                                  "mode": "and", "then": "\"Hedefte\"", "else": "\"Hedef altı\""})
-    s.add_step(d, "validate", {"checks": [{"check": "not_empty", "column": "Personel ID", "on_fail": "stop"},
-                                          {"check": "range", "column": "Hata %", "min": "0", "max": "10",
+    s, d = _session, o("Vardiya verisi")
+    s.add_step(d, "filter", {"conditions": [{"column": o("Toplanan Adet"), "op": "gt", "value": "0"}], "mode": "and"})
+    s.add_step(d, "lookup", {"table": o("Personel listesi"), "keys": [[o("Personel ID"), o("Personel ID")]],
+                             "columns": [{"column": o("Ad Soyad"), "as": o("Ad Soyad")}, {"column": o("Ekip"), "as": o("Ekip")}],
+                             "if_missing": o("Listede yok"), "on_duplicate": "first"})
+    s.add_step(d, "calc", {"name": o("Adet/Saat"), "formula": f"{rnd}([{o('Toplanan Adet')}] / [{o('Süre (dk)')}] * 60; 1)"})
+    s.add_step(d, "calc", {"name": o("Hata %"), "formula": f"{rnd}([{o('Hatalı Adet')}] / [{o('Toplanan Adet')}] * 100; 2)"})
+    s.add_step(d, "conditional", {"name": o("Durum"), "conditions": [{"column": o("Adet/Saat"), "op": "ge", "value": "90"}],
+                                  "mode": "and", "then": f'"{o("Hedefte")}"', "else": f'"{o("Hedef altı")}"'})
+    s.add_step(d, "validate", {"checks": [{"check": "not_empty", "column": o("Personel ID"), "on_fail": "stop"},
+                                          {"check": "range", "column": o("Hata %"), "min": "0", "max": "10",
                                            "on_fail": "warn"}]})
-    p = s.add_derived("Bölge özeti", "pivot", [d], {
-        "rows": ["Bölge"], "columns": ["Vardiya"],
-        "values": [{"column": "Toplanan Adet", "func": "sum"}], "totals": True})
+    p = s.add_derived(o("Bölge özeti"), "pivot", [d], {
+        "rows": [o("Bölge")], "columns": [o("Vardiya")],
+        "values": [{"column": o("Toplanan Adet"), "func": "sum"}], "totals": True})
     # Kimlik anahtarda: listede olmayan kişiler aynı "Listede yok" adı altında birleşmesin.
-    s.add_derived("Personel performansı", "group", [d], {
-        "by": ["Personel ID", "Ad Soyad", "Ekip"],
-        "values": [{"column": "Toplanan Adet", "func": "sum", "name": "Toplam Adet"},
-                   {"column": "Süre (dk)", "func": "sum", "name": "Toplam Süre (dk)"},
-                   {"column": "Hatalı Adet", "func": "sum", "name": "Hatalı"}]})
+    s.add_derived(o("Personel performansı"), "group", [d], {
+        "by": [o("Personel ID"), o("Ad Soyad"), o("Ekip")],
+        "values": [{"column": o("Toplanan Adet"), "func": "sum", "name": o("Toplam Adet")},
+                   {"column": o("Süre (dk)"), "func": "sum", "name": o("Toplam Süre (dk)")},
+                   {"column": o("Hatalı Adet"), "func": "sum", "name": o("Hatalı")}]})
     # Ağırlıklı oran: toplam adet ÷ toplam saat. Satır oranlarının düz ortalaması kısa işleri şişiriyordu
     # (Ayşe 121,76 yerine 110,77): çok gözlü tarama M9, kullanıcı kararı 15 Aralık 2026.
-    s.add_step("Personel performansı", "calc", {
-        "name": "Adet/Saat", "formula": f"{rnd}([Toplam Adet] / [Toplam Süre (dk)] * 60; 2)"})
+    s.add_step(o("Personel performansı"), "calc", {
+        "name": o("Adet/Saat"), "formula": f"{rnd}([{o('Toplam Adet')}] / [{o('Toplam Süre (dk)')}] * 60; 2)"})
     s.workflow.outputs = []
     return {"focus": p}
 
@@ -348,19 +387,21 @@ def next_day(a=None):
     Yalnız örnek veriyle dolu kaynakları değiştirir; kişinin kendi dosyası değişmez (M34). Örnek
     veri vardiya günüdür: 07:00'de başlar, gece vardiyası ertesi gün 07:00'ye kadar sürer (M53)."""
     global _day
-    if "Vardiya verisi" not in _sample_bound:
+    main = _sample_main()
+    people = _EN["Personel listesi"] if main == _EN["Vardiya verisi"] else "Personel listesi"
+    if main not in _sample_bound:
         raise ShiftFlowError("Bu düğme örnek veriyle çalışır; 'Vardiya verisi' örnek verisi yüklü değil. Kendi "
                              "kaynağınızı yenilemek için kaynağı seçip 'Seçili kaynağı yeni dosyayla değiştir'i kullanın.")
     delta = int((a or {}).get("delta", 1))
     if _day + delta < 0:
         raise ShiftFlowError(f"Örnek veri {_day_label(0)} vardiya gününden başlar; daha önceki gün yok.")
     _day += delta
-    data, staff = sample_frames(_day)
-    _session.bind_source("Vardiya verisi", data)
-    changed = ["Vardiya verisi"]
-    if "Personel listesi" in _sample_bound:
-        _session.bind_source("Personel listesi", staff)
-        changed.append("Personel listesi")
+    data, staff = _sample(_day)
+    _session.bind_source(main, data)
+    changed = [main]
+    if people in _sample_bound:
+        _session.bind_source(people, staff)
+        changed.append(people)
     return {"day": _day, "date": _day_label(_day), "changed": changed}
 
 
@@ -370,7 +411,7 @@ def state(a):
     out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None,
            "unbound": s.unbound_sources(),
            # Örnek verinin vardiya günü baştan yazılır (önceden ilk tıklamaya kadar boştu: M52).
-           "sample_day": _day_label(_day) if "Vardiya verisi" in _sample_bound else None,
+           "sample_day": _day_label(_day) if _sample_main() in _sample_bound else None,
            "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources],
            "period": s.period.label if s.period is not None else None,
            "period_ctx": s.context}
@@ -577,7 +618,7 @@ _info_en = excel_en.info_en
 def _report_date() -> str:
     """Dosya adındaki tarih: verinin (ilk kaynağın ilk tarih sütununun) başladığı gün; örnek veride vardiya günü.
     Her dışa aktarma 'ShiftFlow_rapor.xlsx' adını alıyor, günlük dosyalar birbirini eziyordu (M16)."""
-    if "Vardiya verisi" in _sample_bound:
+    if _sample_main() in _sample_bound:
         return (datetime(2026, 11, 2) + timedelta(days=_day)).strftime("%Y-%m-%d")
     for name in _session.workflow.sources:
         per = data_period(_session.data.get(name))
@@ -615,7 +656,7 @@ def export(a):
         extra = _session.workflow.run_settings.get("notes_sheet", True)
         notes = _session.export_notes(names, all_warnings=True) if extra else []
         info = _session.export_info(names) if extra else []
-        if extra and "Vardiya verisi" in _sample_bound:
+        if extra and _sample_main() in _sample_bound:
             info.insert(1, ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → ertesi gün 07:00 (örnek veri)"))
             if en:
                 info[1] = ("Rapor", "Vardiya günü", f"{_day_label(_day)} 07:00 → next day 07:00 (sample data)")

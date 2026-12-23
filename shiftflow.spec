@@ -11,6 +11,8 @@ a = Analysis(
     datas=[("docs/KULLANIM_KILAVUZU.md", "docs"), ("docs/ekran", "docs/ekran"),
            ("ornekler/ornek_vardiya_akisi.json", "ornekler"), ("ornekler/veri/toplama_raporu_gun1.xlsx", "ornekler/veri"),
            ("ornekler/veri/personel_listesi.xlsx", "ornekler/veri"),
+           ("ornekler/en/shift_report_flow.json", "ornekler/en"),  # İngilizce arayüzde açılan örnek
+           ("ornekler/en/data/picking_report_day1.xlsx", "ornekler/en/data"), ("ornekler/en/data/staff_list.xlsx", "ornekler/en/data"),
            ("shiftflow/ui/dil_en.tsv", "shiftflow/ui")],  # İngilizce arayüz sözlüğü
     hiddenimports=["python_calamine", "openpyxl.cell._writer", "lxml.etree", "win32com", "win32com.client", "pythoncom", "pywintypes",
                    "pywinauto", "pywinauto.controls.uiawrapper", "comtypes", "comtypes.client"],

@@ -102,10 +102,21 @@ def template_warnings(path: str) -> list[str]:
     return out
 
 
+# Yer tutucuların İngilizce adları: İngilizce arayüz {flow} {date} {shift} gösterir; iki yazım da çalışır.
+FIELDS_EN = {"flow": "akis", "date": "tarih", "shift": "vardiya", "time": "saat", "day": "gun", "month": "ay", "year": "yil",
+             "period": "donem", "created": "olusturma"}
+
+
+def fields_en(text: str) -> str:
+    """"{akis} {tarih}" → "{flow} {date}" (İngilizce arayüzdeki varsayılan metinler)."""
+    names = {tr: en for en, tr in FIELDS_EN.items()}
+    return re.sub(r"\{(\w+)\}", lambda m: "{" + names.get(m.group(1), m.group(1)) + "}", text)
+
+
 def fill_placeholders(text, context: dict | None):
     if not isinstance(text, str) or not context:
         return text
-    return re.sub(r"\{(\w+)\}", lambda m: str(context.get(m.group(1), m.group(0))), text)
+    return re.sub(r"\{(\w+)\}", lambda m: str(context.get(FIELDS_EN.get(m.group(1), m.group(1)), m.group(0))), text)
 
 
 def _py(v):
