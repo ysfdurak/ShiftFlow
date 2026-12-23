@@ -58,7 +58,7 @@ def total_row_warning(rows, inner: int = 0) -> str:
 
 
 def merged_warning(cols: dict[str, int]) -> str:
-    n = f"{sum(cols.values()):,}".replace(",", ".")
+    n = sio.count(sum(cols.values()))
     return (f"Dosyada birleştirilmiş hücre var ({', '.join(f"'{c}'" for c in cols)}): {n} hücre boş okundu; "
             "bu sütuna göre gruplanırsa toplamlar eksik çıkar. 'Aşağı doldur' adımını ekleyin.")
 
@@ -399,7 +399,7 @@ class Session:
             st = StepStatus(label=label)
             if o.type == "source":
                 df = self.source_frame(o.source)
-                st.messages.append(f"{len(df):,} satır × {df.shape[1]} sütun".replace(",", "."))
+                st.messages.append(f"{sio.count(len(df))} satır × {df.shape[1]} sütun")
                 # Okurken bulunanlar (atlanan başlık satırları, okunamayan tarih hücreleri) kaynakta görünsün.
                 st.messages += list(df.attrs.get("read_messages", []))
                 st.warnings += list(df.attrs.get("read_warnings", []))

@@ -16,6 +16,7 @@ import os
 from dataclasses import dataclass, field
 
 from .errors import ShiftFlowError, WorkflowError
+from .io import screen_date
 
 FORMAT_ID = "shiftflow-paket"
 EXT = ".sfpaket.json"
@@ -151,9 +152,10 @@ def combined_draft(pkg: ReportPackage, results: list[PackageItemResult], period=
         return None
     from datetime import datetime
     now = datetime.now()
-    ctx = {"akis": pkg.name, "tarih": (period.date if period else now.date()).strftime("%d.%m.%Y"),
-           "vardiya": period.shift_label if period else "", "donem": period.label if period else "",
-           "saat": now.strftime("%H:%M"), "olusturma": now.strftime("%d.%m.%Y %H:%M")}
+    ctx = {"akis": pkg.name, "tarih": screen_date(period.date if period else now.date(), time=False),
+           "vardiya": period.shift_text if period else "", "vardiya_adi": period.shift_label if period else "",
+           "donem": period.label if period else "",
+           "saat": now.strftime("%H:%M"), "olusturma": screen_date(now, time=True)}
     lines = [f"{r.name}: {r.label}" + (f" — {r.message}" if r.message else "") for r in results]
     ms.setdefault("subject", "{akis} — {tarih} {vardiya}")
     ms.setdefault("include_notes", True)

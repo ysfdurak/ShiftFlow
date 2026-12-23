@@ -177,3 +177,55 @@ def test_automatic_summary_column_name_is_english(en):
     from shiftflow.ui.dialogs import _english_value_name
 
     assert _english_value_name({"column": "Quantity", "func": "sum"}) == "Quantity (Sum)"
+
+
+def test_grand_total_label_is_translated_on_screen_only(en):
+    """Pivotun toplam adı ekranda İngilizce; veri aynı kalır (gerçek Windows denemesi, 23 Aralık 2026, ikinci tur)."""
+    import pandas as pd
+    from PySide6.QtCore import Qt
+
+    from shiftflow.ui.table_model import DataFrameModel
+
+    m = DataFrameModel()
+    m.set_frame(pd.DataFrame({"Country": ["Genel Toplam", "UK", "Genel Toplam"], "Akşam | Genel Toplam": [1, 2, 3]}))
+    assert [m.data(m.index(r, 0)) for r in range(3)] == ["Genel Toplam", "UK", "Grand Total"]  # ilk satır kullanıcı verisi
+    assert m.headerData(1, Qt.Horizontal) == "Akşam | Grand Total"
+    assert m.frame().iloc[-1, 0] == "Genel Toplam"
+
+
+def test_file_name_mail_and_counts_follow_the_language(en):
+    from datetime import date, datetime
+
+    import pandas as pd
+
+    from shiftflow.engine import io, mailer
+    from shiftflow.engine.autorun import DEFAULT_FILE_NAME, format_file_name
+    from shiftflow.engine.periods import Period
+
+    p = Period(date(2026, 12, 23), "Akşam", datetime(2026, 12, 23, 16), datetime(2026, 12, 24))
+    own = Period(p.date, "Vardiya A", p.start, p.end)
+    now = datetime(2026, 12, 23, 18, 1)
+    ctx = {"akis": "Sales", "tarih": io.screen_date(p.date, time=False), "vardiya": p.shift_text, "vardiya_adi": p.shift_label, "donem": p.label}
+    settings = {"to": "a@b.com", "per_shift": {"Akşam": {"to": "gece@b.com"}}, "intro": mailer.DEFAULT_INTRO}
+    df = pd.DataFrame({"Country": ["UK", "Genel Toplam"], "Quantity": [84711, 1250.5]})
+    assert format_file_name(DEFAULT_FILE_NAME, "New workflow", now, p) == "New workflow 2026-12-23 Evening"
+    assert format_file_name(DEFAULT_FILE_NAME, "New workflow", now, own).endswith("Vardiya A")
+    assert p.key == "2026-12-23|Akşam"  # arşiv anahtarı dile göre değişmez
+    d = mailer.build_draft(settings, ctx, None, df)
+    assert "gece@b.com" in d.to and d.subject == "Sales – Evening 23 Dec 2026"
+    assert "84,711.00" in d.html and "1,250.50" in d.html and "Grand Total" in d.html
+    assert not any(w in d.html for w in ("Merhaba", "Bu mail", "Akşam", "Genel Toplam"))
+    dil.set_language("tr")
+    assert format_file_name(DEFAULT_FILE_NAME, "Yeni iş akışı", now, p) == "Yeni iş akışı 2026-12-23 Akşam"
+    assert "1.250,50" in mailer.table_html(df) and "Merhaba" in mailer.build_draft({**settings, "intro": mailer.DEFAULT_INTRO_EN}, ctx).html
+
+
+def test_no_fixed_turkish_thousands_separator_in_messages():
+    """Motorda ve arayüzde binlik ayracı elle noktaya çevrilmez; `io.count` dili bilir."""
+    import re
+    from pathlib import Path
+
+    kok = Path(__file__).resolve().parents[1] / "shiftflow"
+    kalan = [f"{p.name}:{i}" for p in kok.rglob("*.py") for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+             if re.search(r':,\}.*\.replace\(",", "\."\)', line)]
+    assert not kalan, kalan

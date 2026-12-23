@@ -15,6 +15,7 @@ import pandas as pd
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PySide6.QtGui import QBrush, QColor
 
+from ..engine.operations import TOTAL_LABEL
 from ..engine.values import type_label
 
 MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -23,6 +24,18 @@ MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 def _en() -> bool:
     from . import dil
     return dil.LANG == "en"
+
+
+def _t(s: str) -> str:
+    from . import dil
+    return dil.T(s)
+
+
+def _head(name: str) -> str:
+    """Pivotun "Genel Toplam" ve "Akşam | Genel Toplam" sütunları arayüz dilinde; veri sütunu adı aynen kalır."""
+    if name == TOTAL_LABEL or name.endswith(" | " + TOTAL_LABEL):
+        return name[: -len(TOTAL_LABEL)] + _t(TOTAL_LABEL)
+    return name
 
 
 def _sep(s: str) -> str:
@@ -123,7 +136,11 @@ class DataFrameModel(QAbstractTableModel):
         if not index.isValid():
             return None
         if role in (Qt.DisplayRole, Qt.ToolTipRole):
-            return format_value(self._cols[index.column()][index.row()])
+            v = self._cols[index.column()][index.row()]
+            # Pivotun toplam etiketi veri değil, motorun yazdığı addır: yalnız son satırın ilk alanında çevrilir.
+            if index.column() == 0 and index.row() == len(self._df) - 1 and isinstance(v, str) and v == TOTAL_LABEL:
+                return _t(v)
+            return format_value(v)
         if role == Qt.TextAlignmentRole:
             if self._numeric[index.column()]:
                 return int(Qt.AlignRight | Qt.AlignVCenter)
@@ -135,9 +152,9 @@ class DataFrameModel(QAbstractTableModel):
             if section >= self._df.shape[1]:
                 return None
             if role == Qt.DisplayRole:
-                return str(self._df.columns[section])
+                return _head(str(self._df.columns[section]))
             if role == Qt.ToolTipRole:
-                return f"{self._df.columns[section]}\nTip: {self._types[section]}\nSağ tık: işlemler"
+                return f"{_head(str(self._df.columns[section]))}\nTip: {self._types[section]}\nSağ tık: işlemler"
             name = str(self._df.columns[section])
             if name in self._hcolors:
                 if role == Qt.ForegroundRole:
