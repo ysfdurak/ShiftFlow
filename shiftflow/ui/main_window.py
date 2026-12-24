@@ -7,6 +7,7 @@ import os
 from PySide6.QtCore import QSettings, QTimer, Qt
 from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
+    QFrame,
     QDialog,
     QDockWidget,
     QFileDialog,
@@ -34,6 +35,7 @@ from . import geri_bildirim
 from ..engine import Session
 from ..engine import io as sio
 from ..engine import operations as ops
+from ..engine import suggestion
 from ..engine.errors import JoinConfirmationRequired, ShiftFlowError
 from ..engine.values import is_empty, type_label
 from . import dil
@@ -169,6 +171,7 @@ class MainWindow(QMainWindow):
         self.banner.setWordWrap(True)
         self.banner.hide()
         v.addWidget(self.banner)
+        v.addWidget(self._build_suggestion())
         # Ctrl+F: tabloda bul
         self.find_bar = QWidget()
         fb = QHBoxLayout(self.find_bar)
@@ -641,6 +644,7 @@ class MainWindow(QMainWindow):
         self.table.setVisible(has)
         self.empty_hint.setVisible(not has)
         self.messages.setVisible(has)
+        self._show_suggestion()
         if not has:
             self.title.setText("")
             self.banner.hide()
@@ -784,6 +788,81 @@ class MainWindow(QMainWindow):
         self.refresh_all(focus)
         return True
 
+    # ================================================================ hazır rapor önerisi (SHI-05; demodaki kutunun aynısı)
+    def _build_suggestion(self):
+        self._suggest = None   # (veri kümesi, öneri): yalnız yeni gelen dosyada dolar
+        self.suggest_box = QFrame()
+        self.suggest_box.setObjectName("suggestBox")
+        lay = QVBoxLayout(self.suggest_box)
+        lay.setContentsMargins(10, 8, 10, 8)
+        self.suggest_text = QLabel()
+        self.suggest_text.setTextFormat(Qt.PlainText)   # sütun adı kullanıcının dosyasından gelir, HTML sayılmaz
+        self.suggest_text.setWordWrap(True)
+        lay.addWidget(self.suggest_text)
+        row = QHBoxLayout()
+        self.suggest_xlsx = QPushButton("Kur ve Excel'e aktar")
+        self.suggest_only = QPushButton("Yalnız kur")
+        self.suggest_no = QPushButton("Kendim kurarım")
+        self.suggest_xlsx.clicked.connect(lambda: self.apply_suggestion(True))
+        self.suggest_only.clicked.connect(lambda: self.apply_suggestion(False))
+        self.suggest_no.clicked.connect(self._dismiss_suggestion)
+        for b in (self.suggest_xlsx, self.suggest_only, self.suggest_no):
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.suggest_box.hide()
+        return self.suggest_box
+
+    def _source_added(self, name):
+        """Kişinin kendi verisi geldi: göster ve uygunsa ilk raporu öner."""
+        try:
+            s = suggestion.find(self.session, name)
+        except Exception:   # öneri bir kolaylıktır; bulunamaması veri almayı bozmasın
+            s = None
+        self._suggest = (name, s) if s else None
+        self.refresh_all(name)
+
+    def _show_suggestion(self):
+        name, s = self._suggest or (None, None)
+        ds = self.session.workflow.datasets.get(name) if name else None
+        used = ds is None or bool(ds.steps) or any(name in d.origin.inputs for d in self.session.workflow.datasets.values())
+        if used or self.current != name:
+            self.suggest_box.hide()
+            return
+        lines = [f"Hazır rapor önerisi: '{s['value']}' toplamı, her '{s['by']}' için ayrı." if s["value"]
+                 else f"Hazır rapor önerisi: satır sayısı, her '{s['by']}' için ayrı."]
+        if s["totals"]:
+            lines.append("Dosyadaki toplam satırı çıkarılır; yoksa toplamlar iki katına çıkar.")
+        if s["merged"]:
+            lines.append("Birleştirilmiş hücrelerin altı üstteki değerle doldurulur.")
+        if s["dup"] and s["ids"]:
+            lines.append(f"{s['dup']} tekrarlı satır atılır.")
+        elif s["dup"]:
+            lines.append(f"{s['dup']} satır birebir aynı. Kayıt numarası olmadığı için atılmaz; tekrar mı, gerçek kayıt mı, siz bakın.")
+        self.suggest_text.setText("\n".join(lines))
+        self.suggest_box.show()
+
+    def _dismiss_suggestion(self):
+        self._suggest = None
+        self.suggest_box.hide()
+
+    def apply_suggestion(self, excel: bool):
+        if not self._suggest:
+            return
+        name, holder = self._suggest[0], {}
+        if not self._apply(lambda: holder.setdefault("r", suggestion.apply(self.session, name, dil.LANG)), background=True):
+            return
+        self._suggest = None
+        title, must_check = holder["r"]
+        self.view_step = None
+        self.refresh_all(title)
+        if excel and must_check:
+            self.statusBar().showMessage("Özet kuruldu. Excel'e aktarmadan önce sarı uyarıya bakın.", 8000)
+        elif excel:
+            self._write_excel(ExportDialog(self.session, self).items())
+        else:
+            self.statusBar().showMessage("Özet kuruldu; adımları değiştirebilirsiniz. Geri almak için Ctrl+Z.", 8000)
+
     # ================================================================ veri alma
     def open_file(self, path=None):
         path = path or pick_file(self, self.settings)
@@ -798,7 +877,7 @@ class MainWindow(QMainWindow):
             df, sheet, header = d.df, d.selected_sheet(), d.header.isChecked()
             if self._apply(lambda: holder.setdefault("n", self.session.add_source(
                     name, df, kind="file", path=path, sheet=sheet, header=header)), background=True):
-                self.refresh_all(holder["n"])
+                self._source_added(holder["n"])
 
     def open_folder(self):
         from .source_dialogs import FolderImportDialog
@@ -810,7 +889,7 @@ class MainWindow(QMainWindow):
             holder = {}
             if self._apply(lambda: holder.setdefault("n", self.session.add_source(
                     name, df, kind="folder", path=pat, sheet=sheet, header=header)), background=True):
-                self.refresh_all(holder["n"])
+                self._source_added(holder["n"])
 
     def paste(self):
         text = QGuiApplication.clipboard().text()
@@ -823,7 +902,7 @@ class MainWindow(QMainWindow):
             name, df, header = d.name.text().strip() or "Yapıştırılan veri", d.df, d.header.isChecked()
             if self._apply(lambda: holder.setdefault("n", self.session.add_source(
                     name, df, kind="paste", header=header)), background=True):
-                self.refresh_all(holder["n"])
+                self._source_added(holder["n"])
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
@@ -1543,6 +1622,9 @@ class MainWindow(QMainWindow):
         if not items:
             info(self, "Aktarılacak veri kümesi seçilmedi.")
             return
+        self._write_excel(items, remember=d.remember.isChecked())
+
+    def _write_excel(self, items, remember=False):
         start = self.settings.value("out_dir", os.path.expanduser("~"))
         default = (self.session.workflow.name or "rapor").replace(" ", "_") + ".xlsx"
         path, _ = QFileDialog.getSaveFileName(self, "Excel dosyasını kaydet", os.path.join(start, default),
@@ -1550,7 +1632,7 @@ class MainWindow(QMainWindow):
         if not path:
             return
         self.settings.setValue("out_dir", os.path.dirname(path))
-        if d.remember.isChecked():
+        if remember:
             try:
                 self.session.set_outputs([{"dataset": a, "sheet": b, **o} for a, b, o in items])
             except ShiftFlowError:
@@ -1580,7 +1662,7 @@ class MainWindow(QMainWindow):
         if self._apply(lambda: holder.setdefault("n", self.session.add_source(
                 d.result_name, d.result_df, kind="report" if rid else ("file" if wb.saved else "paste"),
                 path=wb.path if wb.saved else "", sheet=sh.name, report_id=rid))):
-            self.refresh_all(holder["n"])
+            self._source_added(holder["n"])
 
     def open_report_library(self):
         if self.library is None:

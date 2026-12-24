@@ -155,3 +155,17 @@ wms_probe.py :: ({} öğe; içerik okunmadı)
 wms_probe.py :: --- Kontrol ağacı ({}) ---
 wms_probe.py :: [{}] {} öğe · adı okunan düğme/menü: {} (menü öğesi {}) · giriş alanı: {} · adsız oranı: %{}
 wms_probe.py :: … {} öğe daha
+suggestion.py :: Satır sayısı
+suggestion.py :: bölge
+suggestion.py :: bölüm
+suggestion.py :: mağaza
+suggestion.py :: müşteri
+suggestion.py :: satış
+suggestion.py :: süre
+suggestion.py :: sıra
+suggestion.py :: tedarikçi
+suggestion.py :: {} özeti
+suggestion.py :: ülke
+suggestion.py :: ürün
+suggestion.py :: şehir
+suggestion.py :: şube

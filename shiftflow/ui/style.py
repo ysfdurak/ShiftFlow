@@ -31,6 +31,8 @@ QHeaderView::section { background: #eef1f4; color: #26323c; padding: 4px 6px; bo
 QHeaderView::section:checked { background: #d6e6f5; }
 QLabel#datasetTitle { font-size: 15px; padding: 2px 2px 4px 2px; color: #1f2a33; }
 QLabel#banner { background: #fff4d6; border: 1px solid #ecd28c; border-radius: 4px; padding: 6px 8px; color: #5c4300; }
+QFrame#suggestBox { background: #e4eef6; border: 1px solid #b9d0e3; border-radius: 4px; }
+QFrame#suggestBox QLabel { color: #173a5a; }
 QLabel#messages { color: #3a4752; padding: 4px 2px; }
 QLabel#emptyHint { color: #4a5864; font-size: 13px; }
 QLabel#dialogHelp { color: #55626d; padding: 2px 0 6px 0; }
