@@ -812,6 +812,7 @@ Hücre	Cell
 + Hücre	+ Cell
 Mail KENDİLİĞİNDEN GÖNDERİLMEZ. Rapor oluşunca önizleme açılır; Outlook'ta taslak olarak açabilir veya onaylayarak gönderebilirsiniz. Adresleri ';' ile ayırın.	The mail is NEVER SENT AUTOMATICALLY. When the report is created a preview opens; you can open it as an Outlook draft or approve and send it. Separate addresses with ';'.
 satır	row
+satır göster	rows
 Vardiyaya göre EK alıcılar (isteğe bağlı):	EXTRA recipients by shift (optional):
 ✖ Mail açıksa en az bir 'Kime' adresi girin.	✖ If mail is on, enter at least one 'To' address.
 Gönderilsin mi?	Send it?

@@ -420,7 +420,8 @@ def _add_chart(ws, df: pd.DataFrame, row0: int, col0: int, spec: dict, sheet_lab
     if spec.get("position") == "below":
         anchor = f"{get_column_letter(col0)}{row0 + len(df) + 3}"
     else:
-        anchor = f"{get_column_letter(col0 + len(cols) + 1)}{row0}"
+        # Başlık satırı dondurulur; grafik oradan başlarsa bölme çizgisi grafik başlığının üstünden geçer
+        anchor = f"{get_column_letter(col0 + len(cols) + 1)}{row0 + 1}"
     ws.add_chart(ch, anchor)
 
 
