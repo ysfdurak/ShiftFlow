@@ -42,10 +42,16 @@
   // Dosya adı ve yol: "… .xlsx", "C:\\…", "/home/…" (12/12 gibi oranlar çevrilir)
   const SKIP = /\.xls[xm]?\b|\\|(^|\s)\/[\w.-]+\//i;
 
+  // İngilizce söz dizimi sayıların sırasını değiştirirse sıra numarası yazılır: "{n} satırın ilk {n} satırı" → "first {n2} of {n1} rows".
+  // Numarasız {n} soldan sağa dolar (SHI-04: "first 3,000 of 200 rows" yazıyordu).
+  // Günü önde yazan tarih İngilizcede belirsizdir (02.11.2026: 2 Kasım mı, 11 Şubat mı): ay adıyla yazılır.
+  const DATE = /(?<![\d.])(\d{2})\.(0[1-9]|1[0-2])\.(\d{4})(?![\d.])/g;
+  const AY_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function fill(template, tokens) {
     const left = { m: tokens.filter((t) => t[0] === "m"), n: tokens.filter((t) => t[0] === "n"), q: tokens.filter((t) => t[0] === "q") };
-    return template.replace(/\{([mnq])\}/g, (_, k) => {
-      const t = left[k].shift();
+    const all = { m: [...left.m], n: [...left.n], q: [...left.q] };
+    return template.replace(/\{([mnq])(\d?)\}/g, (_, k, no) => {
+      const t = no ? all[k][no - 1] : left[k].shift();
       return t ? t[1] : "";
     });
   }
@@ -61,7 +67,7 @@
         tokens.push(["m", months.split(", ").map((m) => (has(m) ? D[m] : m)).join(", ")]);
         return "{m}";
       }
-      tokens.push(["n", all]);
+      tokens.push(["n", all.replace(DATE, (_, g, a, y) => `${+g} ${AY_EN[a - 1]} ${y}`)]);
       return "{n}";
     });
     return tokens.length && has(key) ? fill(D[key], tokens) : null;
@@ -71,7 +77,7 @@
   const SENTENCE = /(?<=(?<![Öö]rn|Ort|vb)\.)\s+(?=\p{Lu}|\d)/u;
   function core(t, depth) {
     if (has(t)) return D[t];
-    if (SKIP.test(t) || depth > 4) return t;
+    if (SKIP.test(t.replace(new RegExp(Q, "g"), "")) || depth > 4) return t;   // tırnak içindeki dosya adı {q} olur, ileti çevrilir
     const tpl = template(t);
     if (tpl !== null) return tpl;
     if (/ ·$/.test(t)) return core(t.slice(0, -2), depth + 1) + " ·";

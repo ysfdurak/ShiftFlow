@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Yeni (motor, iki arayüz): adı `.xls`, içi web sayfası olan dosya okunur.** WMS ve ERP ekranlarının indirdiği bu dosyalarda "Excel dosyası okunamadı" yazıyordu. En büyük tablo okunur ve bu söylenir. Parolalı, yarım inmiş, Excel olmayan ve eski XML biçimindeki dosyada ileti nedeni ve ne yapılacağını yazar. Test: `tests/test_dosya_turu.py`. (Portföy denetimi SHI-06.)
+- **Düzeltme (İngilizce arayüz, iki arayüz): sayı sırası.** "3.000 satırın ilk 200 satırı" "first 3,000 of 200 rows", birleştirme uyarısında "100 yerine 160 olacak" ters çevriliyordu. Tarayıcı demosunda hata iletileri, tablo başlığındaki sütun türü ve vardiya gününün tarihi de İngilizce. Test: `tests/test_web_dil_iletileri.py`. (Portföy denetimi SHI-04.)
 - **Düzeltme (masaüstü): üstünde rapor adı olan Excel doğru okunur.** "Veri al", klasörden alma ve otomatik çalıştırma ilk satırı ("Aylık Depo Maliyeti") sütun adı yapıyordu; tarayıcı demosu doğru okuyordu. İkisi artık aynı yolu kullanır ve başlığın kaçıncı satırda bulunduğu yazar. Kayıtlı akış eski sütun adlarını bekliyorsa dosya eskisi gibi okunur, akış bozulmaz.
 - **Düzeltme (motor, iki arayüz): #YOK ve #BAŞV! hücreleri söylenir.** Uyarısız boş sayılıyor, toplam eksik çıkıyordu. Kaynak adımında ve Excel'in Uyarılar sayfasında sütun, hücre sayısı ve satır yazar. `.xls` dosyada denetlenmez.
 - **Düzeltme (motor, iki arayüz): başlıksız listede ilk kayıt sütun adı olmuyor.** Önceki düzeltme yalnız sayısı metninden çok olan listede çalışıyordu; artık satır, altındaki satırlarla sütun sütun karşılaştırılır. CSV ve yapıştırılan veri de böyle. Test: `tests/test_dosya_okuma_denetim.py`. (Portföy denetimi, 23 Aralık 2026.)

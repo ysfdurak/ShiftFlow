@@ -75,8 +75,16 @@ def _template(t: str):
     key = _TOKEN.sub(take, t)
     if not tokens or key not in _D:
         return None
-    left = {"n": [v for k, v in tokens if k == "n"], "q": [v for k, v in tokens if k == "q"]}
-    return re.sub(r"\{([nq])\}", lambda m: left[m.group(1)].pop(0) if left[m.group(1)] else "", _D[key])
+    every = {"n": [v for k, v in tokens if k == "n"], "q": [v for k, v in tokens if k == "q"]}
+    left = {k: list(v) for k, v in every.items()}
+
+    def put(m):  # {n2}: ikinci sayı. İngilizce söz dizimi sırayı değiştirince numara yazılır; numarasız olan soldan sağa dolar.
+        k, no = m.group(1), m.group(2)
+        if no:
+            return every[k][int(no) - 1] if int(no) <= len(every[k]) else ""
+        return left[k].pop(0) if left[k] else ""
+
+    return re.sub(r"\{([nq])(\d?)\}", put, _D[key])
 
 
 def _core(t: str, depth: int) -> str:

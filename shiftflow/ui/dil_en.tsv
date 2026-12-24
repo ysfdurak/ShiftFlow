@@ -1005,7 +1005,7 @@ Grupla · {n}	Group · {n}
 {n} → {n} satır	{n} → {n} rows
 {n} satır	{n} rows
 {n} satır · {n} sütun	{n} rows · {n} columns
-{n} satırın ilk {n} satırı	first {n} of {n} rows
+{n} satırın ilk {n} satırı	first {n2} of {n1} rows
 Bu adımda önizleme yok.	No preview at this step.
 Aynı değerin farklı yazılışları var.	The same value is spelled in different ways.
 aynı değerin farklı yazılışları var	the same value is spelled in different ways
@@ -1231,7 +1231,7 @@ Grafik için gruplama (yatay eksen) sütunu seçin.	Choose a grouping (horizonta
 Veri kümesi seçilmedi.	No dataset chosen.
 {q} sütunu yok.	There is no {q} column.
 Değer sütunu seçin.	Choose a value column.
-{n} satırdan ilk {n}	first {n} of {n} rows
+{n} satırdan ilk {n}	first {n2} of {n1} rows
 Tarih bazında	by Date
 Sütun bulunamadı	Column not found
 İşlem iptal edildi; değişiklik uygulanmadı.	The action was cancelled; no change was applied.
@@ -1431,10 +1431,15 @@ Dosya boş: {q}. İçinde okunacak satır yok.	The file is empty: {q}. There are
 Dosya okunamadı: {q}. Metin dosyası değil ya da bozuk.	Could not read the file: {q}. It is not a text file or it is damaged.
 Dosyada başlık satırından başka satır yok: {n} veri satırı okundu.	The file has no rows besides the header: {n} data rows were read.
 Dosya bulunamadı	File not found
-Excel dosyası açılamadı	Could not open the Excel file
-Dosya bozuk, parola korumalı veya başka bir programda kilitli olabilir.	The file may be damaged, password protected or locked by another program.
+Excel dosyası parola korumalı: {q}. Excel'de parolayı kaldırıp yeniden kaydedin.	The Excel file is password protected: {q}. Remove the password in Excel and save it again.
+Excel dosyası açılamadı: {q}. Başka bir programda açık olabilir; kapatıp yeniden deneyin.	Could not open the Excel file: {q}. It may be open in another program; close it and try again.
+Dosya eski Excel XML biçiminde: {q}. Excel'de açıp .xlsx olarak kaydedin.	The file is in the old Excel XML format: {q}. Open it in Excel and save it as .xlsx.
+Eski Excel dosyası (.xls) burada okunamıyor: {q}. Excel'de açıp .xlsx olarak kaydedin.	Old Excel files (.xls) cannot be read here: {q}. Open it in Excel and save it as .xlsx.
+Dosya Excel dosyası değil: {q}. Uzantısı Excel ama içeriği başka.	This is not an Excel file: {q}. The extension says Excel but the content is something else.
+Excel dosyası bozuk ya da yarım inmiş: {q}. Dosyayı yeniden indirin ya da Excel'de açıp kaydedin.	The Excel file is damaged or only partly downloaded: {q}. Download it again, or open and save it in Excel.
+Dosyanın içi web sayfası ve içinde tablo yok: {q}.	The file is a web page and contains no table: {q}.
+Dosya adı Excel ama içi web sayfası; en büyük tablosu okundu.	The file is named as Excel but contains a web page; its largest table was read.
 {q} adlı çalışma sayfası bulunamadı.	Worksheet {q} not found.
-Excel dosyası okunamadı	Could not read the Excel file
 Metin tablo olarak okunamadı. Ayırıcı karakteri kontrol edin.	The text could not be read as a table. Check the separator character.
 okunamadı	could not be read
 {n} dosya okundu, {n} satır.	{n} files read, {n} rows.
@@ -1527,7 +1532,7 @@ Bire-bir	One-to-one
 Solda tekrar eden anahtara sahip satır	Rows with a repeating key on the left
 Sağda tekrar eden anahtara sahip satır	Rows with a repeating key on the right
 Anahtarı boş satır: sol {n}, sağ {n} (bunlar eşleşmez)	Rows with an empty key: left {n}, right {n} (these do not match)
-Çoktan-çoğa eşleşme var: {n} anahtar her iki tabloda da tekrar ediyor. Satır sayısı {n} yerine {n} olacak. Bu genellikle yanlış anahtar seçiminden kaynaklanır.	There is a many-to-many match: {n} keys repeat in both tables. The row count will be {n} instead of {n}. This usually comes from a wrong key choice.
+Çoktan-çoğa eşleşme var: {n} anahtar her iki tabloda da tekrar ediyor. Satır sayısı {n} yerine {n} olacak. Bu genellikle yanlış anahtar seçiminden kaynaklanır.	There is a many-to-many match: {n1} keys repeat in both tables. The row count will be {n3} instead of {n2}. This usually comes from a wrong key choice.
 Aynı isimli sütunlar sağ taraf için {q} ekiyle adlandırıldı	Columns with the same name were renamed with the {q} suffix on the right side
 Hiç eşleşme bulunamadı. Anahtar sütunların doğru seçildiğini ve değer biçimlerinin aynı olduğunu kontrol edin	No match found. Check that the key columns are chosen correctly and the value formats are the same
 Sağ tabloda tekrar eden anahtarlar nedeniyle satır sayısı {n} → {n} arttı.	Because of repeating keys in the right table, the row count rose {n} → {n}.
