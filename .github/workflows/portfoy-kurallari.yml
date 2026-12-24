@@ -1,0 +1,14 @@
+# Ortak portföy kuralları (ysfdurak.com araclar/guvenlik/tara.py) bu deponun PR'ında: yalnız PR'ın eklediği yeni
+# orta/YÜKSEK bulgu kırmızıdır; eski bulgular haftalık güvenlik taramasında kalır. Ortak iş akışı ve gerekçe:
+# ysfdurak/ysfdurak.com/.github/workflows/portfoy-kurallari.yml
+name: Portföy kuralları
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: portfoy-kurallari-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kurallar:
+    uses: ysfdurak/ysfdurak.com/.github/workflows/portfoy-kurallari.yml@main
