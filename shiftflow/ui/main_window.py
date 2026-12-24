@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, __version__
-from . import geri_bildirim
+from . import geri_bildirim, guncelleme
 from ..engine import Session
 from ..engine import io as sio
 from ..engine import operations as ops
@@ -163,6 +163,9 @@ class MainWindow(QMainWindow):
         central = QWidget()
         v = QVBoxLayout(central)
         v.setContentsMargins(6, 6, 6, 6)
+        self.update_bar = guncelleme.Serit()
+        self.updates = guncelleme.Guncelleme(self.update_bar, self.settings)  # açılışta app.py başlatır
+        v.addWidget(self.update_bar)
         self.title = QLabel()
         self.title.setObjectName("datasetTitle")
         v.addWidget(self.title)
@@ -522,6 +525,13 @@ class MainWindow(QMainWindow):
         h.addAction(A("Hoş geldiniz", lambda: self._welcome()))
         if not geri_bildirim.ayar()["kapali"]:
             h.addAction(A("Geri bildirim ver", self.feedback, None, "E-postayla ya da GitHub'dan görüş gönder; hiçbir veri gönderilmez"))
+        if not guncelleme.kapali():
+            h.addAction(A("Güncellemeleri denetle", lambda: self.updates.denetle(elle=True), None,
+                          "GitHub'dan yalnız son sürümün numarası okunur; hiçbir veri gönderilmez"))
+            self.a_updates = QAction("Haftada bir yeni sürüme bak", self, checkable=True)
+            self.a_updates.triggered.connect(self.updates.izin_ver)
+            h.aboutToShow.connect(lambda: self.a_updates.setChecked(self.updates.izin is True))
+            h.addAction(self.a_updates)
         h.addSeparator()
         h.addAction(A("Hakkında", self.about))
         self.data_actions = list(self.step_actions.values()) + [self.a_join, self.a_append, self.a_group,
