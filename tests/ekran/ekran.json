@@ -68,7 +68,8 @@
    ],
    "bekle": 1500,
    "yoksay": [
-    "\\b\\d+\\.\\d+\\.\\d+\\b"
+    "\\b\\d+\\.\\d+\\.\\d+\\b",
+    "\\b\\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{4}\\b"
    ]
   }
  ],
