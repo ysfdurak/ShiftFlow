@@ -103,6 +103,7 @@ def main(argv=None) -> int:
             win.open_workflow(a)
         elif os.path.exists(a):
             win.open_file(a)
+    win.updates.baslat()  # karşılama kapandıktan sonra; izin verilmeden ağa çıkmaz (ui/guncelleme.py)
     del Qt
     rc = app.exec()
     # Pencere QApplication'dan önce yok edilsin (Windows'ta kapanışta erişim hatasını önler).

@@ -356,7 +356,7 @@ Karşılaştırmada büyük/küçük harf ve boşluk farkı yok sayılır (`norm
 
 ## 14. Güvenlik ve gizlilik kararları
 
-- Ağ erişimi yoktur; hiçbir modül internet kütüphanesi kullanmaz.
+- Motorda ağ erişimi yoktur. Tek istisna arayüzdeki yeni sürüm şeridi (`ui/guncelleme.py`): kullanıcı izin vermeden ağ modülü yüklenmez; izinle `ARALIK_GUN` günde bir GitHub'dan yalnız sürüm numarası okunur. Neden sorarak: BT belgesinde "ağ bağlantısı kurmaz" sözü vardı; varsayılan davranış o söze uyar.
 - Günlük dosyasına (`%LOCALAPPDATA%\ShiftFlow\shiftflow.log`) yalnızca hata türü ve kod konumu yazılır; hücre değerleri yazılmaz.
 - JSON'da veri yoktur, yalnız tanım vardır. Ancak sütun adları ve filtre değerleri (örn. "Bölge = Marmara") tanımın parçası olduğu için JSON'da görünür.
 - Açık Excel kitaplarına yalnızca okuma yapılır; hiçbir kitap değiştirilmez, kaydedilmez, kapatılmaz.

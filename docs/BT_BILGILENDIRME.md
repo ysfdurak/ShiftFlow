@@ -72,7 +72,7 @@ Kod iki katmana ayrılmıştır. **Motor** (`shiftflow/engine`) tüm veri işlem
 
 ## Veri akışı, güvenlik ve gizlilik
 
-Tüm veri kullanıcının bilgisayarında kalır; uygulama hiçbir veriyi internete, yapay zekâ servisine veya bulut sistemine göndermez ve ağ bağlantısı kurmaz.
+Tüm veri kullanıcının bilgisayarında kalır; uygulama hiçbir veriyi internete, yapay zekâ servisine veya bulut sistemine göndermez. Tek ağ bağlantısı isteğe bağlı yeni sürüm denetimidir ve kullanıcı ekrandaki soruya "Evet" demeden (ya da Yardım menüsünden istemeden) kurulmaz: haftada bir `api.github.com` adresinden yalnız son sürümün numarası okunur. Kurum bunu `ShiftFlow.exe`'nin yanına konan `guncelleme.json` → `{"kapali": true}` dosyasıyla tümüyle kapatır.
 
 ```
 WMS programı (kaydedilmemiş Excel) ─┐                  ┌─> Rapor Excel (her zaman yeni dosya)
@@ -80,7 +80,7 @@ WMS programı (kaydedilmemiş Excel) ─┐                  ┌─> Rapor Excel
 Excel / CSV (dosya veya klasör) ────┘   (salt okur)    └─> Outlook taslağı / .eml (gönderen kullanıcı)
                                             │
                                             └─> Yerel depolama (%LOCALAPPDATA%)
-Dış servisler (internet, bulut, YZ): bağlantı yok, veri gönderilmez
+Dış servisler (internet, bulut, YZ): veri gönderilmez; yalnız izin verilirse son sürüm numarası okunur
 ```
 
 | Konu | Uygulamanın davranışı |

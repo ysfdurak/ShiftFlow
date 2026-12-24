@@ -2062,3 +2062,14 @@ Yalnız kur	Just build it
 Kendim kurarım	I'll build my own
 Özet kuruldu. Excel'e aktarmadan önce sarı uyarıya bakın.	Summary built. Check the yellow warning before exporting to Excel.
 Bu veri kümesi için hazır özet önerilemiyor.	No suggested report is available for this dataset.
+Haftada bir yeni sürüm var mı diye bakılsın mı? Yalnız sürüm numarası okunur; tablolarınız ve kullanım bilginiz gönderilmez.	Check once a week for a new version? Only the version number is read; your tables and usage are not sent.
+Evet, bak	Yes, check
+Yeni sürüm denetlenemedi. İnternet bağlantınızı denetleyin; program internetsiz de çalışır.	Could not check for a new version. Check your internet connection; the program also works offline.
+Yeni sürüm var: {yeni} (sizdeki {eski}). Yeni paketi indirip açın; iş akışlarınız ve ayarlarınız korunur.	New version available: {yeni} (you have {eski}). Download and open the new package; your workflows and settings are kept.
+İndirme sayfasını aç	Open download page
+Daha sonra	Later
+Bu sürümü atla	Skip this version
+En güncel sürümü kullanıyorsunuz ({eski}).	You have the latest version ({eski}).
+Güncellemeleri denetle	Check for updates
+GitHub'dan yalnız son sürümün numarası okunur; hiçbir veri gönderilmez	Only the latest version number is read from GitHub; no data is sent
+Haftada bir yeni sürüme bak	Check weekly for a new version
