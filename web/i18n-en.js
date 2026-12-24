@@ -1,6 +1,19 @@
 /* İngilizce sözlük (i18n.js kullanır). Anahtar: ekrandaki Türkçe metin; {n} sayı ya da sayı listesi, {m} ay, {q} tırnaklı ad.
    "@" ile başlayan girdiler adım özetlerinde parça olarak değiştirilen kalıplardır (sütun adları çevrilmez). */
 window.SF_EN = {
+"Hazır rapor önerisi:": "Suggested report:",
+"toplamı, her": "total, for each",
+"Satır sayısı, her": "Row count, for each",
+"için ayrı.": ".",
+"Dosyadaki toplam satırı çıkarılır; yoksa toplamlar iki katına çıkar.": "The total row in the file is removed; otherwise totals would double.",
+"Birleştirilmiş hücrelerin altı üstteki değerle doldurulur.": "Cells below merged cells are filled with the value above.",
+"{n} tekrarlı satır atılır.": "{n} duplicate rows are dropped.",
+"{n} satır birebir aynı. Kayıt numarası olmadığı için atılmaz; tekrar mı, gerçek kayıt mı, siz bakın.": "{n} rows are identical. They are kept because there is no record number; check whether they are duplicates or real records.",
+"Kur ve Excel'e aktar": "Build and export to Excel",
+"Yalnız kur": "Just build it",
+"Kendim kurarım": "I'll build my own",
+"Özet kuruldu. Excel'e aktarmadan önce sarı uyarıya bakın.": "Summary built. Check the yellow warning before exporting to Excel.",
+"Özet kuruldu; adımları değiştirebilirsiniz. Geri almak için ↶.": "Summary built; you can change the steps. Use ↶ to undo.",
 "Tarayıcı demosu ·": "Browser demo ·",
 "Tarayıcı demosu": "Browser demo",
 "motor sürümü {n}": "engine version {n}",
