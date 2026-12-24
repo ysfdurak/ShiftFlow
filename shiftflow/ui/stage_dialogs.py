@@ -704,7 +704,7 @@ class ReportSettingsDialog(QDialog):
         sr.addWidget(self.summary, 1)
         sr.addWidget(QLabel("en fazla"))
         sr.addWidget(self.summary_rows)
-        sr.addWidget(QLabel("satır"))
+        sr.addWidget(QLabel("satır göster"))
         mf.addRow("Mail içine tablo:", sr)
         mf.addRow("", self.attach)
         mf.addRow("", self.notes)

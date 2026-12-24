@@ -465,8 +465,7 @@ class MainWindow(QMainWindow):
             self.ribbon_bars[title] = bar
         self.ribbon.setCurrentIndex(int(self.settings.value("ribbon_tab", 1) or 1))
         self.ribbon.currentChanged.connect(lambda i: self.settings.setValue("ribbon_tab", i))
-        head = max(self.ribbon.tabBar().sizeHint().height(), left.sizeHint().height(), right.sizeHint().height())
-        self.ribbon.setFixedHeight(head + 40)
+        self._fit_ribbon()
         # Otomasyon sekmesi gelişmiş kullanıcı içindir; Görünüm menüsünden açılır.
         self._automation_tab = self.ribbon.indexOf(self.ribbon_bars["Otomasyon"])
         self.ribbon.setTabVisible(self._automation_tab, self.settings.value("show_automation", False) in (True, "true"))
@@ -537,6 +536,25 @@ class MainWindow(QMainWindow):
         self.data_actions = list(self.step_actions.values()) + [self.a_join, self.a_append, self.a_group,
                                                                  self.a_pivot, self.a_export, self.a_open_in_excel, self.a_xl_formula, self.a_unify,
                                                                  self.a_xl_columns] + list(self.extra_step_actions.values())
+
+    def _fit_ribbon(self):
+        """Qt köşe düğmelerini sekme satırının yüksekliğine kırpar; sekmeler en az köşedekiler kadar yüksek olmalı."""
+        tabs = self.ribbon.tabBar()
+        corners = [self.ribbon.cornerWidget(c) for c in (Qt.TopLeftCorner, Qt.TopRightCorner)]
+        for w in [tabs, *corners, *(c for w in corners for c in w.findChildren(QWidget))]:
+            w.ensurePolished()  # biçim uygulanmadan ölçülen yükseklik küçük çıkar
+        for w in corners:
+            w.layout().invalidate()
+        head = max(w.sizeHint().height() for w in corners) + 1
+        tabs.setStyleSheet("")
+        short = head - tabs.sizeHint().height()
+        if short > 0:
+            tabs.setStyleSheet(f"QTabBar::tab {{ min-height: {tabs.fontMetrics().height() + short}px; }}")
+        self.ribbon.setFixedHeight(max(head, tabs.sizeHint().height()) + 40)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._fit_ribbon()
 
     def _switch_language(self, lang: str):
         """Arayüz dilini kaydeder; pencereler açılışta kurulduğu için yeniden başlatınca geçerli olur."""

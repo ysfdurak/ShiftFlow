@@ -5,7 +5,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 
 from shiftflow.engine.library import ReportLibrary  # noqa: E402
 from shiftflow.ui import dialogs as dlg  # noqa: E402
@@ -25,6 +25,27 @@ def w(qtbot, tmp_path, monkeypatch):
     win.refresh_all("T")
     win.show()
     return win
+
+
+def test_ribbon_corner_buttons_not_clipped(w, qtbot):
+    """Qt köşe düğmelerini sekme yüksekliğine kırpar: "Rapor oluştur" yazısı yarım görünüyordu (24 Aralık 2026)."""
+    from PySide6.QtCore import Qt
+
+    from shiftflow.ui.style import STYLE
+
+    app = QApplication.instance()
+    before = app.styleSheet()
+    app.setStyleSheet(STYLE)  # program böyle açılır; biçimsiz pencerede kırpılma görünmez
+    win = MainWindow(library=w.library) if hasattr(w, "library") else MainWindow()
+    qtbot.addWidget(win)
+    win.show()
+    app.processEvents()
+    w = win
+    for corner in (Qt.TopLeftCorner, Qt.TopRightCorner):
+        c = w.ribbon.cornerWidget(corner)
+        assert c.height() >= c.sizeHint().height()
+    assert w.build_button.height() >= w.build_button.sizeHint().height()
+    app.setStyleSheet(before)
 
 
 def test_ribbon_has_all_step_actions(w):

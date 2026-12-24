@@ -2,6 +2,10 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (masaüstü): "Rapor oluştur" düğmesi yarım görünmüyor.** Qt, şeridin köşesindeki düğmeleri sekme yüksekliğine kırpıyordu; yazının altı kesikti. Seçili sekme altı çizgili, dönem ve vardiya kutuları aynı görünümde. Test: `tests/test_ui_view.py`.
+- **Düzeltme (motor, iki arayüz): grafik donmuş başlık satırına binmiyor.** Excel'de bölme çizgisi grafiğin başlığının üstünden geçiyordu; grafik ilk veri satırından başlar. Test: `tests/test_stage2_4.py`.
+- **Düzeltme (İngilizce arayüz):** posta ayarında "at most 20 row" artık "rows".
+
 ## 3.16.0 — 2026-12-24 (yeni sürüm haberi, hazır rapor önerisi)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.16.0).

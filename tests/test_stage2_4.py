@@ -209,6 +209,9 @@ def test_chart_written(tmp_path):
     assert "$A$2:$A$3" in xml and "$A$4" not in xml  # Genel Toplam satırı dışarıda
     assert "barChart" in xml and "Bloklar" in xml
     assert w == []
+    # başlık satırı dondurulu: grafik ilk veri satırından başlar, yoksa bölme çizgisi başlığın üstünden geçer (24 Aralık 2026)
+    drawing = zipfile.ZipFile(p).read("xl/drawings/drawing1.xml").decode()
+    assert "<row>1</row>" in drawing.replace("xdr:", "")
 
 
 def test_chart_missing_columns_warn_not_fail(tmp_path):
