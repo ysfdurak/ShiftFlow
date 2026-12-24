@@ -10,6 +10,7 @@ Mail
 Mail:
 Min
 Pivot
+Rows
 Shift
 Text
 Türkçe arayüz / Turkish interface

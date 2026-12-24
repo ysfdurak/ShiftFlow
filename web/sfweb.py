@@ -27,7 +27,7 @@ import pandas as pd
 
 import shiftflow
 from shiftflow.engine import Session, ShiftFlowError, operations, variants
-from shiftflow.engine import excel_en, excel_out
+from shiftflow.engine import excel_en, excel_out, suggestion
 from shiftflow.ui import dil
 from shiftflow.engine import io as sio
 from shiftflow.engine.io import screen_date
@@ -588,97 +588,14 @@ def drop_totals(a):
     return {}
 
 
-# ================================================================ hazır özet önerisi (SHI-05)
-# Kendi dosyasını yükleyen kişi ilk raporuna en az beş işlemle varıyordu. Sütunlara bakılıp tek özet önerilir; hiçbir şey
-# kendiliğinden eklenmez, kullanıcı düğmeye basar. Emin olunamayan dosyada (tek kategori ya da sayı yoksa) öneri çıkmaz.
-_BY_WORDS = ("depo", "bölge", "şube", "mağaza", "lokasyon", "blok", "şehir", "il ", "ülke", "müşteri", "tedarikçi", "kategori", "grup",
-             "departman", "bölüm", "ekip", "kanal", "vardiya", "ürün", "personel", "warehouse", "region", "branch", "store", "location",
-             "zone", "city", "country", "customer", "supplier", "vendor", "category", "department", "team", "channel", "shift",
-             "product", "segment", "group", "staff", "employee")
-_VALUE_WORDS = ("tutar", "ciro", "satış", "gelir", "maliyet", "gider", "adet", "miktar", "palet", "koli", "süre", "amount", "revenue", "sales",
-                "cost", "total", "qty", "quantity", "units", "pieces", "hours", "minutes")
-_NOT_SUM = ("fiyat", "price", "yaş", "age", "puan", "score", "yıl", "year", "ay", "month", "hafta", "week", "sıra", "telefon", "phone",
-            "enlem", "boylam", "latitude", "longitude", "kur")
-
-
-def _rank(name, words):
-    low = f"{operations.tr_lower(str(name))} "
-    return next((i for i, w in enumerate(words) if w in low), len(words))
-
-
-def _is_id(name):
-    low = str(name).strip().lower()
-    return any(low == x.strip() or low.endswith(x) for x in (*excel_out._ID_SUFFIX, " number", " code"))
-
-
-def _suggestion(name):
-    """Öneri: {"by", "value" (yoksa satır sayılır), "dup", "ids", "totals", "merged"} ya da None."""
-    s = _session
-    ds = s.workflow.datasets.get(name)
-    if (ds is None or ds.origin.type != "source" or ds.steps or name in _sample_bound
-            or any(name in d.origin.inputs for d in s.workflow.datasets.values())):
-        return None
-    df = s.data.get(ds.origin.source)
-    if df is None or len(df) < 4:
-        return None
-    totals, merged = s.has_total_rows(name), list(s.merged_columns(name))
-    texts, numbers, ids = [], [], []
-    for i, c in enumerate(df.columns):
-        kind, col = type_kind(df[c]), df[c].dropna()
-        words = re.findall(r"[^\W\d_]+", operations.tr_lower(str(c)))
-        if kind == "number":
-            if (len(col) >= len(df) / 2 and excel_out._summable(c) and not any(w in words for w in _NOT_SUM)
-                    and not (len(col) > 10 and col.is_unique and bool((col.diff().dropna() == 1).all()))):   # sıra numarası
-                numbers.append((_rank(c, _VALUE_WORDS), i, c))
-            elif _is_id(c):
-                ids.append(c)
-        elif kind == "text":
-            n = col.astype(str).str.strip().nunique()
-            if _is_id(c) or n == len(df):
-                ids.append(c)
-            elif 2 <= n <= min(50, len(df) / 2) and (c in merged or len(col) >= len(df) * 0.8):
-                texts.append((_rank(c, _BY_WORDS), i, c))
-    if not texts:
-        return None
-    by = min(texts)[2]
-    return {"by": str(by), "value": str(min(numbers)[2]) if numbers else None, "dup": int(df.duplicated().sum()),
-            "ids": bool(ids), "totals": totals, "merged": bool(merged)}
-
-
+# ================================================================ hazır özet önerisi (SHI-05): motor, shiftflow/engine/suggestion.py
 def suggest(a):
-    return {"suggestion": _suggestion(a["dataset"])}
+    return {"suggestion": None if a["dataset"] in _sample_bound else suggestion.find(_session, a["dataset"])}
 
 
 def apply_suggestion(a):
-    """Öneriyi tek değişiklik olarak kurar (tek 'geri al' hepsini alır): temizlik adımları ve ayrı bir özet veri kümesi."""
-    from shiftflow.engine.workflow import Dataset, Origin, Step
-    s, name, en = _session, a["dataset"], a.get("lang") == "en"
-    p = _suggestion(name)
-    if p is None:
-        raise ShiftFlowError("Bu veri kümesi için hazır özet önerilemiyor.")
-    merged = list(s.merged_columns(name))
-    if p["value"]:
-        value = {"column": p["value"], "func": "sum", "name": f"Total {p['value']}" if en else f"Toplam {p['value']}"}
-    else:
-        value = {"column": p["by"], "func": "count", "name": "Rows" if en else "Satır sayısı"}
-    title = s.workflow.unique_name((f"By {p['by']}" if en else f"{p['by']} özeti")[:NAME_MAX])
-
-    def mut(wf):
-        steps = wf.dataset(name).steps
-        if p["totals"]:
-            steps.append(Step("drop_totals", {}))
-        if merged:
-            steps.append(Step("fill_down", {"columns": merged, "direction": "down"}))
-        # Birebir aynı satır, kayıt numarası yoksa gerçek iki işlem olabilir: o zaman atılmaz, yalnız söylenir.
-        if p["dup"] and p["ids"]:
-            steps.append(Step("dedupe", {"columns": [], "keep": "first"}))
-        wf.datasets[title] = Dataset(name=title, origin=Origin(type="group", inputs=[name], params={
-            "by": [p["by"]], "values": [value], "sort_by_value": True}))
-    s._commit(mut, focus=name)
-    st = s.step_statuses(title)
-    # Yazım farkı uyarısı varsa özet eksik gruplanmış olabilir: arayüz Excel'i kendiliğinden indirmez.
-    ask = any(_status(x, i - 1).get("variants") for d in (name, title) for i, x in enumerate(s.step_statuses(d))) if st else False
-    return {"focus": title, "ask": bool(ask)}
+    title, ask = suggestion.apply(_session, a["dataset"], a.get("lang") or "tr")
+    return {"focus": title, "ask": ask}
 
 
 def ignore_variants(a):

@@ -2050,3 +2050,15 @@ başlık:Öznitelik	Attribute
 başlık:Değer	Value
 Bu tanıma bağlı iş akışları, iş akışı dosyasında saklanan kopya sayesinde çalışmaya devam eder.	Workflows linked to it keep working thanks to the copy stored in the workflow file.
 başlık:Satır	Rows
+Hazır rapor önerisi: {q} toplamı, her {q} için ayrı.	Suggested report: total of {q} for each {q}.
+Hazır rapor önerisi: satır sayısı, her {q} için ayrı.	Suggested report: row count for each {q}.
+Özet kuruldu; adımları değiştirebilirsiniz. Geri almak için Ctrl+Z.	Summary built; you can change the steps. Press Ctrl+Z to undo.
+Dosyadaki toplam satırı çıkarılır; yoksa toplamlar iki katına çıkar.	The total row in the file is removed; otherwise totals would double.
+Birleştirilmiş hücrelerin altı üstteki değerle doldurulur.	Cells below merged cells are filled with the value above.
+{n} tekrarlı satır atılır.	Duplicate rows dropped: {n}.
+{n} satır birebir aynı. Kayıt numarası olmadığı için atılmaz; tekrar mı, gerçek kayıt mı, siz bakın.	Identical rows: {n}. They are kept because there is no record number; check whether they are duplicates or real records.
+Kur ve Excel'e aktar	Build and export to Excel
+Yalnız kur	Just build it
+Kendim kurarım	I'll build my own
+Özet kuruldu. Excel'e aktarmadan önce sarı uyarıya bakın.	Summary built. Check the yellow warning before exporting to Excel.
+Bu veri kümesi için hazır özet önerilemiyor.	No suggested report is available for this dataset.
