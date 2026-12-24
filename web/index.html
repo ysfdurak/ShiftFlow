@@ -48,7 +48,7 @@
         <button class="btn" data-act="sample">Örnek veriyle boş başla</button>
         <button type="button" class="btn" data-act="pick-file" data-input="file">Kendi dosyanı yükle</button>
         <button type="button" class="btn" data-act="flow-load" title="'Akışı indir' ile kaydedilen JSON dosyasını açar">Akışı yükle (.json)</button>
-        <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
+        <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm,.xls,.json" hidden>
       </div>
       <div id="resume" class="notice info" role="status" hidden></div>
       <div id="welcome-error" class="notice err" role="alert" hidden></div>
@@ -63,7 +63,7 @@
       <ul id="ds-list" class="ds-list"></ul>
       <div class="panel-foot">
         <button type="button" class="btn small" data-act="pick-file" data-input="file2">+ Dosya</button>
-        <input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm,.json" hidden>
+        <input type="file" id="file2" accept=".csv,.txt,.xlsx,.xlsm,.xls,.json" hidden>
         <button class="btn small" data-act="sample-add" title="Mevcut veri ve adımlar silinir; örnek veriyle boş başlanır">Örnek veriyle yeniden başla</button>
       </div>
       <div class="repeat">
@@ -141,7 +141,7 @@
   </form>
 </div>
 
-<input type="file" id="bindfile" accept=".csv,.txt,.xlsx,.xlsm" hidden>
+<input type="file" id="bindfile" accept=".csv,.txt,.xlsx,.xlsm,.xls" hidden>
 <input type="file" id="flowfile" accept=".json,application/json" hidden>
 
 <div id="busy" class="busy" hidden><div class="spinner small" aria-hidden="true"></div><span>Hesaplanıyor…</span></div>

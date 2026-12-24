@@ -171,6 +171,7 @@ h3, .modal-box h3, .notice, .toast, .step-msg { overflow-wrap: anywhere; }
 .notice.warn { background: var(--warn-soft); color: #5e3d00; }
 .notice.err { background: var(--bad-soft); color: #6d1712; }
 .notice.info { background: var(--accent-soft); color: #173f73; }
+.notice.suggest ul { margin: 6px 0 0; padding-left: 18px; }
 .notice .detail { display: block; margin-top: 4px; font-size: 12px; opacity: .85; }
 .notice .actions { margin: 8px 0 0; gap: 8px; }
 
