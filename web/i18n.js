@@ -37,7 +37,7 @@
   const NUM = "[-+−]?\\d(?:[\\d.,]*\\d)?";
   // Tırnak içindeki ad ya da ad listesi ('A Blok', 'a blok') de tek yer tutucudur: {q}. İçi sözlükte varsa çevrilir
   // (ör. form alanı adı), yoksa kullanıcı verisi olarak aynen kalır.
-  const Q = "'[^'\\n]{1,80}'";
+  const Q = "(?<!\\p{L}|\\d)'[^'\\n]{1,80}'"; // "07:00'de" ve "Excel'deki" içindeki kesme işareti tırnak değildir
   const TOKEN = new RegExp(`(${Q}(?:, ${Q})*)|(?<!\\p{L})((?:${M})(?:, (?:${M}))*)(?!\\p{L})|${NUM}(?:, ${NUM})*`, "gu");
   // Dosya adı ve yol: "… .xlsx", "C:\\…", "/home/…" (12/12 gibi oranlar çevrilir)
   const SKIP = /\.xls[xm]?\b|\\|(^|\s)\/[\w.-]+\//i;
@@ -73,13 +73,35 @@
     return tokens.length && has(key) ? fill(D[key], tokens) : null;
   }
 
+  // Açık şablon: {s} tırnaksız ad ya da yol (olduğu gibi kalır), {t} içinde motor iletisi (o da çevrilir).
+  // Masaüstündeki dil.py ile aynı kural; sayı ve tırnaklı ad yetmeyince denenir ("Toplama için dosya").
+  const kacir = (x) => x.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const ACIK = Object.keys(D).filter((k) => /\{[st]\}/.test(k)).map((k) => {
+    const parca = k.split(/\{([nqst])\}/), turler = parca.filter((_, i) => i % 2), sabit = parca.filter((_, i) => !(i % 2));
+    const re = kacir(sabit[0]) + turler.map((x, i) => ({ n: `(${NUM}(?:, ${NUM})*)`, q: `(${Q}(?:, ${Q})*)` }[x] || "(.+?)") + kacir(sabit[i + 1])).join("");
+    return { sabit: sabit.reduce((a, b) => (b.length > a.length ? b : a)), re: new RegExp(`^${re}$`, k.includes("\n") ? "su" : "u"), turler, en: D[k] };
+  }).sort((a, b) => b.sabit.length - a.sabit.length);
+  function acik(t, depth) {
+    for (const a of ACIK) {
+      const m = t.includes(a.sabit) && t.match(a.re);
+      if (!m) continue;
+      const hepsi = { n: [], q: [], s: [], t: [] };
+      a.turler.forEach((x, i) => hepsi[x].push(x === "t" ? core(m[i + 1], depth + 1) : m[i + 1]));
+      const kalan = { n: [...hepsi.n], q: [...hepsi.q], s: [...hepsi.s], t: [...hepsi.t] };
+      return a.en.replace(/\{([nqst])(\d?)\}/g, (_, x, no) => (no ? hepsi[x][no - 1] : kalan[x].shift()) ?? "");
+    }
+    return null;
+  }
+
   // Cümle sınırı; kısaltmadan sonra bölünmez: "örn. P020", "Ort. Adet"
   const SENTENCE = /(?<=(?<![Öö]rn|Ort|vb)\.)\s+(?=\p{Lu}|\d)/u;
   function core(t, depth) {
     if (has(t)) return D[t];
-    if (SKIP.test(t.replace(new RegExp(Q, "g"), "")) || depth > 4) return t;   // tırnak içindeki dosya adı {q} olur, ileti çevrilir
+    if (SKIP.test(t.replace(new RegExp(Q, "gu"), "")) || depth > 4) return t;   // tırnak içindeki dosya adı {q} olur, ileti çevrilir
     const tpl = template(t);
     if (tpl !== null) return tpl;
+    const ac = acik(t, depth);
+    if (ac !== null) return ac;
     if (/ ·$/.test(t)) return core(t.slice(0, -2), depth + 1) + " ·";
     // Birden çok cümlede sondaki nokta atılmaz: yoksa son cümle noktasız aranıyor, sözlükte bulunmuyordu.
     const sentences = t.split(SENTENCE);
@@ -92,7 +114,7 @@
     }
     if (sentences.length > 1) return sentences.map((p) => core(p, depth + 1)).join(" ");
     const i = t.indexOf(": ");
-    if (i > 0) return core(t.slice(0, i), depth + 1) + ": " + core(t.slice(i + 2), depth + 1);
+    if (i > 0) return (has(t.slice(0, i + 1)) ? D[t.slice(0, i + 1)] : core(t.slice(0, i), depth + 1) + ":") + " " + core(t.slice(i + 2), depth + 1);
     // "Giriş, Tartım" gibi ad listesi: her parçanın karşılığı varsa
     if (t.includes(", ")) {
       const parts = t.split(", ");

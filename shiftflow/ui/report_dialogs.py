@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 
 from ..engine import io as sio
 from ..engine import reports as rp
-from ..engine.autorun import DEFAULT_FILE_NAME, STATUS_LABELS, format_file_name
+from ..engine.autorun import DEFAULT_FILE_NAME, STATUS_LABELS, default_output_folder, format_file_name
 from ..engine.errors import ShiftFlowError
 from ..engine.excel_live import FileWorkbookProvider, MultiProvider
 from . import dil
@@ -174,12 +174,12 @@ class OpenReportsDialog(QDialog):
         self.info.setText(text)
         first = None
         for wb in self.workbooks:
-            top = QTreeWidgetItem([wb.name + ("" if wb.saved else "  (kaydedilmemiş)") + (f"  ({wb.note})" if wb.note else ""), ""])
+            top = QTreeWidgetItem([wb.name + ("" if wb.saved else dil.T("  (kaydedilmemiş)")) + (f"  ({wb.note})" if wb.note else ""), ""])
             top.setToolTip(0, wb.path or "Kaydedilmemiş kitap")
             self.tree.addTopLevelItem(top)
             for sh in wb.sheets:
                 d, score, hdr = rp.recognize(defs, wb, sh)
-                it = QTreeWidgetItem([f"{sh.name}  ·  {fmt_n(sh.n_rows)} satır (başlık satırları dahil)", f"✓ {d.name}" if d else ""])
+                it = QTreeWidgetItem([f"{sh.name}  ·  " + dil.T(f"{fmt_n(sh.n_rows)} satır (başlık satırları dahil)"), f"✓ {d.name}" if d else ""])
                 it.setData(0, Qt.UserRole, (wb, sh, d, hdr))
                 if d:
                     it.setForeground(1, QColor("#1d6b3a"))
@@ -411,13 +411,13 @@ class ReportLibraryDialog(QDialog):
         if self.list.currentItem() is None and self.list.count():
             self.list.setCurrentRow(0)
         if not self.list.count():
-            self.detail.setPlainText("Henüz rapor tanımı yok.\n\nWMS'ten bir rapor açın ve 'Açık rapordan yeni…' ile "
-                                     "bir kez tanımlayın. Sonraki günlerde ShiftFlow bu raporu açık kitaplar arasında "
-                                     "kendiliğinden bulur.")
+            self.detail.setPlainText(dil.T(
+                "Henüz rapor tanımı yok.\n\nWMS'ten bir rapor açın ve 'Açık rapordan yeni…' ile bir kez tanımlayın. "
+                "Sonraki günlerde ShiftFlow bu raporu açık kitaplar arasında kendiliğinden bulur."))
         runs = self.library.recent_runs(100)
         self.runs.setRowCount(len(runs))
         for i, r in enumerate(runs):
-            st = "✓ başarılı" if r["status"] == "ok" else "✖ hata"
+            st = dil.T("✓ başarılı" if r["status"] == "ok" else "✖ hata")
             vals = [r["ts"].replace("T", " "), r["workflow"] or "", st, r["output"] or r["message"] or ""]
             for j, v in enumerate(vals):
                 it = QTableWidgetItem(v)
@@ -443,7 +443,8 @@ class ReportLibraryDialog(QDialog):
             lines.append(f"Sayfa adı ipucu: {d.sheet_hint}")
         if d.column_map:
             lines.append("Öğrenilmiş eşlemeler: " + ", ".join(f"{a} → {b}" for a, b in d.column_map.items()))
-        self.detail.setPlainText("\n".join(x for x in lines if x is not None))
+        # İlk iki satır (ad, açıklama) kullanıcının yazısıdır
+        self.detail.setPlainText("\n".join(x if i < 2 else dil.T(x) for i, x in enumerate(lines) if x is not None))
 
     def new(self):
         dlg = OpenReportsDialog(self.provider, self.library, self, settings=self.settings, define_only=True)
@@ -524,8 +525,8 @@ class RunPlanDialog(QDialog):
         for i, p in enumerate(self.plans):
             status = p.status
             label = STATUS_LABELS[status] + (" — onaylandı" if status == "stale" and p.accept_stale else "")
-            vals = [p.source, p.report_name or ("dosya" if p.mode == "file" else "—"), p.where,
-                    fmt_n(len(p.df)) if p.df is not None else "", f"{STATUS_ICONS[status]} {label}"]
+            vals = [p.source, p.report_name or (dil.T("dosya") if p.mode == "file" else "—"), dil.T(p.where),
+                    fmt_n(len(p.df)) if p.df is not None else "", dil.T(f"{STATUS_ICONS[status]} {label}")]
             for j, v in enumerate(vals):
                 it = QTableWidgetItem(v)
                 if j == 4:
@@ -622,7 +623,7 @@ class RunSettingsDialog(QDialog):
         lay = QVBoxLayout(self)
         f = QFormLayout()
         row = QHBoxLayout()
-        self.dir = QLineEdit(rs.get("output_dir") or os.path.join(os.path.expanduser("~"), "Documents", "ShiftFlow Raporları"))
+        self.dir = QLineEdit(rs.get("output_dir") or default_output_folder())
         b = QPushButton("Gözat…")
         b.clicked.connect(self._browse)
         row.addWidget(self.dir, 1)
@@ -661,7 +662,7 @@ class RunSettingsDialog(QDialog):
         bar = getattr(self.parent(), "period_bar", None)
         period = bar.period() if bar is not None else None
         self.example.setText("Örnek: " + format_file_name(self.name.text() or DEFAULT_FILE_NAME,
-                                                          self.wf.name or "Rapor", datetime.now(), period) + ".xlsx")
+                                                          self.wf.name or dil.T("Rapor"), datetime.now(), period) + ".xlsx")
 
     def settings_dict(self):
         return {"output_dir": self.dir.text().strip(), "file_name": self.name.text().strip() or DEFAULT_FILE_NAME,

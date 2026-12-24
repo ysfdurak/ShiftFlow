@@ -66,7 +66,9 @@ def load_guide() -> str:
         with open(os.path.join(docs_dir(), GUIDE), encoding="utf-8") as fh:
             return fh.read()
     except OSError:
-        return "# Kılavuz bulunamadı\n\nKullanım kılavuzu dosyası (docs/KULLANIM_KILAVUZU.md) program klasöründe yok."
+        from . import dil
+        return "# " + dil.T("Kılavuz bulunamadı") + "\n\n" + dil.T(
+            "Kullanım kılavuzu dosyası (docs/KULLANIM_KILAVUZU.md) program klasöründe yok.")
 
 
 def headings(md: str) -> list[tuple[int, str]]:

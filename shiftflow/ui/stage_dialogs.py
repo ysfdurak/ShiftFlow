@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 from ..engine import archive as arc_mod
 from ..engine import mailer
 from ..engine import periods as pr
-from ..engine.autorun import DEFAULT_FILE_NAME, format_file_name
+from ..engine.autorun import DEFAULT_FILE_NAME, default_output_folder, format_file_name
 from ..engine.errors import ShiftFlowError
 from ..engine.excel_out import CHART_TYPES, template_warnings
 from . import dil
@@ -121,7 +121,7 @@ class ReferenceTablesDialog(QDialog):
     def refresh(self, select=None):
         self.list.clear()
         for m in self.library.list_references():
-            it = QListWidgetItem(f"{m['name']}\n   {fmt_n(m['rows'])} satır · {m['updated'][:16].replace('T', ' ')}")
+            it = QListWidgetItem(f"{m['name']}\n   " + dil.T(f"{fmt_n(m['rows'])} satır · {m['updated'][:16].replace('T', ' ')}"))
             it.setData(Qt.UserRole, m["id"])
             self.list.addItem(it)
             if m["id"] == select:
@@ -284,7 +284,7 @@ class ArchiveDialog(QDialog):
         self.sets.clear()
         for m in self.archive.sets():
             span = f"{m['first']} – {m['last']}" if m["first"] else "boş"
-            it = QListWidgetItem(f"{m['name']}\n   {m['periods']} dönem · {fmt_n(m['rows'])} satır · {span}")
+            it = QListWidgetItem(f"{m['name']}\n   " + dil.T(f"{m['periods']} dönem · {fmt_n(m['rows'])} satır · {span}"))
             it.setData(Qt.UserRole, m["name"])
             self.sets.addItem(it)
         if self.sets.count():
@@ -302,7 +302,7 @@ class ArchiveDialog(QDialog):
         rows = self.archive.periods(name) if name else []
         self.periods.setRowCount(len(rows))
         for i, r in enumerate(rows):
-            for j, v in enumerate([format_date(r["date"]), r["shift"], fmt_n(r["rows"]),
+            for j, v in enumerate([format_date(r["date"]), pr.shift_name(r["shift"]), fmt_n(r["rows"]),
                                    r["written"].replace("T", " ")]):
                 it = QTableWidgetItem(v)
                 it.setData(Qt.UserRole, r["key"])
@@ -389,12 +389,16 @@ class ShiftSettingsDialog(QDialog):
         r = self.table.rowCount()
         self.table.insertRow(r)
         for j, k in enumerate(("name", "start", "end")):
-            self.table.setItem(r, j, QTableWidgetItem(s.get(k, "")))
+            self.table.setItem(r, j, QTableWidgetItem(pr.shift_name(s.get(k, "")) if k == "name" else s.get(k, "")))
+        self.table.item(r, 0).setData(Qt.UserRole, s.get("name", ""))
 
     def shifts(self):
         out = []
         for r in range(self.table.rowCount()):
             vals = [(self.table.item(r, j).text() if self.table.item(r, j) else "").strip() for j in range(3)]
+            stored = self.table.item(r, 0).data(Qt.UserRole) if self.table.item(r, 0) else ""
+            if stored and vals[0] == pr.shift_name(stored):  # ad değiştirilmedi: arşiv ve posta ayarı asıl adla bağlı
+                vals[0] = stored
             if any(vals):
                 out.append({"name": vals[0], "start": vals[1], "end": vals[2]})
         return out
@@ -568,7 +572,7 @@ class ReportSettingsDialog(QDialog):
         w = QWidget()
         f = QFormLayout(w)
         row = QHBoxLayout()
-        self.dir = QLineEdit(rs.get("output_dir") or os.path.join(os.path.expanduser("~"), "Documents", "ShiftFlow Raporları"))
+        self.dir = QLineEdit(rs.get("output_dir") or default_output_folder())
         b = QPushButton("Gözat…")
         b.clicked.connect(self._browse)
         row.addWidget(self.dir, 1)
@@ -611,7 +615,7 @@ class ReportSettingsDialog(QDialog):
         self.arc_table.verticalHeader().setVisible(False)
         self.arc_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         sets = a.get("sets") or {}
-        base = workflow.name or "İş akışı"
+        base = workflow.name or dil.T("İş akışı")
         for i, n in enumerate(self.datasets):
             it = QTableWidgetItem(n)
             it.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
@@ -713,7 +717,8 @@ class ReportSettingsDialog(QDialog):
         self.per_shift.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.per_shift.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         for i, s in enumerate(self.shifts):
-            it = QTableWidgetItem(s["name"])
+            it = QTableWidgetItem(pr.shift_name(s["name"]))
+            it.setData(Qt.UserRole, s["name"])  # ayar asıl adla saklanır
             it.setFlags(it.flags() & ~Qt.ItemIsEditable)
             self.per_shift.setItem(i, 0, it)
             self.per_shift.setItem(i, 1, QTableWidgetItem(per.get(s["name"], {}).get("to", "")))
@@ -740,7 +745,7 @@ class ReportSettingsDialog(QDialog):
         bar = getattr(self.parent(), "period_bar", None)
         p = bar.period() if bar is not None else (
             pr.make_period(date.today(), self.shifts[0]["name"], self.shifts) if self.shifts else None)
-        self.example.setText("Örnek: " + format_file_name(self.name.text() or DEFAULT_FILE_NAME, self.wf.name or "Rapor",
+        self.example.setText("Örnek: " + format_file_name(self.name.text() or DEFAULT_FILE_NAME, self.wf.name or dil.T("Rapor"),
                                                           datetime.now(), p) + ".xlsx")
 
     def _pick_template(self):
@@ -798,7 +803,7 @@ class ReportSettingsDialog(QDialog):
             to = self.per_shift.item(r, 1).text().strip() if self.per_shift.item(r, 1) else ""
             cc = self.per_shift.item(r, 2).text().strip() if self.per_shift.item(r, 2) else ""
             if to or cc:
-                per[self.per_shift.item(r, 0).text()] = {"to": to, "cc": cc}
+                per[self.per_shift.item(r, 0).data(Qt.UserRole)] = {"to": to, "cc": cc}
         rs["mail"] = {"enabled": self.mail_on.isChecked(), "to": self.to.text().strip(), "cc": self.cc.text().strip(),
                       "bcc": self.bcc.text().strip(), "subject": self.subject.text().strip(),
                       "intro": self.intro.toPlainText(), "summary_dataset": self.summary.currentData(),
@@ -825,7 +830,7 @@ class MailPreviewDialog(QDialog):
         f.addRow("Kime:", self.to)
         f.addRow("Bilgi:", self.cc)
         f.addRow("Konu:", self.subject)
-        att = ", ".join(os.path.basename(a) for a in draft.attachments) or "yok"
+        att = ", ".join(os.path.basename(a) for a in draft.attachments) or "dosya eki yok"
         f.addRow("Ek:", QLabel(att))
         lay.addLayout(f)
         self.body = QTextBrowser()
@@ -1148,7 +1153,7 @@ class TrashDialog(QDialog):
         self.table.setRowCount(len(items))
         for i, it in enumerate(items):
             for j, v in enumerate(it[2:5] + (it[5].replace("T", " "),)):
-                self.table.setItem(i, j, self._Item(str(v)))
+                self.table.setItem(i, j, self._Item(dil.T(str(v)) if j in (0, 2) else str(v)))
         if not items:
             self.status.setText("Çöp kutusu boş.")
 

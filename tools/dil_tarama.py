@@ -42,6 +42,21 @@ def walk(obj, where):
             if callable(f):
                 try: note(where, f())
                 except TypeError: pass
+        if isinstance(wd, (QTableWidget, QTreeWidget)):
+            head = wd.horizontalHeaderItem if isinstance(wd, QTableWidget) else wd.headerItem().text
+            for j in range(wd.columnCount()):
+                h = head(j)
+                note(where + ".başlık", h if isinstance(h, str) else h.text() if h else "")
+        if isinstance(wd, QTableWidget):
+            for i in range(min(wd.rowCount(), 20)):
+                for j in range(wd.columnCount()):
+                    if wd.item(i, j): note(where + ".hücre", wd.item(i, j).text())
+        if isinstance(wd, QTreeWidget):
+            for i in range(wd.topLevelItemCount()):
+                for node in [wd.topLevelItem(i)] + [wd.topLevelItem(i).child(k) for k in range(wd.topLevelItem(i).childCount())]:
+                    for j in range(wd.columnCount()): note(where + ".hücre", node.text(j))
+        if isinstance(wd, QLineEdit): note(where + ".alan", wd.text())
+        if isinstance(wd, (QPlainTextEdit, QTextBrowser)): note(where + ".metin", wd.toPlainText()[:4000])
         if isinstance(wd, QTabWidget):
             for i in range(wd.count()): note(where, wd.tabText(i))
         if isinstance(wd, QComboBox) and wd.count() and wd.itemData(0) is not None:
@@ -79,6 +94,25 @@ for name in dir(w):
         if callable(f):
             try: f()
             except Exception as e: print("ERR", name, type(e).__name__, str(e)[:80])
+# "Rapor oluştur" akışı: kaynak denetimi, çıktı/arşiv/şablon/posta ayarları, posta önizleme, sonuç ve silme soruları.
+# 24 Aralık 2026'ya kadar gezilmiyordu; gerçek Windows'ta "Yeniden tara", "Gizli:" ve "Vardiya" bu pencerelerde kaldı.
+from shiftflow.engine import mailer
+from shiftflow.ui import automation_dialogs as adlg, report_dialogs as rdlg, stage_dialogs as sdlg
+b = w._builder()
+plans = b.plan()
+walk(rdlg.RunPlanDialog(b, plans, w, settings=w.settings), "RunPlanDialog")
+for p in plans:
+    p.status, p.messages = "stale", ["Bu veri 2026-12-24 10:00 tarihli çalıştırmada (başka bir dönem için) kullanılanla birebir aynı. "
+                                     "Rapor güncellenmemiş olabilir."]
+walk(rdlg.RunPlanDialog(b, plans, w, settings=w.settings), "RunPlanDialog")
+walk(rdlg.RunSettingsDialog(w.session.workflow, w), "RunSettingsDialog")
+from shiftflow.engine import periods
+walk(sdlg.ReportSettingsDialog(w.session.workflow, w, shifts=periods.DEFAULT_SHIFTS), "ReportSettingsDialog")
+walk(sdlg.ShiftSettingsDialog(w.library, w), "ShiftSettingsDialog")
+draft = mailer.build_draft({"to": "a@example.com", "subject": "x"}, {"donem": "1 Nov 2026"}, "rapor.xlsx")
+walk(sdlg.MailPreviewDialog(draft, w.outlook, w), "MailPreviewDialog")
+draft.attachments = []
+walk(sdlg.MailPreviewDialog(draft, w.outlook, w), "MailPreviewDialog")
 try: w._welcome()
 except Exception as e: print("ERR welcome", e)
 walk(w,"main")

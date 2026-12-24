@@ -231,13 +231,13 @@ class BindSourcesDialog(QDialog):
     def refresh(self):
         for i, n in enumerate(self.names):
             spec = self.session.workflow.sources[n]
-            where = (os.path.basename(spec.path) + (f" / {spec.sheet}" if spec.sheet else "")) if spec.path else "(yapıştırma)"
+            where = (os.path.basename(spec.path) + (f" / {spec.sheet}" if spec.sheet else "")) if spec.path else dil.T("(yapıştırma)")
             self.table.setItem(i, 1, QTableWidgetItem(where))
             if n in self.session.data:
-                st = QTableWidgetItem(f"✓ Yüklendi ({fmt_n(len(self.session.data[n]))} satır)")
+                st = QTableWidgetItem(dil.T(f"✓ Yüklendi ({fmt_n(len(self.session.data[n]))} satır)"))
                 st.setForeground(Qt.darkGreen)
             else:
-                st = QTableWidgetItem("Veri bekleniyor")
+                st = QTableWidgetItem(dil.T("Veri bekleniyor"))
                 st.setForeground(Qt.darkYellow)
             self.table.setItem(i, 2, st)
 

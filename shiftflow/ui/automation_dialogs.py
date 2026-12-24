@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QHBoxLayout
 
 from ..engine import wms_probe as wp
 from ..engine.errors import ShiftFlowError
+from . import dil
 from .common import busy, set_status, show_error, status_label
 
 
@@ -88,7 +89,8 @@ class WmsProbeDialog(QDialog):
             return
         kind = {"uygun": "ok", "kismen": "warn"}.get(self.result.verdict, "err")
         set_status(self.status, self.result.verdict_text, kind)
-        self.text.setPlainText(self.result.report_text())
+        head, sep, tree = self.result.report_text().partition("--- Kontrol")  # ağaçtaki adlar WMS ekranının kendi metni
+        self.text.setPlainText("\n".join(dil.T(x) for x in head.split("\n")) + ("--- " + dil.T("Kontrol") if sep else "") + tree)
         self.b_save.setEnabled(True)
         self.b_copy.setEnabled(True)
 

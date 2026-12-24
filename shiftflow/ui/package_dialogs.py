@@ -31,7 +31,7 @@ class PackageDialog(QDialog):
         h.setObjectName("dialogHelp")
         lay.addWidget(h)
         f = QFormLayout()
-        self.name = QLineEdit("Rapor paketi")
+        self.name = QLineEdit(dil.T("Rapor paketi"))
         f.addRow("Paket adı:", self.name)
         lay.addLayout(f)
         row = QHBoxLayout()
@@ -80,7 +80,7 @@ class PackageDialog(QDialog):
     # ------------------------------------------------------------ paket
     def package(self) -> pk.ReportPackage:
         return pk.ReportPackage(
-            name=self.name.text().strip() or "Rapor paketi",
+            name=self.name.text().strip() or dil.T("Rapor paketi"),
             workflows=[self.list.item(i).data(Qt.UserRole) for i in range(self.list.count())],
             stop_on_error=self.stop.isChecked(), archive_mode=self.arc.currentData(),
             mail={"enabled": self.mail_on.isChecked(), "to": self.mail_to.text(), "cc": self.mail_cc.text(),
@@ -204,8 +204,8 @@ class ResultsDialog(QDialog):
         t.setWordWrap(True)
         for i, r in enumerate(results):
             t.setItem(i, 0, QTableWidgetItem(r.name))
-            t.setItem(i, 1, QTableWidgetItem(r.label))
-            t.setItem(i, 2, QTableWidgetItem(r.path or r.message))
+            t.setItem(i, 1, QTableWidgetItem(dil.T(r.label)))
+            t.setItem(i, 2, QTableWidgetItem(r.path or dil.T(r.message)))
             if r.status == "ok" and r.path:
                 b = QPushButton("Aç")
                 b.clicked.connect(lambda _=False, path=r.path: self._open(path))

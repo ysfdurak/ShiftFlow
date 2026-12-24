@@ -704,7 +704,7 @@ class MainWindow(QMainWindow):
             s = df[c]
             empty = int(is_empty(s).sum())
             uniq = "…" if big else fmt_n(s.nunique(dropna=True))
-            vals = [str(c), type_label(s), fmt_n(empty), uniq]
+            vals = [str(c), dil.T(type_label(s)), fmt_n(empty), uniq]
             for j, v in enumerate(vals):
                 it = QTableWidgetItem(v)
                 if j == 2 and empty:
