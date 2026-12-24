@@ -12,6 +12,9 @@ LABELS_EN = {"total": "Total", "grand_total": "Grand Total", "notes_sheet": "War
              "info_head": ("Section", "Item", "Value"), "period": "Data period",
              "date": "d mmm yyyy"}  # 03/05/2001 ABD'de 5 Mart, İngiltere'de 3 Mayıs okunur; ay adla yazılır
 
+# Adsız akışın rapor adı ve klasör seçilmemişse Belgeler'deki klasör (autorun.py)
+REPORT, REPORT_FOLDER = "Report", "ShiftFlow Reports"
+
 _INFO_EN = {"Rapor": "Report", "Oluşturuldu": "Created", "Kaynak": "Source", "Veri dönemi": "Data period",
             "Adım": "Step", "Doğrulama": "Validation", "yapıştırılan / örnek veri": "pasted / sample data",
             "Vardiya günü": "Shift day"}

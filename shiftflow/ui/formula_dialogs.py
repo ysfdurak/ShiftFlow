@@ -542,9 +542,9 @@ class FormulaColumnsDialog(QDialog):
                 tables[t] = self.session.result(t)
             vals, _ = expression.evaluate(fc.formula, df, fc.name, tables, params=self.session.parameters)
         except ShiftFlowError as exc:
-            return "✖ " + exc.message[:80], 0.0
+            return "✖ " + dil.T(exc.message)[:80], 0.0
         if fc.name not in df.columns:
-            return f"çalışıyor ({fmt_n(int(vals.notna().sum()))} değer)", None
+            return dil.T(f"çalışıyor ({fmt_n(int(vals.notna().sum()))} değer)"), None
         orig = df[fc.name]
         same = sum(_same(a, b) for a, b in zip(orig.tolist(), vals.tolist()))
         rate = same / max(1, len(df))
@@ -564,13 +564,13 @@ class FormulaColumnsDialog(QDialog):
             n_ok += good
             self.table.setItem(i, 0, name)
             self.table.setItem(i, 1, QTableWidgetItem(fc.excel))
-            self.table.setItem(i, 2, QTableWidgetItem(fc.formula or "(çevrilemedi)"))
+            self.table.setItem(i, 2, QTableWidgetItem(fc.formula or dil.T("(çevrilemedi)")))
             it = QTableWidgetItem(text)
             from PySide6.QtGui import QColor
             if rate is not None:
                 it.setForeground(QColor("#1d6b3a" if rate >= 0.99 else "#a32020"))
             self.table.setItem(i, 3, it)
-            self.table.setItem(i, 4, QTableWidgetItem(" ".join(fc.warnings)))
+            self.table.setItem(i, 4, QTableWidgetItem(" ".join(dil.T(w) for w in fc.warnings)))
         self.table.resizeRowsToContents()
         if not self.cols:
             set_status(self.status, "Bu tabloda formüllü sütun bulunamadı (ilk veri satırında '=' ile başlayan "

@@ -225,7 +225,7 @@ def _wrap_method(cls, name, positions=(0,), keywords=()):
    - Excel fonksiyon adları ayrı: formül ekranında İngilizce adlar (`VLOOKUP`, `IF`) gösterilir; motor iki dili de kabul eder (`expression.EN_NAMES`, `english_names()`).
    - Kullanıcı verisi (tablo hücresi, sütun adı, açılır liste değeri) bilerek çevrilmez.
 4. **Karar ve sonucu:** Kod değişikliği küçük, Türkçe sürüm risk almadı. Bedeli: Qt'nin iç sınıflarına bağımlılık ve "ekrana nereden metin çıkıyor" listesinin eksik kalma riski. Bu risk testle kapatıldı (aşağıda).
-5. **Yanlış / doğru:** İlk tarama yalnız Türkçe harf (ç, ğ, ı…) arıyordu; "Temizle", "Tip", "Rapor paketleri" bu harfleri içermediği için kaçtı ve Windows denemesinde görüldü. Doğru ölçüt: ekrandaki metin **kaynak koddaki bir metin sabitiyle aynıysa** çevrilmemiştir (`tools/dil_tarama.py`, `ast` ile kaynak metin kümesi).
+5. **Yanlış / doğru:** İlk tarama yalnız Türkçe harf (ç, ğ, ı…) arıyordu; "Temizle", "Tip", "Rapor paketleri" bu harfleri içermediği için kaçtı ve Windows denemesinde görüldü. Doğru ölçüt: ekrandaki metin **kaynak koddaki bir metin sabitiyle aynıysa** çevrilmemiştir (`tools/dil_tarama.py`, `ast` ile kaynak metin kümesi). **İkinci ders (24 Aralık 2026):** ekranı gezen tarama, açmadığı pencereyi görmez; "Rapor oluştur" pencereleri böyle kaçtı. `tools/dil_statik.py` pencere açmadan kaynak koddaki bütün metinleri sözlükten geçirir. İki tarama birbirini tamamlar: biri "ekranda ne görünüyor", öbürü "kodda ne yazıyor" diye sorar.
 6. **Kendin dene:** `QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_ui_dil_tarama.py`. Sonra `dil_en.tsv`'den "Temizle" satırını sil ve yeniden çalıştır: test düşmeli. Satırı geri koy.
 7. **Kontrol:** Açılır listedeki "Toplam" neden İngilizceye çevrilmez? <details><summary>Cevap</summary>QComboBox bilerek sarılmaz; değer metniyle okunur, çevirmek seçilen değeri bozar. Etiketler `addItem(metin, değer)` ile ayrı tutulur.</details>
 
@@ -268,7 +268,7 @@ if head.startswith(b"PK"):                     # .xlsx aslında zip'tir
 |---|---|
 | Yeni işlem türü (ör. "Boşları doldur") | `engine/operations.py` (`register`) → `ui/dialogs.py` (diyalog) → `ui/main_window.py` (`step_acts`) → `ui/palette.py` (arama) → `dil_en.tsv` → `tests/test_operations.py` |
 | Yeni formül fonksiyonu | `engine/expression.py` (`FUNCTIONS`, `FUNCTION_HELP`, `EN_NAMES`) → çeviriciye gerekiyorsa `excel_formula.py` (`NAME_MAP`) → test |
-| Yeni arayüz metni | Kodu yaz → `dil_en.tsv`'ye satır ekle → `test_ui_dil_tarama` geçmeli |
+| Yeni arayüz metni | Kodu yaz → `dil_en.tsv`'ye satır ekle → `test_ui_dil_tarama` ve `test_dil_statik` geçmeli; tırnaksız ad `{s}`, iç içe ileti `{t}`, yalnız tablo başlığı `başlık:` |
 | İş akışı JSON'una alan | `workflow.py` → `schema_version` artır → `MIGRATIONS`'a dönüştürücü → eski dosya testi |
 | Demo ekranı | `web/app.js` + `web/i18n-en.js` → `python web/build_web.py` → `python web/e2e_test.py --pyodide` |
 
@@ -293,6 +293,7 @@ Sunucu yok; iki yayın yolu var:
 | Dosya türü | `tests/test_dosya_turu.py` | Web sayfası olan .xls, parolalı, yarım inmiş, eski XML; her birinin iletisi iki dilde |
 | Demo İngilizcesi | `tests/test_web_dil_iletileri.py` | Uzun dosyada sayı sırası, hata iletisi, tarih yazımı |
 | Dil denetimi | `tests/test_ui_dil_tarama.py` | İngilizcede Türkçe kalan arayüz metni |
+| Dil denetimi (koddan) | `tests/test_dil_statik.py` | Sözlükte karşılığı olmayan ya da hiç eşleşmeyen metin |
 | Performans bütçesi | `tests/test_performans.py` | 200 bin satır hesap < 30 sn, 30 bin satır Excel < 60 sn, bellek < 1,5 GB |
 | Tarayıcı uçtan uca | `python web/e2e_test.py --pyodide` | Gerçek Pyodide + CSP; konsol hatası ve dış ağ isteği olmaması |
 | Windows CI | `windows.yml` | Windows'ta testler + exe açılış/kapanış |

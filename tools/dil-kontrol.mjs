@@ -63,7 +63,7 @@ const ornek = [
    "1 data warning was written to the 'Uyarılar' sheet."],
   // Çok gözlü tarama ciddiyet 1: motor iletisi İngilizce (M24, sözlük dil_en.tsv'den), tekil (M48), virgül ipucu (M23)
   ["Formül anlaşılamadı, şu kısımda sorun var: ', 1)'. Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık ayırıcıdır). Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.",
-   "Could not understand the formula; there is a problem at: ', 1)'. Separate arguments with ';', not a comma (the comma is the decimal separator). Write column names in square brackets, e.g. [Miktar] * 2; separate function arguments with ';'."],
+   "Could not understand the formula; there is a problem at: ', 1)'. Separate arguments with ';', not a comma (the comma is the decimal separator). Write column names in square brackets, e.g. [Quantity] * 2; separate function arguments with ';'."],
   ["Doğrulama: 'Hata %' 0 – 10 aralığında: 1 satır dışında (satır 175)", "Validation: 'Hata %' 0 – 10 range: 1 row outside (row 175)"],
   ["Doğrulama: 'Hata %' 0 – 10 aralığında: 21 satır dışında (satır 1, 2)", "Validation: 'Hata %' 0 – 10 range: 21 rows outside (row 1, 2)"],
   ["Genel Toplam", "Grand Total"],
@@ -78,6 +78,12 @@ const ornek = [
   ["Dosyada birleştirilmiş hücre var ('Bölge', 'Ekip'): 3 hücre boş okundu; bu sütuna göre gruplanırsa toplamlar eksik çıkar. 'Aşağı doldur' adımını ekleyin.",
    "The file has merged cells ('Bölge', 'Ekip'): 3 cells were read as empty; grouping by this column would leave them out of the totals. Add the 'Fill down' step."],
   ["3,000 satırın ilk 200 satırı", "first 200 of 3,000 rows"],
+  // Açık şablon (24 Aralık 2026): tırnaksız ad ve iç içe ileti
+  ["Vardiya günü 07:00'de başlar: ertesi gün 07:00'den önceki kayıtlar önceki güne sayıldı.",
+   "The shift day starts at 07:00: records before 07:00 on the next day were counted in the previous day."],
+  ["Bu adlarla sütun zaten var: Ad, Soyad. Farklı ad yazın.", "Columns with these names already exist: Ad, Soyad. Write different names."],
+  ["Hiç eşleşme bulunamadı. Anahtar sütunların doğru seçildiğini ve değer biçimlerinin aynı olduğunu kontrol edin (sol örnek: A1; sağ örnek: B1, B2).",
+   "No match was found. Check that the key columns are right and the values are written the same way (left sample: A1; right sample: B1, B2)."],
   // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır
   ["Vardiya verisi", "Vardiya verisi"],
   ["Toplanan Adet", "Toplanan Adet"],

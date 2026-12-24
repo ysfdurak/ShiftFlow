@@ -32,6 +32,11 @@ DEFAULT_GRACE_MINUTES = 120
 WHOLE_DAY = "Tüm gün"
 
 
+def shift_name(name: str) -> str:
+    """Hazır vardiya adının ekrandaki hâli (İngilizcede Night/Day/Evening). Kayıtta hep asıl ad durur."""
+    return SHIFTS_EN.get(name, name) if header_language() == "en" else name
+
+
 def _t(s: str) -> time:
     m = re.fullmatch(r"\s*(\d{1,2})[:.](\d{2})\s*", str(s))
     if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
@@ -92,7 +97,7 @@ class Period:
     @property
     def shift_text(self) -> str:
         """Dosya adında, mailde ve iletide yazılan ad; `shift_label` arşiv ve ayar anahtarıdır, dile göre değişmez."""
-        return SHIFTS_EN.get(self.shift_label, self.shift_label) if header_language() == "en" else self.shift_label
+        return shift_name(self.shift_label)
 
     @property
     def key(self) -> str:

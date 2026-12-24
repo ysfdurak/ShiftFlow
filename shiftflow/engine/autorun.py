@@ -26,6 +26,7 @@ from datetime import date, datetime
 
 import pandas as pd
 
+from . import excel_en
 from . import io as sio
 from . import reports as rp
 from .errors import ShiftFlowError
@@ -39,6 +40,17 @@ STATUS_LABELS = {
     "stale": "Son çalıştırmayla aynı veri", "error": "Okunamadı",
 }
 DEFAULT_FILE_NAME = "{akis} {tarih} {vardiya}"
+
+
+def _unnamed() -> str:
+    """Kaydedilmemiş akışın rapor adı (dosya adına ve posta konusuna girer)."""
+    return excel_en.REPORT if sio.header_language() == "en" else "Rapor"
+
+
+def default_output_folder() -> str:
+    """Klasör seçilmemişse Belgeler'deki klasör; adı arayüzün dilinde."""
+    name = excel_en.REPORT_FOLDER if sio.header_language() == "en" else "ShiftFlow Raporları"
+    return os.path.join(os.path.expanduser("~"), "Documents", name)
 
 
 @dataclass
@@ -315,7 +327,7 @@ class ReportBuilder:
 
     def output_folder(self) -> str:
         rs = self.session.workflow.run_settings
-        return rs.get("output_dir") or os.path.join(os.path.expanduser("~"), "Documents", "ShiftFlow Raporları")
+        return rs.get("output_dir") or default_output_folder()
 
     def _own_output(self, cand) -> bool:
         """Bu akışın çıktı klasöründeki kitap kaynak sayılmaz. ShiftFlow'un ürettiği rapor (ör. "Detay" sayfası)
@@ -337,7 +349,7 @@ class ReportBuilder:
         rs = wf.run_settings
         folder = self.output_folder()
         template = rs.get("file_name") or DEFAULT_FILE_NAME
-        name = format_file_name(template, wf.name or "Rapor", now or datetime.now(), self.period)
+        name = format_file_name(template, wf.name or _unnamed(), now or datetime.now(), self.period)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, name + ".xlsx")
         n = 2
@@ -378,7 +390,7 @@ class ReportBuilder:
     def placeholders(self) -> dict:
         p = self.period
         now = datetime.now()
-        return {"akis": self.session.workflow.name or "Rapor",
+        return {"akis": self.session.workflow.name or _unnamed(),
                 "tarih": screen_date(p.date if p else now.date(), time=False),
                 "vardiya": p.shift_text if p else "", "vardiya_adi": p.shift_label if p else "", "donem": p.label if p else "",
                 "saat": now.strftime("%H:%M"), "olusturma": screen_date(now, time=True)}

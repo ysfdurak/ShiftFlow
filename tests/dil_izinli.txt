@@ -1,25 +1,17 @@
 # İngilizce arayüzde Türkçe kalması bilinen ve kabul edilen metinler (tools/dil_tarama.py).
-# Veri ve varsayılan adlar (Birleşik, Değer, vardiya adları), Türk raporlarından örnek değerler, zaten İngilizce olan kelimeler.
+# Türkçe Excel raporundan örnek sütun adı (Eşleşme Durumu: kayıtlı akışlar bu adla süzer), zaten İngilizce olan kelimeler.
 # Yeni satır eklemeden önce: metin gerçekten kullanıcı verisi ya da örnek mi? Arayüz yazısıysa dil_en.tsv'ye ekle.
 *.xlsx
 Add a 'Eşleşme Durumu' column to the result (to filter the unmatched)
-Checks the data before the report goes out; does not change the data. If 'Warn' checks fail, the report is created with a warning; if 'Stop the report
-Date
-Değer
+Column
 Edit
 Group
-If the condition is met the 'If true' value is written, otherwise the 'If false' value. A value can be plain text (Yüksek), a number (0) or a formula 
-Kaynak
+Mail
 Mail:
 Min
 Pivot
-Rapor paketi
+Shift
 Text
-Turns side-by-side columns (Gece | Gündüz | Akşam or days) into two columns: name and value, so they can be grouped and filtered. Unselected columns r
 Türkçe arayüz / Turkish interface
-Write it like an Excel formula. Column names go in square brackets: [Miktar] * [Birim Fiyat]. Use & to join text and = <>  = to compare. Functions suc
-Writes a fixed value into empty cells of the selected columns (e.g. 0 for numbers, 'Tanımsız' for text).
-Writes the filled value above into empty cells. For reports with merged cells or group headings written only on the first row (Bölge, Ekip…).
-can be left empty (e.g. Tanımsız or 0)
-{akis} — {tarih} {vardiya}
-Öznitelik
+Workflow
+Write it like an Excel formula. Column names go in square brackets: [Quantity] * [Unit Price]. Use & to join text and = <>  = to compare. Functions su

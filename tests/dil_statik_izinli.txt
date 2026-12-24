@@ -1,0 +1,157 @@
+# tools/dil_statik.py'nin bilerek geçilen metinleri: <dosya> :: <metin>.
+# Buradakiler ekrana tek başına çıkmaz ya da zaten doğrudur: arama kutusunun eş anlamlıları, iletinin parçası (bütünü
+# tests/test_dil_statik.py'deki örneklerde denenir), dile göre ayrı yazılan Excel/posta etiketi, dosya türü süzgeci.
+# Yeni satır eklemeden önce: metin ekrana gidiyorsa dil_en.tsv'ye karşılığını yazın.
+archive.py :: , {} dönem
+automation_dialogs.py :: ShiftFlow (*.sfpaket.json *.json)
+dashboard_ui.py :: PNG (*.png)
+dashboard_ui.py :: {} bazında {}
+dialogs.py ::  (satır {}, karakter {})
+errors.py :: iışğüöç
+excel_formula.py :: {}: {} satır {} hücre → {}(); sonuç satırların sırasına bağlıdır (gerekirse önce Sırala adımı ekleyin).
+excel_formula.py :: üstteki
+excel_live.py :: meşgul
+excel_out.py ::  numarası
+excel_out.py :: Bölüm
+excel_out.py :: Kırmızı
+excel_out.py :: Sarı
+excel_out.py :: Uyarı
+excel_out.py :: Uyarılar
+excel_out.py :: Veri dönemi
+excel_out.py :: Yeşil
+excel_out.py :: başına
+excel_out.py :: yüzde
+excel_out.py :: Çizgi
+expression.py ::  (iki değer arasında işaret veya ';' eksik olabilir)
+expression.py :: doğru
+expression.py :: karşılığı
+help.py :: 4. İşlem ekleme
+help.py :: 4.1 Formüller
+help.py :: 4.2 Eşleştir
+help.py :: 4.5 İşlem ara
+help.py :: 4.6 Aynı değerin
+help.py :: 4.7 Doğrulama
+help.py :: 5. Adımları yönetme
+help.py :: 9.10 Gösterge paneli
+help.py :: 9.11 Çöp kutusu
+help.py :: 9.5 Dönem
+help.py :: 9.6 Rapor arşivi
+ice_aktarma.py :: Sütun {harf}
+ice_aktarma.py :: hayır
+mailer.py :: Bu mail ShiftFlow Data Studio ile hazırlandı.</p>
+mailer.py :: Merhaba,\n\n{donem} raporu ektedir.\n\nİyi çalışmalar.
+mailer.py :: … ilk {} satır gösterildi ({} satır var; tamamı ekte).
+main_window.py :: Arayüz dili Türkçe olarak kaydedildi. ShiftFlow'u kapatıp yeniden açın.\nInterface language saved as Turkish. Close and reopen ShiftFlow.
+main_window.py :: English interface / İngilizce arayüz
+main_window.py :: Excel (*.xlsx)
+main_window.py :: Interface language saved as English. Close and reopen ShiftFlow.\nArayüz dili İngilizce olarak kaydedildi. ShiftFlow'u kapatıp yeniden açın.
+main_window.py :: Türkçe arayüz / Turkish interface
+main_window.py :: ad değiştir isim başlık yeniden adlandır
+main_window.py :: append union alt alta birleştir liste
+main_window.py :: arşiv geçmiş önceki vardiya dün
+main_window.py :: ayar mail şablon klasör
+main_window.py :: aç akış senaryo
+main_window.py :: açık excel kitap rapor al
+main_window.py :: aşağı doldur birleştirilmiş hücre boş üstteki değer tekrarla ffill
+main_window.py :: birleştir concat metin
+main_window.py :: boş doldur sıfır yaz eksik değer varsayılan
+main_window.py :: boş eğer ebosşa
+main_window.py :: boş filtre
+main_window.py :: boş satır sil kaldır at temizle dolu satır formül aşağı çekilmiş
+main_window.py :: boşluk harf farklı yazım aynı değer birleştir düzelt standart tutarlı
+main_window.py :: boşluk kırp trim büyük küçük harf temizle düzelt
+main_window.py :: bul değiştir yerine koy
+main_window.py :: böl ayır parçala metni sütunlara dönüştür lokasyon tire ayırıcı
+main_window.py :: büyük harf upper
+main_window.py :: dashboard gösterge panel grafik kpi eğilim trend özet ekran
+main_window.py :: dosya aç ekle import
+main_window.py :: doğrula kontrol denetle kalite boş tekrar aralık satır sayısı durdur hata
+main_window.py :: düşeyara vlookup getir
+main_window.py :: düşeyara vlookup çaprazara xlookup eşleştir getir ara bağla başka tablodan
+main_window.py :: dışa aktar export kaydet excel
+main_window.py :: excel aç gönder hızlı bak geçici
+main_window.py :: excel formül sütun hepsi otomatik açık kitap yanındaki sütunlar düşeyara
+main_window.py :: excel formül yapıştır çevir eğersay etopla indis kaçıncı
+main_window.py :: eğer if koşullu sütun
+main_window.py :: eğerhata hata sıfır
+main_window.py :: eğersay countif kaç kez tekrar sayı
+main_window.py :: formül hesap hesapla sütun ekle formula işlem çarp böl topla
+main_window.py :: grupla özet sum count topla say
+main_window.py :: gün hafta
+main_window.py :: join merge birleştir eşleştir sol iç tam
+main_window.py :: kaydet save akış
+main_window.py :: klasör çoklu dosya birleştir alt alta günlük toplu
+main_window.py :: kural tablosu sınıflandır kategori etiket çok koşul
+main_window.py :: kırp trim boşluk
+main_window.py :: ortalama üst alt karşılaştır
+main_window.py :: paket toplu hepsi birden çok akış sırayla vardiya sonu tüm raporlar
+main_window.py :: parametre sabit hedef oran $h$1 sabit hücre değişken
+main_window.py :: pay yüzde oran toplam
+main_window.py :: pivot özet çapraz tablo
+main_window.py :: rapor oluştur çalıştır f9
+main_window.py :: rapor tanım tanıma
+main_window.py :: satırlara çevir özet dışı bırak unpivot melt yan yana sütun vardiya gün
+main_window.py :: soldan left parça
+main_window.py :: sütun seç sırala gizle kaldır düzen
+main_window.py :: sütun sil kaldır
+main_window.py :: süz ayıkla filtrele koşul where eleme
+main_window.py :: sırala artan
+main_window.py :: sırala azalan
+main_window.py :: sırala order artan azalan büyükten küçükten
+main_window.py :: tarih metin biçim
+main_window.py :: tekrar mükerrer
+main_window.py :: tekrar mükerrer çift kayıt benzersiz unique
+main_window.py :: tip dönüştür sayıya tarihe metne çevir
+main_window.py :: toplam satırı çıkar sil genel toplam alt toplam dip toplam
+main_window.py :: vardiya dönem saat filtre tarih aralığı gece gündüz
+main_window.py :: vardiya saat tanım
+main_window.py :: wms otomasyon rpa teşhis incele pywinauto ekran
+main_window.py :: yapıştır pano kopyala
+main_window.py :: zamanla görev zamanlayıcı otomatik saat vardiya sonu komut satırı
+main_window.py :: {} dönemi arşivde zaten var:\n
+main_window.py :: {} › {}. adım
+main_window.py :: {}. adım {}.
+main_window.py :: çöp geri al geri yükle silinen kurtar sildim
+operations.py ::  (satır {}{})
+operations.py ::  (vardiya günü {})
+operations.py ::  ({} → ertesi gün {})
+operations.py ::  / sağ
+operations.py ::  = {} satır
+operations.py :: '{}' sütununda sayı olmayan {} değer var; {} hesaplanamaz. Sayısal bir değer sütunu seçin ya da satırları saymak için hesaplamayı 'Adet' (satır sayısı) yapın.
+operations.py :: '{}' sütununda {} değer {} tipine çevrilemedi.
+operations.py :: . Farklı ad yazın.
+operations.py :: 0123456789aâbcçdefgğhıiîjklmnoöprsştuûüvwxyz
+operations.py :: 3 Çar
+operations.py :: Birleştir ({}): 
+operations.py :: Bu adlarla sütun zaten var: 
+operations.py :: Eşleşme Durumu
+operations.py :: akşam
+operations.py :: {} değer {} tipine çevrilemedi ve boş bırakıldı.
+operations.py :: öğle
+operations.py :: öğlen
+package.py :: . Bu iş akışını ayrıca açıp Rapor oluştur'u çalıştırın.
+package.py :: Çözülmesi gereken kaynak var: 
+palette.py :: çğıöşüâî
+periods.py :: Akşam
+periods.py :: Gündüz
+report_dialogs.py :: .xlsx
+session.py :: '{}' aralık dışında (kırmızı): Excel satırı 
+session.py :: (kapalı) 
+session.py :: Bu değişiklik '{}' veri kümesini bozuyor: {} {} {} kullanıyor; değişiklikten sonra {} yok. Önce '{}' veri kümesini değiştirin ya da silin.
+session.py :: Oluşturuldu
+session.py :: bu sütun
+session.py :: bu sütunlar
+session.py :: kapalı
+session.py :: sütunlarını
+session.py :: sütununu
+session.py :: yapıştırılan / örnek veri
+session.py :: {} uyarı
+session.py :: özet
+stage_dialogs.py :: Mail
+stage_dialogs.py :: Vardiya
+wms_probe.py ::  · (tarama sınırı aşıldı)
+wms_probe.py :: (içerik okunmadı)
+wms_probe.py :: ({} öğe; içerik okunmadı)
+wms_probe.py :: --- Kontrol ağacı ({}) ---
+wms_probe.py :: [{}] {} öğe · adı okunan düğme/menü: {} (menü öğesi {}) · giriş alanı: {} · adsız oranı: %{}
+wms_probe.py :: … {} öğe daha
