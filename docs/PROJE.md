@@ -32,7 +32,7 @@ Bu belge projenin merkezidir: ne yaptığını, neden böyle kurulduğunu, nası
 | **Canlı demo** | https://shiftflow.ysfdurak.com/ (İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/ShiftFlow |
 | **Sürüm** | 3.15.0 (23 Aralık 2026, masaüstü ve tarayıcı demosu eşit) |
-| **Boyut** | ~21.400 satır Python (motor + arayüz), 604 otomatik test (24 Aralık 2026'da sayıldı) |
+| **Boyut** | ~21.400 satır Python (motor + arayüz), 614 otomatik test (24 Aralık 2026'da sayıldı) |
 | **Durum** | Çalışır; gerçek Excel/Outlook COM ve gerçek WMS raporuyla saha denemesi bekliyor |
 
 ## 2. Sorun ve senin kararların
@@ -233,6 +233,7 @@ def _wrap_method(cls, name, positions=(0,), keywords=()):
 
 - Motor Qt'ye bağlı olmadığı ve Windows'a özgü içe aktarmalar (COM, pywinauto) yalnız kullanıldıkları fonksiyonun içinde olduğu için **motorda tek satır değişmeden** Pyodide ile tarayıcıda çalıştı.
 - `web/app.js` (ekran) → `sfweb.dispatch(komut, json)` (köprü) → `Session`. Köprü her zaman JSON döner.
+- **Hazır rapor önerisi** (`sfweb._suggestion`, yalnız demo): dosya gelince en uygun kategori ve tutar sütunu adına ve içeriğine göre seçilir. Birim fiyat, oran, yıl ve sıra numarası toplanmaz. Emin olunamazsa öneri çıkmaz. *Bu yapı uygun değil:* tekrarlı satırı her zaman atmak; kayıt numarası olmayan dosyada aynı iki satır iki gerçek satış olabilir. Onun için yalnız numara varsa atılır, yoksa söylenir.
 - Dosya Pyodide'nin bellekteki sanal diskine yazılır; sayfa kapanınca silinir. Ağ isteği yok: Playwright testi yükleme/indirme sırasında ağı izler.
 - Ayrıntı: [MIMARI.md §13g](MIMARI.md), [web/README_WEB.md](../web/README_WEB.md).
 
@@ -434,6 +435,7 @@ Ortak terimler: ysfdurak.com Hâkimiyet → Altyapı ve Mimari el kitapları; ç
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-24 | Tarayıcı demosunda kendi dosyasıyla ilk rapor iki işlem (öneri kutusu); dosya penceresi .xls seçtirir (SHI-05). |
 | 2026-12-24 | Okunamayan dosyanın nedeni söylenir, web sayfası olan .xls okunur; İngilizcede sayı sırası, hata iletileri ve tarih düzeldi (5.6, 5.7). |
 | 2026-12-22 | Tarayıcı sürümünde ortak arayüz ve tarih parçaları bağlandı: odaktaki sayı alanı tekerlekle değişmez, dosya tarihi cihazın günüdür. |
 | 2026-12-22 | CSV kodlaması, ayracı ve ayrıştırması ortak pakette (`shiftflow/engine/ice_aktarma.py`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Tek sütunda "1,5" iki sütuna bölünmüyor, `sep=;` satırı veri sayılmıyor. |

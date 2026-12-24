@@ -451,6 +451,7 @@ function buildNotice(box) {
     box.appendChild(d);
   }
   if (!ui.st || !ui.st.steps) return;
+  if (ui.suggest && ui.suggest.dataset === ui.focus && ui.st.steps.length === 1) return suggestNotice(box, ui.suggest);
   if (ui.st.total_rows) {
     // Toplam satırı (dipte, bölüm sonunda ya da altındaki satırların toplamı olan üst satır): karar kullanıcının, tek tıkla adım olarak eklenir.
     const d = document.createElement("div");
@@ -508,6 +509,37 @@ function buildNotice(box) {
     const r = await cmd("ignore_variants", { dataset: ui.focus, index: s.index });
     if (r.ok) refresh({});
   };
+  box.appendChild(d);
+}
+
+// Kendi dosyası yeni gelen kullanıcıya tek düğmelik ilk rapor (SHI-05). Toplam satırı, birleştirilmiş hücre ve tekrarlı
+// satır için ne yapılacağı burada söylenir; ayrıca uyarı kutusu çıkmaz. "Kendim kurarım" deyince eski uyarılar gelir.
+function suggestNotice(box, { dataset, s }) {
+  const b = (t) => `<b translate="no">${esc(t)}</b>`;
+  const li = [];
+  if (s.totals) li.push("<li>Dosyadaki toplam satırı çıkarılır; yoksa toplamlar iki katına çıkar.</li>");
+  if (s.merged) li.push("<li>Birleştirilmiş hücrelerin altı üstteki değerle doldurulur.</li>");
+  if (s.dup) li.push(s.ids ? `<li>${s.dup} tekrarlı satır atılır.</li>`
+    : `<li>${s.dup} satır birebir aynı. Kayıt numarası olmadığı için atılmaz; tekrar mı, gerçek kayıt mı, siz bakın.</li>`);
+  const d = document.createElement("div");
+  d.className = "notice info suggest";
+  d.innerHTML = `<strong>Hazır rapor önerisi:</strong> ${s.value ? `${b(s.value)} <span>toplamı, her</span> ${b(s.by)} <span>için ayrı.</span>` : `<span>Satır sayısı, her</span> ${b(s.by)} <span>için ayrı.</span>`}
+    ${li.length ? `<ul>${li.join("")}</ul>` : ""}
+    <div class="actions"><button class="btn small primary" data-x="suggest-xlsx">Kur ve Excel'e aktar</button>
+    <button class="btn small" data-x="suggest-show">Yalnız kur</button>
+    <button class="btn small" data-x="suggest-no">Kendim kurarım</button></div>`;
+  const kur = async (excel) => {
+    const r = await cmd("apply_suggestion", { dataset, lang: window.SF_LANG === "en" ? "en" : "tr" });
+    if (!r.ok) return;
+    ui.suggest = null;
+    await refresh({ focus: r.focus, upto: null });
+    if (excel && r.ask) toast("Özet kuruldu. Excel'e aktarmadan önce sarı uyarıya bakın.", 8000);
+    else if (excel) await ACTIONS.export();
+    else toast("Özet kuruldu; adımları değiştirebilirsiniz. Geri almak için ↶.", 6000);
+  };
+  d.querySelector("[data-x=suggest-xlsx]").onclick = () => kur(true);
+  d.querySelector("[data-x=suggest-show]").onclick = () => kur(false);
+  d.querySelector("[data-x=suggest-no]").onclick = () => { ui.suggest = null; renderNotice(); };
   box.appendChild(d);
 }
 
@@ -1162,6 +1194,8 @@ async function uploadFile(input) {
   if (!r.ok) return showErrorTop(r.error, r.detail);
   pendingError = null;
   toast([`'${r.focus}' yüklendi. Dosya bu bilgisayardan çıkmadı.`, ...r.notes], r.notes.length ? 8000 : 4000);
+  const oneri = await cmd("suggest", { dataset: r.focus }, { quiet: true });
+  ui.suggest = oneri.ok && oneri.suggestion ? { dataset: r.focus, s: oneri.suggestion } : null;
   await refresh({ focus: r.focus });
 }
 
