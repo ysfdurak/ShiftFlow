@@ -68,7 +68,7 @@ const ornek = [
   ["Doğrulama: 'Hata %' 0 – 10 aralığında: 21 satır dışında (satır 1, 2)", "Validation: 'Hata %' 0 – 10 range: 21 rows outside (row 1, 2)"],
   ["Genel Toplam", "Grand Total"],
   ["'Vardiya verisi' akışına 7. adım olarak 'Yazımı birleştir' eklendi. Geri almak için ↶.", "Added to the 'Vardiya verisi' flow as step 7: 'Merge spellings'. Press ↶ to undo."],
-  ["Şu an: 02.11.2026 vardiya günü (07:00 → ertesi gün 07:00), örnek veri", "Now: shift day 02.11.2026 (07:00 → next day 07:00), sample data"],
+  ["Şu an: 02.11.2026 vardiya günü (07:00 → ertesi gün 07:00), örnek veri", "Now: shift day 2 Nov 2026 (07:00 → next day 07:00), sample data"],
   ["sütununda 'A Blok', 'a blok' ayrı değer sayılıyor. 7. adım (filtre) bu yazılışları aynı değer saymaz; koşul bazı satırları kaçırabilir.",
    "column: 'A Blok', 'a blok' are counted as separate values. Step 7 (filter) does not treat these spellings as the same value; the condition may miss some rows."],
   ["Bu değişiklik 'Personel performansı' veri kümesini bozuyor: özet 'Ad Soyad', 'Ekip' sütunlarını kullanıyor; değişiklikten sonra bu sütunlar yok. Önce 'Personel performansı' veri kümesini değiştirin ya da silin.",
@@ -77,15 +77,20 @@ const ornek = [
   ["Dosya boş: 'empty.csv'. İçinde okunacak satır yok.", "The file is empty: 'empty.csv'. There are no rows to read."],
   ["Dosyada birleştirilmiş hücre var ('Bölge', 'Ekip'): 3 hücre boş okundu; bu sütuna göre gruplanırsa toplamlar eksik çıkar. 'Aşağı doldur' adımını ekleyin.",
    "The file has merged cells ('Bölge', 'Ekip'): 3 cells were read as empty; grouping by this column would leave them out of the totals. Add the 'Fill down' step."],
+  ["3,000 satırın ilk 200 satırı", "first 200 of 3,000 rows"],
   // Kullanıcı verisi (sütun ve veri kümesi adları) olduğu gibi kalır
   ["Vardiya verisi", "Vardiya verisi"],
   ["Toplanan Adet", "Toplanan Adet"],
 ];
 for (const [girdi, beklenen] of ornek) assert.equal(T(girdi), beklenen, girdi);
 
-// Sözlükteki her şablonun yer tutucu sayısı İngilizcesinde de aynı olmalı
+// Sözlükteki her şablonun yer tutucu sayısı İngilizcesinde de aynı olmalı; sıra değişiyorsa {n1}, {n2}… her biri bir kez
 const say = (s, k) => (s.match(new RegExp("\\{" + k + "\\}", "g")) || []).length;
 for (const [k, v] of Object.entries(en.SF_EN)) {
-  for (const t of ["n", "m", "q"]) assert.equal(say(v, t), say(k, t), `{${t}} sayısı: ` + k);
+  for (const t of ["n", "m", "q"]) {
+    const sirali = (v.match(new RegExp("\\{" + t + "\\d+\\}", "g")) || []).sort();
+    if (sirali.length) assert.deepEqual([say(v, t), sirali], [0, Array.from({ length: say(k, t) }, (_, i) => `{${t}${i + 1}}`)], `{${t}} sırası: ` + k);
+    else assert.equal(say(v, t), say(k, t), `{${t}} sayısı: ` + k);
+  }
 }
 console.log(`Dil denetimi geçti: ${ornek.length} örnek, ${Object.keys(en.SF_EN).length} sözlük girdisi.`);
