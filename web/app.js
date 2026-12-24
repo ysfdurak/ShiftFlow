@@ -384,9 +384,9 @@ function renderPreview() {
   const T = window.SF_T || ((x) => x);
   const sys = (name) => (name === TOTAL ? T(TOTAL) : name.endsWith(" | " + TOTAL) ? name.slice(0, -TOTAL.length) + T(TOTAL) : name);
   const head = `<thead><tr><th class="rownum" scope="col">#</th>${p.columns.map((c) =>
-    `<th scope="col">${esc(sys(c.name))}<span class="type" aria-hidden="true">${TYPE_LABEL[c.type] || ""}</span>${
+    `<th scope="col">${esc(sys(c.name))}<span class="type" aria-hidden="true">${T(TYPE_LABEL[c.type] || "")}</span>${
       TYPE_SR[c.type] ? `<span class="sr-only" translate="yes">(${TYPE_SR[c.type]})</span>` : ""}</th>`).join("")}</tr></thead>`;
-  const cap = `<caption class="sr-only" translate="yes">${esc($("#preview-title").textContent)}: ${esc($("#preview-count").textContent)}</caption>`;
+  const cap = `<caption class="sr-only" translate="no">${esc(T($("#preview-title").textContent))}: ${esc(T($("#preview-count").textContent))}</caption>`;
   const body = p.rows.map((r, i) => {
     const total = typeof r[0] === "string" && r[0] === TOTAL;
     return `<tr${total ? ' class="total"' : ""}><td class="rownum">${i + 1}</td>${r.map((v, j) => {

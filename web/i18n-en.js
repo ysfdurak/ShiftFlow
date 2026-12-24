@@ -160,7 +160,7 @@ window.SF_EN = {
 "{n} → {n} satır": "{n} → {n} rows",
 "{n} satır": "{n} rows",
 "{n} satır · {n} sütun": "{n} rows · {n} columns",
-"{n} satırın ilk {n} satırı": "first {n} of {n} rows",
+"{n} satırın ilk {n} satırı": "first {n2} of {n1} rows",
 "Bu adımda önizleme yok.": "No preview at this step.",
 "Aynı değerin farklı yazılışları var.": "The same value is spelled in different ways.",
 "aynı değerin farklı yazılışları var": "the same value is spelled in different ways",

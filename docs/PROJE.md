@@ -32,7 +32,7 @@ Bu belge projenin merkezidir: ne yaptığını, neden böyle kurulduğunu, nası
 | **Canlı demo** | https://shiftflow.ysfdurak.com/ (İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/ShiftFlow |
 | **Sürüm** | 3.15.0 (23 Aralık 2026, masaüstü ve tarayıcı demosu eşit) |
-| **Boyut** | ~18.500 satır Python (motor + arayüz), 421 otomatik test |
+| **Boyut** | ~21.400 satır Python (motor + arayüz), 604 otomatik test (24 Aralık 2026'da sayıldı) |
 | **Durum** | Çalışır; gerçek Excel/Outlook COM ve gerçek WMS raporuyla saha denemesi bekliyor |
 
 ## 2. Sorun ve senin kararların
@@ -201,7 +201,7 @@ out.sort(key=lambda c: (-c.score, c.saved))   # eşit puanda kaydedilmemiş (yen
 
 ### 5.4 İngilizce arayüz katmanı (3.12.0)
 
-1. **Neden var:** Kaynak kodda ~1.700 Türkçe arayüz metni var. Her birini `tr("...")` gibi bir fonksiyona sarmak yüzlerce dosyada değişiklik ve kaçırma riski demekti.
+1. **Neden var:** Kaynak kodda ~1.800 Türkçe arayüz metni var. Her birini `tr("...")` gibi bir fonksiyona sarmak yüzlerce dosyada değişiklik ve kaçırma riski demekti.
 2. **Kavram:** "Görüntü katmanında çeviri." Kod Türkçe kalır; İngilizce seçilince Qt'nin ekrana metin yazan yöntemleri (`QLabel.setText`, düğme oluşturma, mesaj kutuları, menüler, ipuçları) sarılır ve her metin sözlükten (`shiftflow/ui/dil_en.tsv`, ~1.730 satır) geçirilir. Türkçede hiçbir şey sarılmaz.
 3. **İçeride ne oluyor:** `shiftflow/ui/dil.py`
 
@@ -236,6 +236,31 @@ def _wrap_method(cls, name, positions=(0,), keywords=()):
 - Dosya Pyodide'nin bellekteki sanal diskine yazılır; sayfa kapanınca silinir. Ağ isteği yok: Playwright testi yükleme/indirme sırasında ağı izler.
 - Ayrıntı: [MIMARI.md §13g](MIMARI.md), [web/README_WEB.md](../web/README_WEB.md).
 
+### 5.6 Adı Excel, içi başka: dosyayı uzantısından değil baytlarından tanımak
+
+1. **Neden var:** WMS ve ERP ekranlarının çoğu "Excel'e aktar" deyince `.xls` adlı bir **web sayfası** indirir. Excel uyarıp açar, program "Excel dosyası okunamadı" derdi. Parolalı ve yarım inmiş dosya da aynı cümleyi alıyordu; kullanıcı ne yapacağını bilmiyordu.
+2. **Kavram:** Uzantı kolinin üstündeki etikettir, ilk baytlar içindeki üründür. Etikete değil ürüne bakılır.
+3. **İçeride ne oluyor:** `shiftflow/engine/io.py › _file_kind`
+
+```python
+head = fh.read(4096)
+if head.startswith(_OLE):                      # eski Excel kabı: parolalı .xlsx de böyle başlar
+    return "parola" if "EncryptedPackage".encode("utf-16le") in head + fh.read(1 << 20) else "xls"
+if head.startswith(b"PK"):                     # .xlsx aslında zip'tir
+    return "zip"
+…                                              # "<html", "<table" ile başlıyorsa web sayfası
+```
+
+   Web sayfasıysa en dolu tablo okunur (`_Tables`, Python'un kendi `html.parser`'ı; ek kütüphane yok). Birleşik hücre (`rowspan`) boş kalan satırlarıyla bildirilir. Geri kalanında ileti ne olduğunu ve ne yapılacağını söyler.
+4. **Karar ve sonucu:** Dosya adı iletide tırnak içinde yazılır; çeviri katmanı tırnaklı adı `{q}` sayar, böylece ileti İngilizcede de çıkar. Bedeli: gerçek `.xls` parolası ancak okuma motorunun hatasından anlaşılır.
+5. **Yanlış / doğru:** Yanlış: her hatada "bozuk, parola korumalı veya kilitli olabilir" demek. Doğru: tek neden, tek adım.
+6. **Kendin dene:** `python -m pytest -q tests/test_dosya_turu.py`.
+7. **Kontrol:** WMS `.xls` indirdi, Excel "biçim ve uzantı eşleşmiyor" dedi. ShiftFlow ne yapar? <details><summary>Cevap</summary>İçinin web sayfası olduğunu görür, en büyük tabloyu okur ve bunu kaynak adımında yazar.</details>
+
+### 5.7 Çeviride sayının sırası
+
+"3.000 satırın ilk 200 satırı" İngilizcede ters sırayla söylenir. Sözlük sayıları soldan sağa doldurduğu için "first 3,000 of 200 rows" yazıyordu. Daha kötüsü birleştirme uyarısındaydı: "Satır sayısı 100 yerine 160 olacak" cümlesi "100 instead of 160" oluyordu. Artık sözlükte sıra numarası yazılabilir: `first {n2} of {n1} rows`. Numarasız `{n}` eskisi gibi soldan sağa dolar.
+
 ### 5a. "Şunu değiştirmek istersem" haritası
 
 | Değişiklik | Dokunulacak yerler (sırayla) |
@@ -264,6 +289,8 @@ Sunucu yok; iki yayın yolu var:
 |---|---|---|
 | Motor | `python -m pytest -q tests -k "not ui"` | İşlem, birleştirme, pivot, JSON, okuma/yazma, Türkçe sayı/tarih |
 | Arayüz (ekransız Qt) | `QT_QPA_PLATFORM=offscreen python -m pytest -q` | Gerçek diyaloglar ve pencere akışları |
+| Dosya türü | `tests/test_dosya_turu.py` | Web sayfası olan .xls, parolalı, yarım inmiş, eski XML; her birinin iletisi iki dilde |
+| Demo İngilizcesi | `tests/test_web_dil_iletileri.py` | Uzun dosyada sayı sırası, hata iletisi, tarih yazımı |
 | Dil denetimi | `tests/test_ui_dil_tarama.py` | İngilizcede Türkçe kalan arayüz metni |
 | Performans bütçesi | `tests/test_performans.py` | 200 bin satır hesap < 30 sn, 30 bin satır Excel < 60 sn, bellek < 1,5 GB |
 | Tarayıcı uçtan uca | `python web/e2e_test.py --pyodide` | Gerçek Pyodide + CSP; konsol hatası ve dış ağ isteği olmaması |
@@ -319,7 +346,8 @@ Darboğaz hesap değil, Excel'e yazma: lxml eklenince 50 bin satır 20,5 sn'den 
 ## 8. Bilinen sınırlar ve sonraki adımlar
 
 - Gerçek Excel COM'un ana yolu 7 Aralık 2026'da denendi (7. bölüm); ayrı Excel örneği (ROT), gerçek Outlook ve gerçek WMS raporuyla saha denemesi yapılmadı ([TEST_DURUMU.md](TEST_DURUMU.md) kontrol listesi, 29 madde).
-- Raporun altındaki "Toplam" satırları veri gibi okunur; filtreyle çıkarılmalı.
+- Raporun altındaki ve arasındaki toplam satırları bulunup uyarılır; çıkarmak için "Toplam satırını çıkar" adımı eklenir.
+- Eski `.xls` dosyasını yalnız masaüstü okur; tarayıcı demosu .xlsx olarak kaydetmenizi söyler.
 - Bir sayfada birden çok tablo varsa yalnız başlığı bulunan tablo okunur.
 - openpyxl şablondaki resim, grafik, PivotTable ve makroları koruyamaz (seçilirken uyarılır).
 - ⚠️ **Şöyle daha iyi olur:** 100 bin satırı aşan şablonsuz çıktılarda `xlsxwriter` yolu; gerçek kullanımda bu boyut görülürse.
@@ -331,7 +359,7 @@ Darboğaz hesap değil, Excel'e yazma: lxml eklenince 50 bin satır 20,5 sn'den 
 2. **Neden Power Query yetmedi?** Kaydedilmemiş açık kitabı başlıktan tanımıyor, vardiya/dönem, arşiv, mail ve Excel formülünü adıma çevirme yok.
 3. **En zor teknik problem?** Açık raporu adı değişse de bulmak: başlık satırı puanı, belirsizlikte sormak, ROT taraması.
 4. **Veri güvenliği?** Ağ yok, kaynak dosya hiç değişmez, günlükte hücre değeri yok, JSON'da veri değil tarif var; mail onaysız gitmez.
-5. **Nasıl test ettin?** 421 otomatik test (sahte Excel/Outlook nesneleriyle COM mantığı), Windows CI, Pyodide uçtan uca, performans bütçesi, dil taraması; Windows'ta elle deneme.
+5. **Nasıl test ettin?** 600'den çok otomatik test (sahte Excel/Outlook nesneleriyle COM mantığı), Windows CI, Pyodide uçtan uca, performans bütçesi, dil taraması; Windows'ta elle deneme.
 6. **İngilizce sürümü nasıl yaptın?** Görüntü katmanında Qt yöntemlerini sararak; kaynak metin kümesine dayalı tarama testiyle kaçanları yakalayarak.
 7. **Formül dilini neden kendin yazdın?** `eval` güvensiz; Excel kullanıcısının diline yakın, vektörel ve konumlu hata veren bir dil gerekti.
 
@@ -357,7 +385,7 @@ MIMARI.md §15'te 46 soru daha var.
 **Küçük değişiklik:** `expression.FUNCTIONS`'a `ÇİFTMİ` (sayı çiftse DOĞRU) ekle, `EN_NAMES`'e `ISEVEN`, `FUNCTION_HELP`'e bir satır, `tests/`'e bir test. `python -m pytest -q -k ISEVEN` ile doğrula.
 
 **5 dakikalık demo akışı:**
-1. https://shiftflow.ysfdurak.com/ → "Örnek akışla başla" (sorun: her gün aynı Excel işi).
+1. https://shiftflow.ysfdurak.com/ → "Örnek akışı kur" (sorun: her gün aynı Excel işi).
 2. "A Blok / a blok" uyarısı → Düzelt (farklı yazılış yakalama).
 3. Hatalı formül dene → konumlu Türkçe hata (güvenli formül dili).
 4. "Yeni günün verisi" → adımlar aynı, sonuç yeni (tarif saklanır, veri değil).
@@ -406,6 +434,7 @@ Ortak terimler: ysfdurak.com Hâkimiyet → Altyapı ve Mimari el kitapları; ç
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-24 | Okunamayan dosyanın nedeni söylenir, web sayfası olan .xls okunur; İngilizcede sayı sırası, hata iletileri ve tarih düzeldi (5.6, 5.7). |
 | 2026-12-22 | Tarayıcı sürümünde ortak arayüz ve tarih parçaları bağlandı: odaktaki sayı alanı tekerlekle değişmez, dosya tarihi cihazın günüdür. |
 | 2026-12-22 | CSV kodlaması, ayracı ve ayrıştırması ortak pakette (`shiftflow/engine/ice_aktarma.py`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Tek sütunda "1,5" iki sütuna bölünmüyor, `sep=;` satırı veri sayılmıyor. |
 | 2026-12-15 | 3.13.0: vardiya günü, TOPLAM satırını çıkarma, göreli tarih, Uyarılar sayfası ayarı. |

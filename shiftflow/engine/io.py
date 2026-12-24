@@ -10,6 +10,7 @@ import os
 import posixpath
 import re
 import zipfile
+from html.parser import HTMLParser
 from xml.etree import ElementTree
 
 import pandas as pd
@@ -37,15 +38,136 @@ def list_sheets(path: str) -> list[str]:
     ext = os.path.splitext(path)[1].lower()
     if ext not in EXCEL_EXT:
         return []
+    if _file_kind(path) == "html":  # sayfası yok, CSV gibi tek tablo
+        return []
     try:
         with pd.ExcelFile(path, engine=_EXCEL_ENGINE) as xf:
             return list(xf.sheet_names)
     except Exception as exc:
-        raise DataImportError(
-            f"Excel dosyası açılamadı: {os.path.basename(path)}. "
-            "Dosya bozuk, parola korumalı veya başka bir programda kilitli olabilir.",
-            detail=str(exc),
-        ) from exc
+        raise _excel_error(path, exc) from exc
+
+
+# ---- Adı Excel, içi başka dosya. Uzantıya değil ilk baytlara bakılır: WMS ve ERP ekranları ".xls" adıyla web sayfası indirir,
+# parolalı .xlsx ise zip değil OLE kabıdır. Hepsi "okunamadı" yazıyordu (portföy denetimi SHI-06, 24 Aralık 2026).
+_OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+def _file_kind(path: str) -> str:
+    """'zip' (.xlsx), 'xls' (eski Excel), 'parola', 'html', 'xml' (Excel 2003 XML), 'baska' ya da 'okunmuyor'."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4096)
+            if head.startswith(_OLE):
+                return "parola" if "EncryptedPackage".encode("utf-16le") in head + fh.read(1 << 20) else "xls"
+    except OSError:
+        return "okunmuyor"
+    if head.startswith(b"PK"):
+        return "zip"
+    text = head.decode("utf-16", "ignore") if head[:2] in (b"\xff\xfe", b"\xfe\xff") else head.decode("latin-1")
+    text = text.lstrip("\ufeff\u00ef\u00bb\u00bf \t\r\n").lower()
+    if not text.startswith("<"):
+        return "baska"
+    if "urn:schemas-microsoft-com:office:spreadsheet" in text and "<html" not in text:
+        return "xml"
+    return "html" if re.search(r"<(?:html|table|!doctype html|head|body|meta|style)\b", text) else "baska"
+
+
+def _excel_error(path: str, exc: Exception) -> DataImportError:
+    """Okunamayan Excel için ne olduğunu ve ne yapılacağını söyleyen hata. Dosya adı tırnak içinde: çeviride {q} olur."""
+    ad, kind = os.path.basename(path).replace("'", "’")[:80], _file_kind(path)
+    if kind == "parola" or (kind == "xls" and "password" in str(exc).lower()):
+        msg = f"Excel dosyası parola korumalı: '{ad}'. Excel'de parolayı kaldırıp yeniden kaydedin."
+    elif kind == "okunmuyor" or isinstance(exc, PermissionError):
+        msg = f"Excel dosyası açılamadı: '{ad}'. Başka bir programda açık olabilir; kapatıp yeniden deneyin."
+    elif kind == "xml":
+        msg = f"Dosya eski Excel XML biçiminde: '{ad}'. Excel'de açıp .xlsx olarak kaydedin."
+    elif kind == "xls" and _EXCEL_ENGINE == "openpyxl":  # tarayıcı demosunda .xls okuyan motor yok
+        msg = f"Eski Excel dosyası (.xls) burada okunamıyor: '{ad}'. Excel'de açıp .xlsx olarak kaydedin."
+    elif kind == "baska":
+        msg = f"Dosya Excel dosyası değil: '{ad}'. Uzantısı Excel ama içeriği başka."
+    else:
+        msg = f"Excel dosyası bozuk ya da yarım inmiş: '{ad}'. Dosyayı yeniden indirin ya da Excel'de açıp kaydedin."
+    return DataImportError(msg, detail=str(exc))
+
+
+class _Tables(HTMLParser):
+    """HTML'deki tabloların hücre yazıları; birleşik hücrede (rowspan, colspan) değer ilk hücrede kalır, gerisi boştur."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tables, self.stack, self.cell = [], [], None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "table":
+            self.stack.append({"rows": [], "span": {}, "merged": []})
+        elif not self.stack:
+            return
+        elif tag == "tr":
+            self.stack[-1]["rows"].append([])
+        elif tag in ("td", "th"):
+            t = self.stack[-1]
+            if not t["rows"]:
+                t["rows"].append([])
+            row, r, a = t["rows"][-1], len(t["rows"]) - 1, dict(attrs)
+            while (r, len(row)) in t["span"]:
+                row.append(None)
+            n = [min(max(int(v), 1), 500) if (v := a.get(k) or "1").isdigit() else 1 for k in ("rowspan", "colspan")]
+            for i in range(n[0]):
+                for j in range(n[1]):
+                    if i:
+                        t["span"][r + i, len(row) + j] = True
+            if n[0] > 1:
+                t["merged"].append((r, r + n[0] - 1, len(row)))
+            row.extend([None] * n[1])
+            self.cell = (row, len(row) - n[1], [])
+        elif tag == "br" and self.cell:
+            self.cell[2].append(" ")
+
+    def handle_data(self, data):
+        if self.cell:
+            self.cell[2].append(data)
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.cell:
+            row, c, parts = self.cell
+            row[c], self.cell = re.sub(r"\s+", " ", "".join(parts)).strip() or None, None
+        elif tag == "table" and self.stack:
+            self.tables.append(self.stack.pop())
+
+
+HTML_NOTE = "Dosya adı Excel ama içi web sayfası; en büyük tablosu okundu."
+
+
+def _html_table(path: str) -> dict:
+    """En çok dolu hücresi olan tablo: {"rows": …, "merged": [(ilk satır, son satır, sütun)]}."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    p = _Tables()
+    p.feed(metin_coz(data)["metin"])
+    p.close()
+    return max(p.tables, key=lambda t: sum(v is not None for r in t["rows"] for v in r), default={"rows": [], "merged": []})
+
+
+def _html_frame(path: str) -> pd.DataFrame:
+    rows = _html_table(path)["rows"]
+    if not any(v is not None for r in rows for v in r):
+        raise DataImportError(f"Dosyanın içi web sayfası ve içinde tablo yok: '{os.path.basename(path)[:80]}'.")
+    width = max(map(len, rows))
+    return pd.DataFrame([r + [None] * (width - len(r)) for r in rows], dtype=object)
+
+
+def _raw_excel(path: str, sheet: str | None) -> pd.DataFrame:
+    """Sayfanın ham hücreleri (başlıksız). Okunamazsa nedenini söyleyen DataImportError."""
+    if _file_kind(path) == "html":
+        return _html_frame(path)
+    try:
+        return pd.read_excel(path, sheet_name=sheet if sheet else 0, header=None, engine=_EXCEL_ENGINE, dtype=object)
+    except ValueError as exc:
+        if sheet and _file_kind(path) in ("zip", "xls") and re.search("worksheet|sheet", str(exc), re.I):
+            raise DataImportError(f"'{sheet}' adlı çalışma sayfası bulunamadı.", detail=str(exc)) from exc
+        raise _excel_error(path, exc) from exc
+    except Exception as exc:
+        raise _excel_error(path, exc) from exc
 
 
 # Başlıksız sütunun adı arayüz diliyle: Türkçe "Sütun 3", İngilizce "Column 3". Bir dilde kaydedilen akış öbür
@@ -176,6 +298,8 @@ def merged_rows(path: str, sheet: str | None = None) -> list[tuple[int, int, int
 
     Okuma motorları birleştirmeyi bildirmez; değer yalnız ilk hücrede kalır, altı boş gelir ve gruplamada
     eksik toplanır. Bilgi dosyanın kendisinden alınır (.xlsx/.xlsm); okunamazsa boş liste döner, yükleme durmaz."""
+    if _file_kind(path) == "html":
+        return _html_table(path)["merged"]
     if os.path.splitext(path)[1].lower() not in {".xlsx", ".xlsm"}:
         return []
     out = []
@@ -287,16 +411,7 @@ def _drop_empty_edges(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def read_excel(path: str, sheet: str | None = None, header: bool = True) -> pd.DataFrame:
-    try:
-        raw = pd.read_excel(
-            path, sheet_name=sheet if sheet else 0, header=None, engine=_EXCEL_ENGINE, dtype=object
-        )
-    except ValueError as exc:
-        raise DataImportError(f"'{sheet}' adlı çalışma sayfası bulunamadı.", detail=str(exc)) from exc
-    except Exception as exc:
-        raise DataImportError(
-            f"Excel dosyası okunamadı: {os.path.basename(path)}.", detail=str(exc)
-        ) from exc
+    raw = _raw_excel(path, sheet)
     return _finish(raw, header, merged_rows(path, sheet), errors=error_cells(path, sheet))
 
 
@@ -445,12 +560,7 @@ def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
     az dolu hücre: başlık/tarih satırı) atlanır; ilk satır tam doluysa olduğu gibi okunur.
     Atlanan satırlar `df.attrs["read_messages"]`e yazılır (çok gözlü tarama M7)."""
     from .reports import _row_cells, guess_header_row
-    try:
-        raw = pd.read_excel(path, sheet_name=sheet if sheet else 0, header=None, engine=_EXCEL_ENGINE, dtype=object)
-    except ValueError as exc:
-        raise DataImportError(f"'{sheet}' adlı çalışma sayfası bulunamadı.", detail=str(exc)) from exc
-    except Exception as exc:
-        raise DataImportError(f"Excel dosyası okunamadı: {os.path.basename(path)}.", detail=str(exc)) from exc
+    raw = _raw_excel(path, sheet)
     rows = raw.to_numpy(dtype=object).tolist()
     hr, errors = guess_header_row(rows), error_cells(path, sheet)
     group = _group_heads(rows, hr)
@@ -586,6 +696,8 @@ def read_source(path: str, sheet: str | None = None, header: bool = True, expect
         if not header:
             return read_excel(path, sheet, False)
         df = read_excel_find_header(path, sheet)
+        if _file_kind(path) == "html":
+            df.attrs["read_messages"] = [HTML_NOTE] + df.attrs.get("read_messages", [])
         if expected and not set(expected) <= set(df.columns):
             plain = read_excel(path, sheet, True)
             if set(expected) <= set(plain.columns):
