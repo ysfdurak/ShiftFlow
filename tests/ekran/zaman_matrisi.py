@@ -385,6 +385,11 @@ def main():
         return 2
     # Anlar paralel tarayıcılarda denenir (bir açılış ~1 sn; 38 an × 9 ekran tek tarayıcıda 6 dk sürüyordu)
     n = max(1, min(a.paralel or z.get("paralel", 4), len(liste)))
+    if (z.get("sunucu") or {}).get("adres") and n > 1:
+        # Sunucunun saati tek: paralel anlar birbirinin saatini değiştirir, tarayıcı ile sunucu ayrı anlarda kalır
+        # (25 Aralık 2026, Zimmet CI: 4 paralel tarayıcıda vardiya ekranında "-122381 dk"). Başlık yolu her istekte kendi anını taşır.
+        print("NOT sunucu.adres ile saat sunucuda tek: anlar sırayla denenir (paralel için sunucu.baslik)")
+        n = 1
     parcalar = [liste[i::n] for i in range(n)]
     m = Matris(None, a.adres, ayar)
     if n == 1:
