@@ -48,6 +48,7 @@ jobs:
           python3 web/dev_server.py 8083 > ekran-sunucu.log 2>&1 &
           sleep 8
           python3 tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8083/ --ayar tests/ekran/ekran.json
+          python3 tests/ekran/zaman_matrisi.py --adres http://127.0.0.1:8083/ --ayar tests/ekran/ekran.json   # zaman matrisi: 38 an (ay/yıl sonu, gece yarısı, vardiya, boş dönem), aynı sunucu
       - uses: actions/upload-artifact@v7
         if: always()
         with:
