@@ -314,6 +314,8 @@ class Matris:
                 hedef = self.adres + self.ayar.get("yol", "") + self.ayar.get("diller", {}).get(d, "") + (sayfa if not sayfa.startswith("/") else sayfa.lstrip("/"))
                 ad = ekran.get("ad") or sayfa or "açılış"
                 try:
+                    if (self.z.get("sunucu") or {}).get("baslik"):   # önceki ekranın sınır geçişinden kalan başlık geri alınır
+                        b.set_extra_http_headers({self.z["sunucu"]["baslik"]: z["an"].isoformat()})
                     s.goto(hedef)
                     s.wait_for_timeout(self.z.get("bekle_ms", self.ayar.get("bekle_ms", 700)))
                     if not hazir or self.z.get("her_ekranda_hazirla"):
@@ -331,6 +333,8 @@ class Matris:
                 once = self.denetle(s, ekran, z, olay)
                 if z["gecis"] and self.z.get("gecis", True):
                     # Sayfa açıkken saat sınırı geçer: zamanlayıcılar çalışır, ekran kendini yeniler (Emanet #93)
+                    if (self.z.get("sunucu") or {}).get("baslik"):   # sunucu da sınırı geçsin
+                        b.set_extra_http_headers({self.z["sunucu"]["baslik"]: (z["an"] + dt.timedelta(minutes=2)).isoformat()})
                     try:
                         s.clock.fast_forward("02:00")
                     except Error as e:   # zamanlayıcıda atılan hata ileri alma çağrısından döner
