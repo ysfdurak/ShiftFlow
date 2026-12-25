@@ -99,6 +99,31 @@ def no_variant_prompt(monkeypatch):
     monkeypatch.setattr(MainWindow, "ask_variant_fix", lambda self, lines, at_input: "later")
 
 
+# ATLAMA_YASAK=1 olan CI işinde atlanan test kırmızıdır (25 Aralık 2026, sessiz yeşil): tarayıcı demosu ve İngilizce arayüz
+# taraması Windows işinde "skipped" ile yeşil geçiyordu, başka hiçbir işte koşmuyordu. Linux işi (windows.yml → linux) bunları
+# ATLAMA_YASAK=1 ile koşar: Playwright, Chromium ya da PySide6 eksikse "atlandı" değil "başarısız" yazılır.
+def _atlama_yasak():
+    return os.environ.get("ATLAMA_YASAK") == "1"
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    sonuc = yield
+    r = sonuc.get_result()
+    if _atlama_yasak() and r.skipped and not hasattr(r, "wasxfail"):
+        r.outcome = "failed"
+        r.longrepr = f"ATLAMA_YASAK=1: bu işte test atlanamaz ({r.longrepr})"
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_make_collect_report(collector):
+    sonuc = yield
+    r = sonuc.get_result()
+    if _atlama_yasak() and r.outcome == "skipped":   # modül düzeyinde importorskip
+        r.outcome = "failed"
+        r.longrepr = f"ATLAMA_YASAK=1: modül atlanamaz ({r.longrepr})"
+
+
 _EXIT = {"status": 0}
 
 
