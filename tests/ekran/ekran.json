@@ -94,5 +94,6 @@
   "taslak": "Akış her adımda oturuma yazılır; yenileme ve dil değişimi web/e2e_test.py'de.",
   "bos": "Kaydedilen form yok: adım formları 'Uygula' ile çalışır, boş form iletisi web/e2e_test.py'de.",
   "rastgele": "Tohumlu rastgele yürüyüş haftalık hoyrat testinde (hoyrat.yml, maymun bölümü)."
- }
+ },
+ "zaman": {"_aciklama": "Zaman matrisi: Pyodide her tarayıcıda ~1 GB; 4 paralel tarayıcıda sekme çöküyordu (yerel koşu, 25 Aralık 2026), 2 ile sınırlı.", "paralel": 2}
 }
