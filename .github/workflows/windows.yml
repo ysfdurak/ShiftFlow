@@ -23,7 +23,8 @@ jobs:
   linux:
     # Windows işinde atlanan testler burada koşar: tarayıcı demosu (Playwright + Chromium) ve İngilizce arayüz taraması
     # (ekransız Qt Windows'ta süreç kapanırken çöküyor). ATLAMA_YASAK=1: bu işte atlanan test kırmızıdır (25 Aralık 2026,
-    # sessiz yeşil: bu testler hiçbir CI işinde koşmuyordu, Windows'ta "10 skipped" ile yeşil görünüyordu).
+    # sessiz yeşil: tarayıcı demosunun 8 test dosyası ve dil taraması hiçbir CI işinde koşmuyordu, Windows'ta "10 skipped" ile
+    # yeşil görünüyordu; yalnız modül atlaması sayıldığı için 57 test görünmüyordu).
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -45,7 +46,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           ATLAMA_YASAK: "1"
-        run: python -m pytest -v -p no:cacheprovider -rs tests/test_web_sayfa_cikis.py tests/test_web_klavye.py tests/test_ui_dil_tarama.py
+        run: python -m pytest -v -p no:cacheprovider -rs tests/test_web_*.py tests/test_ui_dil_tarama.py
 
   windows:
     runs-on: windows-latest
@@ -67,8 +68,8 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           SHIFTFLOW_SCREENSHOT_DIR: ekran
         run: |
-          # Tarayıcı demosu testleri Playwright ister: linux işinde koşar (burada atlanıp yeşil görünüyordu)
-          python -X faulthandler -m pytest -v -p no:cacheprovider -rA --junitxml=pytest.xml --ignore=tests/test_web_sayfa_cikis.py --ignore=tests/test_web_klavye.py | Tee-Object -FilePath pytest.log | Select-String -NotMatch ' PASSED '
+          # Tarayıcı demosu testleri (tests/test_web_*.py) linux işinde koşar: Playwright isterler, burada atlanıp yeşil görünüyorlardı
+          python -X faulthandler -m pytest -v -p no:cacheprovider -rA --junitxml=pytest.xml "--ignore-glob=tests/test_web_*.py" | Tee-Object -FilePath pytest.log | Select-String -NotMatch ' PASSED '
           $kod = $LASTEXITCODE
           Write-Host "pytest çıkış kodu: $kod"
           # Ekransız Qt, testler bittikten sonra süreç kapanırken ara sıra erişim hatası (0xC0000005) veriyor.
