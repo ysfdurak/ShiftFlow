@@ -374,6 +374,12 @@ def tr_lower(s: str) -> str:
     return s.replace("I", "ı").replace("İ", "i").lower()
 
 
+def key_fold(s: str) -> str:
+    """Harf farkı gözetmeyen karşılaştırma anahtarı (ortak kural K3 "Harf"): I, İ, ı ve i tek harfe iner.
+    tr_lower tek başına yetmez: "IST" → "ıst" olur ve "ist" ile eşleşmez (27 Aralık 2026, zor veri turu)."""
+    return s.replace("İ", "i").replace("I", "i").replace("ı", "i").lower().replace("\u0307", "")
+
+
 def tr_title(s: str) -> str:
     return " ".join(tr_upper(w[:1]) + tr_lower(w[1:]) for w in s.split(" "))
 

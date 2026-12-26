@@ -610,12 +610,97 @@ def parse_text_table(text: str, header: bool = True, delimiter: str | None = Non
     if delimiter is None and "\t" in text.splitlines()[0]:
         delimiter = "\t"   # Excel'den kopyalanan tablo
     rows, delimiter = satirlara_ayir(text, delimiter)
-    rows = [r for r in rows if any(h.strip() for h in r)]
+    open_line = _unclosed_quote_line(text, delimiter)
+    if open_line:
+        raise DataImportError(_unclosed_quote(open_line))
+    rows, warns = _field_count_check(rows)
     if header and _no_header(rows, 0):
         df = frame_from_rows(rows, header=False, delimiter=delimiter)
         df.attrs["read_messages"] = [NO_HEADER]
-        return df
-    return frame_from_rows(rows, header=header, delimiter=delimiter)
+    else:
+        df = frame_from_rows(rows, header=header, delimiter=delimiter)
+    if warns:
+        df.attrs["read_warnings"] = warns + list(df.attrs.get("read_warnings", []))
+    return df
+
+
+# Ortak kural K4 (bozuk dosya sessizce okunmaz). Aşağıdaki üç metin Otopano'dakiyle sözcüğü sözcüğüne aynıdır.
+def _extra_fields(n: int, k: int, h: int, o: int) -> str:
+    return (f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {k}. Başlıkta {h} alan var, bu satırlarda daha "
+            f"fazla. Fazla alanın hangi sütuna ait olduğu bilinemediği için bu satırlar alınmadı: okunan {count(o)}, atlanan {count(n)}.")
+
+
+def _missing_fields(n: int, k: int, h: int) -> str:
+    return (f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {k}. Başlıkta {h} alan var, bu satırlarda daha "
+            f"az. Bu satırlar alındı, eksik alanlar satır sonunda boş bırakıldı.")
+
+
+def _unclosed_quote(k: int) -> str:
+    return (f"Satır {k}: açılan tırnak kapanmamış; dosyanın kalanı tek hücre olarak okunurdu. "
+            f"Tırnağı kapatıp ya da silip yeniden deneyin.")
+
+
+def _unclosed_quote_line(text: str, delimiter: str) -> int | None:
+    """Hücre başında açılıp kapanmayan tırnağın dosya satırı (yoksa None). Okuyucu böyle bir tırnakta dosyanın
+    kalanını tek hücreye toplar ve hiçbir şey söylemez."""
+    if '"' not in text:
+        return None
+    start = re.compile(r'(?:\A|[\r\n' + re.escape(delimiter) + r'])"')
+    close = re.compile(r'(?:[^"]|"")*"')
+    pos = 1 if text.startswith("\ufeff") else 0
+    while True:
+        m = start.search(text, pos)
+        if not m:
+            return None
+        c = close.match(text, m.end())
+        if not c:
+            return _line_no(text, m.end())
+        pos = c.end()
+
+
+def _line_no(text: str, pos: int) -> int:
+    head = text[:pos].replace("\r\n", "\n")
+    return head.count("\n") + head.count("\r") + 1
+
+
+def _field_count_check(rows: list[list]) -> tuple[list[list], list[str]]:
+    """Alan sayısı başlıkla tutmayan satırlar: fazla alanlı satır alınmaz (sütunlar kaydırılmaz), eksik alanlı satır
+    sonu boş bırakılarak alınır; ikisi de satır sayısı ve ilk örnek satır numarasıyla bildirilir. Başlık ilk dolu
+    satırdır; satırların yarısından çoğu ondan genişse (üstte rapor adı satırı var) en sık görülen alan sayısı ölçü olur.
+    Sondaki boş alanlar fazla sayılmaz ("1;2;3;" üç alandır). Dönen satırlarda boş satır yoktur."""
+    def filled(r):
+        k = len(r)
+        while k and not r[k - 1].strip():
+            k -= 1
+        return k
+    body, line = [], 1
+    for r in rows:
+        here, line = line, line + 1 + sum(c.count("\n") + c.count("\r") - c.count("\r\n") for c in r)
+        n = filled(r)
+        if n:
+            body.append((here, n, r))
+    if not body:
+        return [], []
+    wide, least = len(body[0][2]), body[0][1]
+    if sum(n > wide for _, n, _ in body) * 2 > len(body):
+        lens = {}
+        for _, _, r in body:
+            lens[len(r)] = lens.get(len(r), 0) + 1
+        wide = least = max(lens, key=lambda k: (lens[k], k))
+    kept, extra, missing = [], [], []
+    for here, n, r in body:
+        if n > wide:
+            extra.append(here)
+            continue
+        if len(r) < least:
+            missing.append(here)
+        kept.append(r)
+    warns = []
+    if extra:
+        warns.append(_extra_fields(len(extra), extra[0], wide, max(len(kept) - 1, 0)))
+    if missing:
+        warns.append(_missing_fields(len(missing), missing[0], least))
+    return kept, warns
 
 
 FILE_COLUMN = "Kaynak dosya"

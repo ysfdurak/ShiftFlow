@@ -40,7 +40,7 @@ Kaynak dosya hiçbir zaman değiştirilmez. Bir adım hata verirse uygulanmaz ve
 
 | Yöntem | Nasıl |
 |---|---|
-| Excel / CSV | **Dosya aç** (Ctrl+O) veya dosyayı pencereye sürükleyin. Excel'de çalışma sayfasını seçin. |
+| Excel / CSV | **Dosya aç** (Ctrl+O) veya dosyayı pencereye sürükleyin. Excel'de çalışma sayfasını seçin. CSV'de alan sayısı başlıkla tutmayan satırlar uyarıyla bildirilir: fazla alanlı satır alınmaz, eksik alanlı satırın sonu boş kalır; kapanmayan tırnakta dosya okunmaz, satır numarası yazar. |
 | Kopyala-yapıştır | Excel'de hücreleri seçip Ctrl+C, ShiftFlow'da **Yapıştır** (Ctrl+V). |
 | Klasördeki tüm dosyalar | Giriş → **Klasörden…**: klasör ve desen seçin (`toplama_*.xlsx`). Uyan dosyalar alt alta tek kaynak olur, her satıra **Kaynak dosya** sütunu yazılır. Desen kaydedilir: sonraki çalıştırmalarda klasör yeniden taranır, yeni günün dosyası kendiliğinden gelir. Sütunları farklı dosyalar uyarıyla birleştirilir. |
 | Birden fazla kaynak | Yukarıdakileri tekrarlayın; her kaynak ayrı veri kümesi olur. |
@@ -198,7 +198,7 @@ Bir tabloya başka bir tablodan bilgi getirir. Örnek: toplama raporuna personel
 
 Excel'deki DÜŞEYARA'dan farkları:
 - Satır sayısı **asla değişmez**.
-- Büyük/küçük harf ve baştaki/sondaki boşluk fark etmez; `1` ile `1,0` aynı sayılır.
+- Büyük/küçük harf ve baştaki/sondaki boşluk fark etmez; `1` ile `1,0` aynı sayılır. I, İ, ı ve i de tek harf sayılır: `IST-01` ile `ist-01` eşleşir.
 - Bulunamayan satırların sayısı ve örnekleri adım listesinde uyarı olarak görünür.
 - Arama tablosu değişince sonuç kendiliğinden güncellenir.
 - Arama tablosu kullanıldığı sürece silinemez.

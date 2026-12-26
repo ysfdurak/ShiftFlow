@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- **Düzeltme (motor, iki arayüz): bozuk CSV sessizce okunmuyor.** Bir satırın alan sayısı başlıktan fazlaysa (tırnaksız adresin içindeki virgül gibi) sütunlar kayıyor, sona "Sütun N" ekleniyor ve hiçbir uyarı çıkmıyordu. Artık fazla alanlı satırlar alınmaz ve "176 satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır 4 … okunan 654, atlanan 176" uyarısı çıkar; eksik alanlı satırlar alınır ve aynı biçimde bildirilir; kapanmayan tırnak satır numarasıyla hata verir. Test: `tests/test_zor_veri_27_ara.py`.
+- **Düzeltme (motor, iki arayüz): Eşleştir (DÜŞEYARA) I, İ, ı ve i harflerinde de büyük/küçük harf farkını gözetmiyor.** `IST-01` ile `ist-01`, `KIT-3` ile `kit-3` eşleşmiyordu (kılavuz eşleşeceğini söylüyordu). Aynı kural formüldeki aramalarda, ölçütlü işlevlerde, `=` karşılaştırmasında, BUL'da, filtrenin "eşittir / içerir" koşullarında ve "hücrenin tamamını değiştir"de de geçerli. Test: `tests/test_zor_veri_27_ara.py`.
 - **Düzeltme (masaüstü): "Rapor oluştur" düğmesi yarım görünmüyor.** Qt, şeridin köşesindeki düğmeleri sekme yüksekliğine kırpıyordu; yazının altı kesikti. Seçili sekme altı çizgili, dönem ve vardiya kutuları aynı görünümde. Test: `tests/test_ui_view.py`.
 - **Düzeltme (motor, iki arayüz): grafik donmuş başlık satırına binmiyor.** Excel'de bölme çizgisi grafiğin başlığının üstünden geçiyordu; grafik ilk veri satırından başlar. Test: `tests/test_stage2_4.py`.
 - **Düzeltme (İngilizce arayüz):** posta ayarında "at most 20 row" artık "rows".

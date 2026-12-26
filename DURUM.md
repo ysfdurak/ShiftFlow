@@ -10,7 +10,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | **Test** | `pytest` + web derleme + Pyodide uçtan uca test + Excel yazma performans bütçesi + arayüz dili denetimi |
 | **Demo** | https://shiftflow.ysfdurak.com/ |
 | **Yayın** | Tarayıcı demosu Cloudflare; Windows paketi `windows.yml` → GitHub Releases |
-| **Bilinen sınır** | 3.14.0 paketi Windows’ta örnek akışla denendi (15 Aralık 2026); İngilizce arayüz ve gerçek kurum verisi Windows’ta denenmedi. |
+| **Bilinen sınır** | 3.14.0 paketi Windows’ta örnek akışla denendi (15 Aralık 2026); İngilizce arayüz ve gerçek kurum verisi Windows’ta denenmedi. CSV'de alan sayısı başlıktan fazla olan satır alınmaz (uyarıda sayısı ve ilk satır numarası yazar); hangi alanın fazla olduğu bilinemez, dosya düzeltilip yeniden okunmalıdır. Eşleştir ve karşılaştırmalarda I, İ, ı, i tek harf sayılır (`ISI` ile `ısı` ayrılmaz). |
 | **Sonraki adım** | Windows v3.16.0 paketini gerçek kurum verisiyle ve İngilizce arayüzle Windows’ta dene. |
 
 Commit bilgisi bilerek bu tabloda yok: belge kendi commit'ini yazamaz; doğrulanan commit, CI çalıştırmasının özetinde görünür.

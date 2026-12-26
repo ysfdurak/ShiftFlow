@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import parse_dates, to_number, tr_lower, tr_title, tr_upper
+from .values import key_fold, parse_dates, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -525,8 +525,10 @@ def _compare(a, b, op, ctx):
     elif _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
         x, y = ctx.series(ctx.num(a)), ctx.series(ctx.num(b))
     else:
-        x = _text_series(a, ctx.index).map(tr_lower)
-        y = _text_series(b, ctx.index).map(tr_lower)
+        # eşitlikte I/İ/ı/i tek harf (K3); sıralama karşılaştırması Türkçe küçük harfle kalır
+        kucuk = key_fold if op in ("=", "<>") else tr_lower
+        x = _text_series(a, ctx.index).map(kucuk)
+        y = _text_series(b, ctx.index).map(kucuk)
     ops = {"=": lambda: x == y, "<>": lambda: x != y, "<": lambda: x < y, ">": lambda: x > y,
            "<=": lambda: x <= y, ">=": lambda: x >= y}
     res = ops[op]()
@@ -663,7 +665,7 @@ def _col(table, ref, tname, fname):
 
 def _keys(series: pd.Series) -> pd.Series:
     from .values import normalize_key
-    return normalize_key(series).map(lambda k: tr_lower(k) if isinstance(k, str) else k)
+    return normalize_key(series).map(lambda k: key_fold(k) if isinstance(k, str) else k)
 
 
 def _lookup(ctx, value, table, tname, key_col, ret_col, fname, missing=None):
@@ -726,8 +728,8 @@ def _crit_scalar_mask(series: pd.Series, crit) -> pd.Series:
         x, _ = to_number(series)
         res = {"=": x == num, "<>": x != num, ">": x > num, "<": x < num, ">=": x >= num, "<=": x <= num}[op]
         return pd.Series(res, index=series.index).fillna(op == "<>").astype(bool)
-    t = _text_series(series, series.index).map(tr_lower)
-    v = tr_lower(str(val))
+    t = _text_series(series, series.index).map(key_fold)
+    v = key_fold(str(val))
     if any(ch in v for ch in "*?"):
         m = t.map(lambda s: fnmatch.fnmatchcase(s, v))
     else:
@@ -992,7 +994,7 @@ def _find(case_sensitive):
         out = []
         for n, h, st in zip(needle, hay, start):
             if not case_sensitive:
-                n, h = tr_lower(n), tr_lower(h)
+                n, h = key_fold(n), key_fold(h)
             k = h.find(n, int(st) - 1) if pd.notna(st) and st >= 1 else -1
             out.append(float(k + 1) if k >= 0 else np.nan)  # bulunamazsa boş (EĞERHATA ile yakalanır)
         return pd.Series(out, index=ctx.index, dtype=float)
@@ -1130,7 +1132,7 @@ def _groups(ctx, a, i):
     if len(a) <= i:
         return None
     g = ctx.series(a[i])
-    return _text_series(g, ctx.index).map(tr_lower)
+    return _text_series(g, ctx.index).map(key_fold)
 
 
 def _shift(direction):

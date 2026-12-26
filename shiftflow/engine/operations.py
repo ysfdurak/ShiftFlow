@@ -25,6 +25,7 @@ from .values import (
     total_rows,
     is_empty,
     parse_dates,
+    key_fold,
     normalize_key,
     to_number,
     tr_lower,
@@ -117,7 +118,7 @@ def _text(series: pd.Series) -> pd.Series:
             return str(int(v))
         if isinstance(v, pd.Timestamp):
             return v.strftime("%d.%m.%Y")
-        return tr_lower(str(v))
+        return key_fold(str(v))
     return series.map(f)
 
 
@@ -157,7 +158,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
         sym = {"eq": "=", "ne": "<>", "gt": ">", "ge": ">=", "lt": "<", "le": "<="}[op]
         return expression._compare(s, df[other], sym, expression._Ctx(df, label))
     if op in ("contains", "not_contains", "startswith", "endswith"):
-        t, v = _text(s), tr_lower(sval)
+        t, v = _text(s), key_fold(sval)
         if op == "contains":
             return t.str.contains(v, regex=False)
         if op == "not_contains":
@@ -189,7 +190,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
             # Metin eşitliği Eşleştir (DÜŞEYARA) ile aynı kural: büyük/küçük harf ve baştaki/sondaki
             # boşluk fark etmez ('A Blok ' = 'A Blok' = 'a blok'); çok gözlü tarama M21.
             t = _text(s).str.strip()
-            m = t == tr_lower(sval.strip())
+            m = t == key_fold(sval.strip())
             return m if op == "eq" else ~m
         if num_val is None:
             raise TypeMismatchError(f"'{sval}' sayı değil; '{CONDITION_OPS[op]}' karşılaştırması için sayı girin.")
@@ -932,7 +933,7 @@ def _run_replace(inputs, p, label):
     s = out[col]
     if p.get("whole_cell", False):
         key = _text(s)
-        m = key == tr_lower(find)
+        m = key == key_fold(find)
         num = _parse_number_text(str(repl)) if pd.api.types.is_numeric_dtype(s) else None
         out[col] = s.astype(object).where(~m, num if num is not None else repl)
         n = int(m.sum())
@@ -1461,7 +1462,7 @@ def _run_lookup(inputs, p, label):
         if n in df.columns and not p.get("replace", False):
             raise ShiftFlowError(f"'{n}' adlı sütun zaten var. Farklı bir ad verin veya 'üzerine yaz'ı seçin.")
     def nk(series):  # Excel'deki DÜŞEYARA gibi büyük/küçük harf duyarsız, boşluklar kırpılmış
-        return normalize_key(series).map(lambda k: tr_lower(k) if isinstance(k, str) else k)
+        return normalize_key(series).map(lambda k: key_fold(k) if isinstance(k, str) else k)
     lk = pd.Series(list(zip(*[nk(df[a]) for a, _ in keys])), index=df.index) if len(keys) > 1 \
         else nk(df[keys[0][0]])
     rk = pd.Series(list(zip(*[nk(table[b]) for _, b in keys])), index=table.index) if len(keys) > 1 \
