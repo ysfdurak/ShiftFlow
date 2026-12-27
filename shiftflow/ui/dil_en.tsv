@@ -2117,3 +2117,8 @@ Akış geçirilsin mi? Geri al ile dönülür.	Switch the flow? Undo brings it b
 {q}: {n} hücre değişir	{q}: {n} cells change
 {q}: sonuç aynı kalır	{q}: the result stays the same
 Akışın beklediği sütunlar bu dosyada yok: {s}.	The columns the flow expects are not in this file: {s}.
+{q} sütununda {q} hiç geçmiyor; bu koşul satır elemedi.	{q2} does not occur in column {q1}; this condition dropped no rows.
+{q} sütununda {q} hiç geçmiyor; bu koşul hiçbir satırda tutmadı.	{q2} does not occur in column {q1}; this condition matched no rows.
+{q} sütununda {q} hiç geçmiyor; koşul her satırda tuttu.	{q2} does not occur in column {q1}; the condition matched every row.
+{q} sütununda {q} hiç geçmiyor; koşul hiçbir satırda tutmadı.	{q2} does not occur in column {q1}; the condition matched no rows.
+{q} sütununda listedeki {n} değer hiç geçmiyor (örn. {s}).	{n} listed values do not occur in column {q} (e.g. {s}).
