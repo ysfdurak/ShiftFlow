@@ -32,14 +32,17 @@ from .values import (
     fold_equal,
     phone_key,
     phone_keys,
+    phone_note,
     phone_part,
     fold_pairs,
     lower_all,
     skeletons,
     match_keys,
     fold_test,
+    match_note,
     normalize_key,
     reading_version,
+    space_note,
     to_number,
     tr_lower,
     tr_title,
@@ -242,6 +245,24 @@ def _absent(df: pd.DataFrame, cond: dict, mask: pd.Series) -> list[str] | None:
     return [str(value)] if (mask.all() if op == "ne" else not mask.any()) else []
 
 
+def _condition_notes(df, conditions, masks, r, absent=True, column=False):
+    """Koşuldaki değer sütunda hiç geçmiyorsa uyarı, başka yazımla da geçiyorsa not (hiç geçmiyorsa uyarının yerine o yazar)."""
+    for c, x in zip(conditions, masks):
+        op, col, value = c.get("op"), c.get("column"), c.get("value")
+        gone = _absent(df, c, x)
+        if gone is None:
+            continue
+        note = phone_note(df[col], value if op == "in_list" else [str(value)])
+        if note:
+            (r.warnings if gone else r.messages).append(note)
+        elif gone and absent and op == "in_list":
+            r.warnings.append(f"'{col}' sütununda listedeki {_fmt_n(len(gone))} değer hiç geçmiyor (örn. {', '.join(gone[:3])}).")
+        elif gone and absent:
+            v = gone[0]   # column: koşullu sütun, satır elenmez
+            r.warnings.append((f"'{col}' sütununda '{v}' hiç geçmiyor; koşul her satırda tuttu." if op == "ne" else f"'{col}' sütununda '{v}' hiç geçmiyor; koşul hiçbir satırda tutmadı.") if column else
+                              (f"'{col}' sütununda '{v}' hiç geçmiyor; bu koşul satır elemedi." if op == "ne" else f"'{col}' sütununda '{v}' hiç geçmiyor; bu koşul hiçbir satırda tutmadı."))
+
+
 def combined_mask(df, conditions, mode, label, masks=None):
     if not conditions:
         raise ShiftFlowError("En az bir filtre koşulu girin.")
@@ -291,13 +312,7 @@ def _run_filter(inputs, p, label):
                               "karşılaştırıldı.")
     if len(out) == 0:
         r.warnings.append("Filtre sonucunda hiç satır kalmadı. Koşulları kontrol edin.")
-    for c, x in zip(p.get("conditions", []), masks) if len(out) else ():
-        gone, col = _absent(df, c, x), c.get("column")
-        if gone and c["op"] == "in_list":
-            r.warnings.append(f"'{col}' sütununda listedeki {_fmt_n(len(gone))} değer hiç geçmiyor (örn. {', '.join(gone[:3])}).")
-        elif gone:
-            r.warnings.append(f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; bu koşul satır elemedi." if c["op"] == "ne" else
-                              f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; bu koşul hiçbir satırda tutmadı.")
+    _condition_notes(df, p.get("conditions", []), masks, r, absent=len(out) > 0)
     return r
 
 
@@ -473,13 +488,7 @@ def _run_conditional(inputs, p, label):
     r = OpResult(out)
     r.messages.append(f"Koşulu sağlayan satır: {_fmt_n(int(m.sum()))} / {_fmt_n(len(df))}")
     r.warnings.extend(notes)
-    for c, x in zip(p.get("conditions", []), masks):
-        gone, col = _absent(df, c, x), c.get("column")
-        if gone and c["op"] == "in_list":
-            r.warnings.append(f"'{col}' sütununda listedeki {_fmt_n(len(gone))} değer hiç geçmiyor (örn. {', '.join(gone[:3])}).")
-        elif gone:
-            r.warnings.append(f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; koşul her satırda tuttu." if c["op"] == "ne" else
-                              f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; koşul hiçbir satırda tutmadı.")
+    _condition_notes(df, p.get("conditions", []), masks, r, column=True)
     if d1 + d2:
         r.warnings.append("Bazı satırlarda sıfıra bölme oluştu; bu hücreler boş bırakıldı.")
     return r
@@ -999,6 +1008,8 @@ def _run_replace(inputs, p, label):
                 out[col] = conv
     r = OpResult(out)
     r.messages.append(f"{_fmt_n(n)} hücrede değişiklik yapıldı.")
+    if p.get("whole_cell", False) and (note := phone_note(s, [find])):
+        (r.messages if n else r.warnings).append(note)
     if n == 0:
         r.warnings.append(f"'{find}' değeri '{col}' sütununda bulunamadı.")
     return r
@@ -1133,6 +1144,8 @@ def _run_join(inputs, p, label):
     r.messages.append(f"Sonuç: {_fmt_n(len(merged))} satır")
     if any(match_keys(left[a], right[b])[2] for a, b in zip(lk, rk)):
         r.messages.append(ZERO_NOTE)
+    r.messages += [x for a, b in zip(lk, rk) if (x := space_note(left[a], right[b]))]
+    r.warnings += [x for a, b in zip(lk, rk) if d["left_unmatched"] and (x := match_note(*match_keys(left[a], right[b])[:2]))]
     collided = [c for c in right.columns if c in left.columns and c not in rk]
     if collided:
         r.messages.append(f"Aynı isimli sütunlar sağ taraf için '{suffix.strip()}' ekiyle adlandırıldı: {', '.join(collided)}")
@@ -1616,6 +1629,8 @@ def _run_lookup(inputs, p, label):
                           "Türkçe yazımla eşit olan kullanıldı.")
     n_miss = int((~found).sum())
     r.messages.append(f"{_fmt_n(int(found.sum()))} satır eşleşti, {_fmt_n(n_miss)} satır bulunamadı.")
+    r.messages += [x for a, b in keys if (x := space_note(df[a], table[b]))]
+    r.warnings += [x for a, b in zip(lraw, rraw) if n_miss and (x := match_note(a, b))]
     r.messages += late
     if folded:
         names = tab.loc[first, [b for _, b in keys]].astype(str)

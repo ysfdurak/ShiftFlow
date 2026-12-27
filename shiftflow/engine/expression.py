@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import FoldKeys, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, note_letters, old_letters, parse_dates, plain_lower, to_number, tr_lower, tr_title, tr_upper
+from .values import FoldKeys, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, match_note, note_letters, old_letters, parse_dates, phone_note, phone_pair, plain_lower, space_note, text_codes, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -529,6 +529,8 @@ def _equal_text(x, y, a, b) -> pd.Series:
     if isinstance(b, str) or isinstance(a, str):
         s, t, v = (a, x, b) if isinstance(b, str) else (b, y, a)
         return equal_text(s, t, v) if isinstance(s, pd.Series) else fold_equal(t, v)
+    if phone_pair(a, b) if isinstance(a, pd.Series) and isinstance(b, pd.Series) else None:
+        x, y = (k.fillna("") for k in match_keys(a, b)[:2])
     keys, memo = FoldKeys([*x.unique(), *y.unique()]), {}
 
     def same(s, t):
@@ -536,6 +538,13 @@ def _equal_text(x, y, a, b) -> pd.Series:
             memo[(s, t)] = s == t or fold_pair(t) in keys.matches(s)[0]
         return memo[(s, t)]
     return pd.Series([same(s, t) for s, t in zip(x, y)], index=x.index, dtype=bool)
+
+
+def _code_texts(a, b) -> bool:
+    """İki yan da metin ve sütunda baştan sıfırlı kod var: "007" = "7" sayı gibi karşılaştırılınca iki kod birleşirdi (K3)."""
+    sides = [v for v in (a, b) if isinstance(v, pd.Series)]
+    return bool(sides) and all(isinstance(v, str) or isinstance(v, pd.Series) and not pd.api.types.is_numeric_dtype(v) for v in (a, b)) \
+        and any(text_codes(v) for v in sides)
 
 
 def _compare(a, b, op, ctx):
@@ -546,12 +555,15 @@ def _compare(a, b, op, ctx):
         if isinstance(y, str):
             y = parse_dates(y)
         x, y = ctx.series(x), ctx.series(y)
-    elif _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
+    elif not (op in ("=", "<>") and _code_texts(a, b)) and _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
         x, y = ctx.series(ctx.num(a)), ctx.series(ctx.num(b))
     else:
         x, y = _text_series(a, ctx.index), _text_series(b, ctx.index)
         if op in ("=", "<>"):  # eşitlikte Türkçe ya da düz küçültme (K3); sıralama Türkçe küçük harfle kalır
             eq = _equal_text(x, y, a, b)
+            col, value = (a, b) if isinstance(b, str) else (b, a)
+            if isinstance(col, pd.Series) and isinstance(value, str) and (note := phone_note(col, [value])):
+                ctx.note(note)
             return eq if op == "=" else ~eq
         x, y = x.map(tr_lower), y.map(tr_lower)
     ops = {"=": lambda: x == y, "<>": lambda: x != y, "<": lambda: x < y, ">": lambda: x > y,
@@ -700,6 +712,8 @@ def _lookup(ctx, value, table, tname, key_col, ret_col, fname, missing=None):
     tr = pd.Series([None if v is None else k[0] for v, k in zip(raw, fold_pairs([v or "" for v in raw]))], index=raw.index, dtype=object)
     if zero:
         ctx.note(f"{fname}: "+"Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden karşılaştırıldı.")
+    if note := match_note(lk, raw) or space_note(ctx.series(value), table[key_col]):
+        ctx.note(f"{fname}: {note}")
     dup = int(tr[valid].duplicated().sum())
     if dup:
         ctx.note(f"{fname}: '{tname}' tablosunda '{key_col}' değerlerinden {dup} tanesi tekrar ediyor; ilk bulunan kullanıldı.")
@@ -779,6 +793,8 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
         if isinstance(crit, pd.Series):
             row_pairs.append((col, crit))
         else:
+            if isinstance(crit, str) and (note := phone_note(t[col], [crit])):
+                ctx.note(f"{fname}: {note}")
             minus: list = []
             t = t[_crit_scalar_mask(t[col], crit, minus).to_numpy()]
             if minus and col != value_col:
@@ -801,6 +817,9 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
     # Tablo yazıma göre gruplanır (Türkçe ve düz okuma); satırdaki değer ona eşit bütün yazımların sonucunu alır (K3)
     matched = [match_keys(t[c], ctx.series(v)) for c, v in row_pairs]
     raws, wanted = [m[0] for m in matched], [m[1] for m in matched]
+    for r, w, (c, v) in zip(raws, wanted, row_pairs):
+        if note := match_note(w, r) or space_note(ctx.series(v), t[c]):
+            ctx.note(f"{fname}: {note}")
     g = pd.DataFrame({f"k{i}": r.map(lambda k: "\u0001".join(fold_pair(k)) if isinstance(k, str) else None).to_numpy()
                       for i, r in enumerate(raws)})
     if vals is not None:

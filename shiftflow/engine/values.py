@@ -690,28 +690,31 @@ def was_number(series: pd.Series) -> bool:
         and all(_parse_number_text(v) is not None for v in vals)
 
 
-# Türkiye telefonu: "0532 519 94 87", "+90 (532) 519-94-87", "5325199487" aynı numaradır. Yazım farkı yalnız telefon olduğu anlaşılan
-# sütunda gözetilmez; "007" ile "7" gibi kodlar ayrı kalır.
+# Türkiye telefonu: "0532 519 94 87", "+90 (532) 519-94-87", "5325199487" aynı numaradır. Yazım farkı yalnız başlığı telefon diyen ve
+# değerleri telefon olan sütunda gözetilmez. "0322-408-1623" ile "322-408-1623" cari kodunda iki ayrı kayıttır: başlık telefon demiyorsa
+# birleştirilmez, söylenir (phone_note).
 _PHONE_SEP = re.compile(r"[\s().\-]")
-_PHONE = re.compile(r"(?:\+90|0090|90|0)?([2-58]\d{9})")
-_PHONE_NAME = re.compile(r"\b(?:tel|telefon\w*|gsm\w*|cep|phone|mobile|faks|fax)\b")
+_PHONE = re.compile(r"(?:\+90|0090|90|0)?([2-58][0-9]{9})")
+_PHONE_EXT = re.compile(r"\s*(?:/|\b(?:dahili|dah|ext|extension)\b\.?)\s*:?\s*([0-9]{1,6})\s*$", re.I)
+_PHONE_NAME = re.compile(r"\b(?:tel|telefon\w*|telephone\w*|gsm\w*|cep|(?:cell|mobile)?phones?|cell|mobile|faks\w*|fax)(?:\b|(?=[0-9]))")
+_CODE_NAME = re.compile(r"kod|code|ürün|product|\b(?:stok|stock|cari|sicil)")
 
 
 def phone_key(text: str) -> str | None:
-    """Telefonun alan koduyla on hanesi ("5325199487"); telefon değilse None."""
-    m = _PHONE.fullmatch(_PHONE_SEP.sub("", text))
-    return m.group(1) if m else None
+    """Telefonun alan koduyla on hanesi ("5325199487"), dahilisi varsa ekiyle ("2125729096/189"); telefon değilse None."""
+    ext = _PHONE_EXT.search(text)
+    m = _PHONE.fullmatch(_PHONE_SEP.sub("", text[:ext.start()] if ext else text))
+    return m and (m.group(1) + "/" + ext.group(1) if ext else m.group(1))
 
 
-def phone_keys(series: pd.Series) -> dict[str, str] | None:
-    """Sütun telefonsa {yazım: phone_key}, değilse None. Rakam taşıyan yazımların en az %90'ı telefon olmalı; ayrıca ya sütunun adı telefon
-    demeli ya da en az biri 0, + ya da ( ile başlayıp boşluk, parantez, tire ya da + ile yazılmış olmalı ("05325199487" ve "450-012-3456" koddan
-    ayırt edilemez).
-    Eski okumalı akışta hep None: kayıtlı akışın sonucu değişmez."""
-    if _reading.get() < 2 or pd.api.types.is_bool_dtype(series) or pd.api.types.is_datetime64_any_dtype(series) or pd.api.types.is_float_dtype(series):
-        return None
-    named = _PHONE_NAME.search(tr_lower(str(series.name if series.name is not None else "")).replace("_", " ")) is not None
-    if pd.api.types.is_numeric_dtype(series) and not named:
+def _header(series: pd.Series) -> str:
+    name = str(series.name if series.name is not None else "").replace("_", " ")
+    return tr_lower(re.sub(r"(?<=[a-zçğıöşü])(?=[A-ZÇĞİÖŞÜ])", " ", name)).replace("ı", "i")   # "MOBILE", "TelNo"
+
+
+def _phone_values(series: pd.Series) -> dict[str, str] | None:
+    """{yazım: phone_key}; rakam taşıyan yazımların en az %90'ı telefon değilse None."""
+    if pd.api.types.is_bool_dtype(series) or pd.api.types.is_datetime64_any_dtype(series) or pd.api.types.is_float_dtype(series):
         return None
     seen = [v if type(v) is str else str(v) for v in series.dropna().unique().tolist()]
     out: dict[str, str] = {}
@@ -721,7 +724,25 @@ def phone_keys(series: pd.Series) -> dict[str, str] | None:
         if len(found) * 10 < len(with_digits) * 9:
             return None
         out.update(found)
-    return out if out and (named or any(v.strip()[0] in "0+(" and not v.strip().isdigit() for v in out)) else None
+    return out or None
+
+
+def phone_keys(series: pd.Series) -> dict[str, str] | None:
+    """Sütun telefonsa {yazım: phone_key}, değilse None: başlık telefon demeli, kod dememeli ("Tel Kodu") ve değerler telefon olmalı.
+    Eski okumalı akışta hep None: kayıtlı akışın sonucu değişmez."""
+    if _reading.get() < 2 or _CODE_NAME.search(h := _header(series)) or not _PHONE_NAME.search(h):
+        return None
+    return _phone_values(series)
+
+
+def phone_pair(left: pd.Series, right: pd.Series) -> tuple[dict, dict] | None:
+    """Eşleştirmenin iki sütunu da telefonsa yazımları. Birinin başlığı telefon diyorsa ötekinin ("No") değerlerinin telefon olması ve
+    başlığının kod dememesi yeter."""
+    a, b = phone_keys(left), phone_keys(right)
+    if not a and not b or any(_CODE_NAME.search(_header(s)) for s in (left, right)):
+        return None
+    a, b = a or _phone_values(left), b or _phone_values(right)
+    return (a, b) if a and b else None
 
 
 def equal_text(series: pd.Series, texts: pd.Series, value: str) -> pd.Series:
@@ -738,8 +759,57 @@ def phone_part(series: pd.Series, texts: pd.Series, value: str, op: str) -> pd.S
     phones = phone_keys(series) if len(q) >= 3 and q.isdigit() else None
     if not phones:
         return None
-    test = {"startswith": lambda k: k.startswith(q) or ("0" + k).startswith(q), "endswith": lambda k: ("0" + k).endswith(q)}.get(op, lambda k: q in "0" + k)
+    test = {"startswith": lambda k: k.startswith(q) or ("0" + k).startswith(q), "endswith": lambda k: ("0" + k).endswith(q)}.get(op, lambda k: q in "0" + k[:10])
     return texts.isin([v for v, k in phones.items() if test(k)])
+
+
+def phone_note(series: pd.Series, wanted) -> str | None:
+    """Telefon sayılmayan sütunda `wanted` numaraları başka yazımla da geçiyorsa o satırların sayısı ve bir örneği; yoksa None."""
+    if _reading.get() < 2 or pd.api.types.is_float_dtype(series) or pd.api.types.is_datetime64_any_dtype(series) or phone_keys(series):
+        return None
+    asked: dict[str, set] = {}
+    for v in wanted:
+        if isinstance(v, str) and (k := phone_key(v)):
+            asked.setdefault(k, set()).add(v.strip())
+    if not asked:
+        return None
+    other = {v for v in series.dropna().unique().tolist() if (k := phone_key(str(v))) in asked and str(v).strip() not in asked[k]}
+    if not other:
+        return None
+    hit = series[series.isin(other)]
+    return f"{len(hit)} satırda aynı numara başka yazılmış: {str(hit.iloc[0]).strip()}"
+
+
+def match_note(left: pd.Series, right: pd.Series) -> str | None:
+    """Eşleşmeyen sol anahtarlardan (match_keys çıktısı) numarası sağda başka yazımla bulunanların sayısı ve bir örneği; yoksa None."""
+    if _reading.get() < 2:
+        return None
+    known = set(right.dropna().unique())
+    lost = {v: k for v in left.dropna().unique() if v not in known and (k := phone_key(v))}
+    same = {k for v in known if (k := phone_key(v))} if lost else set()
+    hit = left[left.isin([v for v, k in lost.items() if k in same])]
+    return f"{len(hit)} satırda aynı numara başka yazılmış: {hit.iloc[0]}" if len(hit) else None
+
+
+def space_note(left: pd.Series, right: pd.Series) -> str | None:
+    """Telefon demeyen iki metin sütununda yalnız boşluğu farklı yazıldığı hâlde eşleşen baştan sıfırlı kodların sayısı ve bir örneği; yoksa None."""
+    if _reading.get() < 2 or any(pd.api.types.is_numeric_dtype(s) for s in (left, right)):
+        return None
+    a, b = normalize_key(left), normalize_key(right)
+    known = set(b.dropna().unique())
+    bare = {v: re.sub(r"\s", "", v) for v in a.dropna().unique() if v not in known and v[:1] in "0+" and ZERO_CODE.fullmatch(v)}
+    if not bare or phone_pair(left, right):
+        return None
+    there = {re.sub(r"\s", "", v) for v in known if v[:1] in "0+" and ZERO_CODE.fullmatch(v)}
+    hit = a[a.isin([v for v, c in bare.items() if c in there])]
+    return f"{len(hit)} satırda aynı numara başka yazılmış: {hit.iloc[0]}" if len(hit) else None
+
+
+def text_codes(series) -> bool:
+    """Metin sütununda baştan sıfırlı ya da "+"lı kod var mı: "0322 408 16 23" ile "322 408 16 23" sayı gibi karşılaştırılmaz."""
+    if _reading.get() < 2 or pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series):
+        return False
+    return _has_zero_code(pd.Series([v.strip() for v in series.dropna().unique() if isinstance(v, str)], dtype=object))
 
 
 MOSTLY_DATES = 0.8  # dolu hücrelerin en az bu kadarı tarihse sütun tarih kalır, kalanlar bildirilir
@@ -906,19 +976,20 @@ def normalize_key(series: pd.Series) -> pd.Series:
 def match_keys(left: pd.Series, right: pd.Series) -> tuple[pd.Series, pd.Series, bool]:
     """İki tablonun anahtar sütunları, birbiriyle karşılaştırılacak hâlde: (sol, sağ, baştaki sıfır gözetilmedi mi).
 
-    Aynı telefonun boşlukları farklı yazılmış olabilir: "0532 676 39 86" = "0532 6763986" = "05326763986". Öteki sütun sayıysa
+    Telefon sütunlarında (phone_pair) "0532 676 39 86" = "0532 6763986" = "5326763986". Öteki sütunlarda baştan sıfırlı kodun yalnız
+    boşluğu gözetilmez, sıfırı kalır ("0532 676 39 86" = "05326763986"); bu da söylenir (space_note). Öteki sütun sayıysa
     (baştaki sıfır orada zaten yok) boşluklu ya da "+"lı kod sıfırsız karşılaştırılır; çağıran bunu kullanıcıya söyler."""
     if _reading.get() < 2:
         return normalize_key(left), normalize_key(right), False
     out, zero = [], False
-    phone = any(not pd.api.types.is_numeric_dtype(s) and phone_keys(s) for s in (left, right))
+    pair = phone_pair(left, right)
     for s, other in ((left, right), (right, left)):
         k = normalize_key(s)
-        if phone and not (pd.api.types.is_numeric_dtype(s) or pd.api.types.is_datetime64_any_dtype(s)):
-            tel = {v: t for v in k.dropna().unique() if (t := phone_key(v))}
+        if pair and not pd.api.types.is_numeric_dtype(s):
+            tel = {v.strip(): t for v, t in pair[len(out)].items()}
             zero = zero or pd.api.types.is_numeric_dtype(other) and any(v != t for v, t in tel.items())
             k = pd.Series([tel.get(v, v) for v in k], index=k.index, dtype=object)
-        if not pd.api.types.is_numeric_dtype(s):
+        elif not pd.api.types.is_numeric_dtype(s):
             codes = {v: re.sub(r"\s", "", v) for v in k.dropna().unique() if v[:1] in "0+" and not v.isdigit() and ZERO_CODE.fullmatch(v)}
             if codes and pd.api.types.is_numeric_dtype(other):
                 codes, zero = {v: str(int(c)) for v, c in codes.items()}, True

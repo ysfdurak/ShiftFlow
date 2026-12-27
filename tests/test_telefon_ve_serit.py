@@ -48,13 +48,16 @@ def test_kod_sutununda_sifir_ve_bosluk_esitlenmez():
 def test_degeri_hic_gecmeyen_esit_degil_soylenir():
     df = _sutun(["05325199487", "05331112233"], "Parça")
     adlar, r = _suz(df, "ne", "5325199487", "Parça")
-    assert adlar == ["K0", "K1"] and r.warnings == ["'Parça' sütununda '5325199487' hiç geçmiyor; bu koşul satır elemedi."]
+    assert adlar == ["K0", "K1"] and r.warnings == ["1 satırda aynı numara başka yazılmış: 05325199487"]
+    assert _suz(df, "ne", "5325199480", "Parça")[1].warnings == ["'Parça' sütununda '5325199480' hiç geçmiyor; bu koşul satır elemedi."]
     assert not _suz(df, "ne", "05325199487", "Parça")[1].warnings
     r = _suz(df, "in_list", ["05325199487", "5331112233"], "Parça")[1]
-    assert r.warnings == ["'Parça' sütununda listedeki 1 değer hiç geçmiyor (örn. 5331112233)."]
-    r = ops.REGISTRY["conditional"].run([df], {"name": "X", "conditions": [{"column": "Parça", "op": "eq", "value": "5325199487"}],
+    assert r.warnings == ["1 satırda aynı numara başka yazılmış: 05331112233"]
+    r = _suz(df, "in_list", ["05325199487", "5331112230"], "Parça")[1]
+    assert r.warnings == ["'Parça' sütununda listedeki 1 değer hiç geçmiyor (örn. 5331112230)."]
+    r = ops.REGISTRY["conditional"].run([df], {"name": "X", "conditions": [{"column": "Parça", "op": "eq", "value": "5325199480"}],
                                                "then": '"E"', "else": '"H"'}, "Koşullu")
-    assert r.warnings == ["'Parça' sütununda '5325199487' hiç geçmiyor; koşul hiçbir satırda tutmadı."]
+    assert r.warnings == ["'Parça' sütununda '5325199480' hiç geçmiyor; koşul hiçbir satırda tutmadı."]
 
 
 def test_telefon_kosullu_sutunda_formulde_ve_eslestirmede():
@@ -139,3 +142,68 @@ def test_hizli_birinci_okuma_ayrintili_yolla_aynidir(monkeypatch):
 def test_telefona_benzeyen_kod_sutunu_telefon_sayilmaz(ad, degerler):
     from shiftflow.engine.values import phone_keys
     assert phone_keys(pd.Series(degerler, name=ad)) is None
+
+
+@pytest.mark.parametrize("ad, telefon", [("Telefon", True), ("Tel No", True), ("Müşteri Tel.", True), ("GSM", True), ("CEP NO", True), ("Faks", True),
+                                         ("Mobile Phone", True), ("MOBILE", True), ("CellPhone", True), ("cell", True), ("Fax", True), ("TelNo", True), ("telefon_2", True),
+                                         ("Tel Kodu", False), ("Phone Code", False), ("Cari Telefon", False), ("Stok Tel", False), ("Sicil Tel", False), ("Ürün Tel", False),
+                                         ("İletişim", False), ("Numara", False), ("Teslim", False), ("Telef", False)])
+def test_yalniz_basligi_telefon_diyen_sutunda_birlesir(ad, telefon):
+    from shiftflow.engine.values import phone_keys
+    s = pd.Series(["0532 519 94 87", "0533-111-2233"], name=ad)
+    assert (phone_keys(s) is not None) == telefon
+    assert phone_keys(pd.Series(["Çelik", "3,5 mm", "12"], name=ad)) is None
+
+
+@pytest.mark.parametrize("ad, a, b", [("Cari Kodu", "0322-408-1623", "322-408-1623"), ("Stok Kodu", "(0352) 6233596", "(352) 6233596"),
+                                      ("Tel Kodu", "03274609287", "3274609287"), ("Belge No", "0453 473 6337", "453 473 6337")])
+def test_telefon_demeyen_sutunda_iki_kayit_ayri_kalir_ve_soylenir(ad, a, b):
+    df, ne = _sutun([a, b, b, "0240-111-2222" if "-" in a else a[:-1] + "0"], ad), f"2 satırda aynı numara başka yazılmış: {b}"
+    adlar, r = _suz(df, "eq", a, ad)
+    assert adlar == ["K0"] and r.messages[-1] == ne
+    adlar, r = _suz(df, "ne", a, ad)
+    assert adlar == ["K1", "K2", "K3"] and r.messages[-1] == ne
+    adlar, r = _suz(df, "in_list", [a], ad)
+    assert adlar == ["K0"] and r.messages[-1] == ne
+    notlar = ops.REGISTRY["calc"].run([df], {"name": "X", "formula": f'EĞER([{ad}] = "{a}"; 1; 0)'}, "Hesapla")
+    assert notlar.df["X"].tolist() == [1, 0, 0, 0] and notlar.warnings == [ne]
+    t = pd.DataFrame({"No": [a], "S": [1]})
+    r = ops.REGISTRY["lookup"].run([df, t], {"table": "T", "keys": [[ad, "No"]], "columns": [{"column": "S", "as": "S"}], "if_missing": "yok"}, "Eşleştir")
+    assert r.df["S"].tolist() == [1, "yok", "yok", "yok"] and ne in r.warnings
+    r = ops.REGISTRY["join"].run([df, t], {"left_keys": [ad], "right_keys": ["No"], "how": "inner", "right_label": "T"}, "Birleştir")
+    assert len(r.df) == 1 and ne in r.warnings
+
+
+def test_icerir_tirenin_ustunden_yalniz_telefonda_atlar():
+    v = ["0240-111-2222", "0432-407-1379"]
+    assert _suz(_sutun(v, "Cari Kodu"), "contains", "240", "Cari Kodu")[0] == ["K0"]
+    assert _suz(_sutun(v, "Telefon"), "contains", "240", "Telefon")[0] == ["K0", "K1"]
+
+
+def test_dahili_numara_telefonu_kapatmaz_ve_ayri_kalir():
+    v = ["0212 572 90 96 / 189", "0212 572 90 96 dahili 12", "0212 572 90 96", "02125729096 ext. 189", "0212 572 90 97 / 5"]
+    df = _sutun(v, "Telefon")
+    assert _suz(df, "eq", "2125729096", "Telefon")[0] == ["K2"]
+    assert _suz(df, "eq", "0212 5729096 / 189", "Telefon")[0] == ["K0", "K3"]
+    assert _suz(df, "ne", "02125729096 dahili 12", "Telefon")[0] == ["K0", "K2", "K3", "K4"]
+    assert _suz(df, "contains", "5729096", "Telefon")[0] == ["K0", "K1", "K2", "K3"]
+    t = pd.DataFrame({"Tel": ["2125729096", "+90 212 572 90 96 / 12"], "S": [1, 2]})
+    r = ops.REGISTRY["lookup"].run([df, t], {"table": "T", "keys": [["Telefon", "Tel"]], "columns": [{"column": "S", "as": "S"}], "if_missing": "yok"}, "Eşleştir")
+    assert r.df["S"].tolist() == ["yok", 2, 1, "yok", "yok"]
+
+
+def test_notun_ingilizcesi():
+    from shiftflow.ui import dil
+    eski = dil.LANG
+    try:
+        dil.set_language("en")
+        assert dil.T("3 satırda aynı numara başka yazılmış: 0532 519 94 87") == "The same number is written differently in 3 rows: 0532 519 94 87"
+    finally:
+        dil.set_language(eski)
+
+
+def test_telefon_demeyen_anahtarda_yalniz_bosluk_farki_eslesir_ve_soylenir():
+    a, b = pd.DataFrame({"K": ["0532 676 39 86", "0216 444 01 23"]}), pd.DataFrame({"K2": ["05326763986", "216 444 01 23"], "S": [1, 2]})
+    r = ops.REGISTRY["lookup"].run([a, b], {"table": "T", "keys": [["K", "K2"]], "columns": [{"column": "S", "as": "S"}], "if_missing": "yok"}, "Eşleştir")
+    assert r.df["S"].tolist() == [1, "yok"]
+    assert "1 satırda aynı numara başka yazılmış: 0532 676 39 86" in r.messages and "1 satırda aynı numara başka yazılmış: 02164440123" in r.warnings

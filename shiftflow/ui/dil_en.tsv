@@ -2125,3 +2125,4 @@ Akışın beklediği sütunlar bu dosyada yok: {s}.	The columns the flow expects
 {q} sütununda {q} hiç geçmiyor; koşul her satırda tuttu.	{q2} does not occur in column {q1}; the condition matched every row.
 {q} sütununda {q} hiç geçmiyor; koşul hiçbir satırda tutmadı.	{q2} does not occur in column {q1}; the condition matched no rows.
 {q} sütununda listedeki {n} değer hiç geçmiyor (örn. {s}).	{n} listed values do not occur in column {q} (e.g. {s}).
+{n} satırda aynı numara başka yazılmış: {s}	The same number is written differently in {n} rows: {s}
