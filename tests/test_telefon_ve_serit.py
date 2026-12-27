@@ -147,7 +147,8 @@ def test_telefona_benzeyen_kod_sutunu_telefon_sayilmaz(ad, degerler):
 @pytest.mark.parametrize("ad, telefon", [("Telefon", True), ("Tel No", True), ("Müşteri Tel.", True), ("GSM", True), ("CEP NO", True), ("Faks", True),
                                          ("Mobile Phone", True), ("MOBILE", True), ("CellPhone", True), ("cell", True), ("Fax", True), ("TelNo", True), ("telefon_2", True),
                                          ("Tel Kodu", False), ("Phone Code", False), ("Cari Telefon", False), ("Stok Tel", False), ("Sicil Tel", False), ("Ürün Tel", False),
-                                         ("İletişim", False), ("Numara", False), ("Teslim", False), ("Telef", False)])
+                                         ("İletişim", True), ("İLETİŞİM NO", True), ("İrtibat", True), ("Contact", True), ("İletişim Kodu", False), ("Cari İletişim", False),
+                                         ("Contact Code", False), ("Numara", False), ("Teslim", False), ("Telef", False)])
 def test_yalniz_basligi_telefon_diyen_sutunda_birlesir(ad, telefon):
     from shiftflow.engine.values import phone_keys
     s = pd.Series(["0532 519 94 87", "0533-111-2233"], name=ad)
@@ -207,3 +208,12 @@ def test_telefon_demeyen_anahtarda_yalniz_bosluk_farki_eslesir_ve_soylenir():
     r = ops.REGISTRY["lookup"].run([a, b], {"table": "T", "keys": [["K", "K2"]], "columns": [{"column": "S", "as": "S"}], "if_missing": "yok"}, "Eşleştir")
     assert r.df["S"].tolist() == [1, "yok"]
     assert "1 satırda aynı numara başka yazılmış: 0532 676 39 86" in r.messages and "1 satırda aynı numara başka yazılmış: 02164440123" in r.warnings
+
+
+def test_iletisim_sutunu_yalniz_degerleri_telefonsa_birlesir():
+    from shiftflow.engine.values import phone_keys
+    tel = [f"0532 519 94 {i} / {i}" for i in range(10, 19)]
+    assert phone_keys(pd.Series([*tel, "a@b.com", None, " "], name="İletişim")) is not None      # 10 dolu değerin 9'u
+    assert phone_keys(pd.Series([*tel[:8], "a@b.com"], name="İletişim")) is None                  # 9 dolu değerin 8'i
+    assert phone_keys(pd.Series([*tel[:8], "a@b.com"], name="Telefon")) is not None
+    assert phone_keys(pd.Series(["0532-519-9487", "2026/00011", "12"], name="Contact")) is None

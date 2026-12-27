@@ -697,6 +697,8 @@ _PHONE_SEP = re.compile(r"[\s().\-]")
 _PHONE = re.compile(r"(?:\+90|0090|90|0)?([2-58][0-9]{9})")
 _PHONE_EXT = re.compile(r"\s*(?:/|\b(?:dahili|dah|ext|extension)\b\.?)\s*:?\s*([0-9]{1,6})\s*$", re.I)
 _PHONE_NAME = re.compile(r"\b(?:tel|telefon\w*|telephone\w*|gsm\w*|cep|(?:cell|mobile)?phones?|cell|mobile|faks\w*|fax)(?:\b|(?=[0-9]))")
+# Telefon da e-posta da taşıyabilen başlık: dolu hücrelerin (yalnız rakamlıların değil) en az %90'ı telefon olmalı
+_CONTACT_NAME = re.compile(r"\b(?:iletişim|irtibat|contact)")
 _CODE_NAME = re.compile(r"kod|code|ürün|product|\b(?:stok|stock|cari|sicil)")
 
 
@@ -730,9 +732,12 @@ def _phone_values(series: pd.Series) -> dict[str, str] | None:
 def phone_keys(series: pd.Series) -> dict[str, str] | None:
     """Sütun telefonsa {yazım: phone_key}, değilse None: başlık telefon demeli, kod dememeli ("Tel Kodu") ve değerler telefon olmalı.
     Eski okumalı akışta hep None: kayıtlı akışın sonucu değişmez."""
-    if _reading.get() < 2 or _CODE_NAME.search(h := _header(series)) or not _PHONE_NAME.search(h):
+    if _reading.get() < 2 or _CODE_NAME.search(h := _header(series)):
         return None
-    return _phone_values(series)
+    if _PHONE_NAME.search(h):
+        return _phone_values(series)
+    phones = _phone_values(series) if _CONTACT_NAME.search(h) else None
+    return phones if phones and series.astype(str).isin(phones).sum() * 10 >= (~is_empty(series)).sum() * 9 else None
 
 
 def phone_pair(left: pd.Series, right: pd.Series) -> tuple[dict, dict] | None:
