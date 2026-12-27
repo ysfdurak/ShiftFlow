@@ -8,8 +8,8 @@ import pathlib
 import pandas as pd
 import pytest
 
-from shiftflow.engine import expression, operations
-from shiftflow.engine.values import to_number, use_reading
+from shiftflow.engine import expression, io as sio, operations, session
+from shiftflow.engine.values import minus_cells, to_number, use_reading
 from shiftflow.ui import dil
 
 HERE = pathlib.Path(__file__).parent
@@ -86,3 +86,74 @@ def test_old_flow_keeps_its_result_and_says_what_it_skips():
         result = operations._run_convert([frame], {"column": "Tutar", "to": "number"}, "")
         assert result.df["Tutar"].isna().sum() == 2
     assert table('TABLOTOPLA("T";"Tutar")', frame)[0] == 400
+
+
+IADE = pd.DataFrame({"Kod": list("ABCDEF"), "Tutar": ["1000", "\u2212250", "250-", "(100)", "(-50)", "-"]}, dtype=object)
+
+
+def filtered(frame):
+    result = operations._run_filter([frame], {"conditions": [{"column": "Tutar", "op": "lt", "value": "0"}]}, "")
+    return result.df["Kod"].tolist(), result.messages
+
+
+def test_criteria_and_filter_read_the_same_values_as_the_total():
+    assert table('TABLOTOPLA("T";"Tutar")', IADE) == (350, ["TABLOTOPLA: 'Tutar' sütununda 3 değer eksi okundu ('\u2212250' gibi)."])
+    assert table('ETOPLA("T";"Tutar";"<0";"Tutar")', IADE)[0] == -650
+    count, notes = table('EĞERSAY("T";"Tutar";"<0")', IADE)
+    assert (count, notes) == (4, ["EĞERSAY: 'Tutar' sütununda 3 değer eksi okundu ('\u2212250' gibi)."])
+    kept, messages = filtered(IADE)
+    assert kept == ["B", "C", "D", "E"] and "'Tutar' sütununda 3 değer eksi okundu ('\u2212250' gibi)." in messages
+
+
+def test_old_flow_criteria_and_filter_do_not_change():
+    with use_reading(1):
+        assert table('ETOPLA("T";"Tutar";"<0";"Tutar")', IADE)[0] == -100
+        assert table('EĞERSAY("T";"Tutar";"<0")', IADE) == (1, [])
+        assert filtered(IADE)[0] == ["D"]
+
+
+@pytest.mark.parametrize("dash", SPELL["bos"])
+def test_lone_dash_is_an_empty_cell(dash):
+    frame = pd.DataFrame({"Tutar": ["5", dash, "7"]}, dtype=object)
+    assert table('TABLOTOPLA("T";"Tutar")', frame) == (12, [])
+    assert operations._run_convert([frame], {"column": "Tutar", "to": "number"}, "").warnings == []
+
+
+def test_code_columns_are_not_reported_as_minus():
+    assert minus_cells(pd.Series(["A-", "B-", "250-", "X9", "K1"], dtype=object)) == []
+    assert minus_cells(pd.Series(["10-20", "0212-250", "5", "6"], dtype=object)) == []
+    assert minus_cells(IADE["Tutar"]) == ["\u2212250", "250-", "(-50)"]
+
+
+def _old_flow(tmp_path):
+    data = tmp_path / "m.csv"
+    data.write_text("Kod;Tutar\nA;1000\nB;\u2212250\nC;250-\nD;(100)\n", encoding="utf-8-sig")
+    s = session.Session()
+    s.add_source("M", sio.read_source(str(data)))
+    s.add_step("M", "filter", {"conditions": [{"column": "Tutar", "op": "lt", "value": "0"}]})
+    path = tmp_path / "eski.json"
+    s.save_workflow(str(path))
+    flow = json.loads(path.read_text(encoding="utf-8"))
+    flow.pop("reading")
+    path.write_text(json.dumps(flow), encoding="utf-8")
+    s = session.Session()
+    s.load_workflow(str(path))
+    s.bind_source("M", sio.read_source(str(data)))
+    return s
+
+
+def test_old_flow_strip_preview_switch_and_undo(tmp_path):
+    s = _old_flow(tmp_path)
+    assert s.workflow.reading == 1 and s.result("M")["Kod"].tolist() == ["D"]
+    assert s.reading_notice() == {"note": session.READING_NOTE_MINUS, "about": session.READING_ABOUT_MINUS}
+    lines = session.reading_lines(s.preview_reading())
+    assert lines == ["M › Tutar: \u2212250 → -250", "'M': 1 satır yerine 3 satır"]
+    dil.set_language("en")
+    try:
+        assert "minus" in dil.T(s.reading_notice()["note"]) and "minus" in dil.T(s.reading_notice()["about"])
+    finally:
+        dil.set_language("tr")
+    s.update_reading()
+    assert s.result("M")["Kod"].tolist() == ["B", "C", "D"] and s.reading_notice() == {}
+    s.undo()
+    assert s.result("M")["Kod"].tolist() == ["D"] and s.reading_notice()

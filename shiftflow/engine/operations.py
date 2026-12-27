@@ -25,6 +25,7 @@ from .values import (
     sum_rows,
     total_rows,
     is_empty,
+    minus_cells,
     parse_dates,
     FoldKeys,
     fold_equal,
@@ -34,6 +35,7 @@ from .values import (
     match_keys,
     fold_test,
     normalize_key,
+    reading_version,
     to_number,
     tr_lower,
     tr_title,
@@ -201,7 +203,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
         if numeric_col:
             left = s.astype(float)
         else:
-            left, bad = to_number(s)
+            left, bad = to_number(s, minus=[])
             if left.notna().sum() == 0:
                 raise TypeMismatchError(
                     f"'{col}' sütunu sayı içermiyor; '{CONDITION_OPS[op]}' karşılaştırması yapılamaz."
@@ -246,6 +248,8 @@ def _run_filter(inputs, p, label):
     r.messages.append(f"{_fmt_n(removed)} satır elendi, {_fmt_n(len(out))} satır kaldı.")
     for c in p.get("conditions", []):
         col = c.get("column")
+        if c.get("op") in ("gt", "ge", "lt", "le") and col in df.columns and reading_version() >= 2 and (seen := minus_cells(df[col])):
+            r.messages.append(f"'{col}' sütununda {_fmt_n(len(seen))} değer eksi okundu ('{seen[0]}' gibi).")
         rel = relative_date(c.get("value", "")) if c.get("op") not in NO_VALUE_OPS | {"in_list"} else None
         if rel is not None and col in df.columns and pd.api.types.is_datetime64_any_dtype(df[col]):
             r.messages.append(f"'{c.get('value')}' bugünkü çalıştırmada {rel:%d.%m.%Y} demek.")
@@ -668,7 +672,7 @@ def _check_one(df, c, tables, params, label):
             raise ShiftFlowError("En az satır sayısı için bir sayı yazın.") from exc
         return len(df) >= want, f"En az {_fmt_n(want)} satır: {_fmt_n(len(df))} satır var"
     if kind == "range":
-        x, _ = to_number(df[col])
+        x, _ = to_number(df[col], minus=[])
         lo, hi = _bound(c.get("min"), params), _bound(c.get("max"), params)
         if lo is not None and hi is not None and lo > hi:
             # 10 – 5 aralığı bütün satırları "dışında" sayıyordu (M75).

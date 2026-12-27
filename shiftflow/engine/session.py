@@ -27,7 +27,7 @@ from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
 from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
-from .values import READING, first_reading, to_number, type_kind, use_reading
+from .values import READING, first_reading, minus_cells, minus_text, to_number, type_kind, use_reading
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
 CACHE_SIZE = 48
@@ -127,6 +127,9 @@ def _changed_cells(a, b) -> int | None:
 
 # Eski okumalı akışın şeridi ve geçiş önizlemesi: masaüstü ile tarayıcı aynı cümleleri gösterir
 READING_NOTE = "Bu akış baştaki sıfırları atarak okuyor."
+READING_NOTE_MINUS = "Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor."
+READING_ABOUT = "Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur."
+READING_ABOUT_MINUS = "Yeni okumada sonda ya da uzun çizgiyle yazılmış eksiler de okunur."
 READING_SWITCH = "Yeni okumaya geçir"
 
 
@@ -220,6 +223,7 @@ class Session:
         self.workflow = Workflow()
         self.data: dict[str, pd.DataFrame] = {}
         self._first: dict[str, pd.DataFrame] = {}  # eski okumalı akışta kaynağın sıfırsız hâli (read_frame)
+        self._minus: dict[str, tuple] = {}  # skipped_minus sonucu, kaynağın verisiyle birlikte
         self._tokens: dict[str, int] = {}
         self._token_seq = 0
         self._cache: OrderedDict[str, tuple[pd.DataFrame, StepStatus]] = OrderedDict()
@@ -275,6 +279,7 @@ class Session:
     def _set_data(self, name, df):
         self.data[name] = self._aliased(name, df)
         self._first.pop(name, None)
+        self._minus.pop(name, None)
         self._token_seq += 1
         self._tokens[name] = self._token_seq
 
@@ -398,6 +403,28 @@ class Session:
                         out[name] = cols
         return out
 
+    def skipped_minus(self) -> dict[str, list[tuple[str, str]]]:
+        """Eski okumalı akışta eksi yazımı okunmayan sayı sütunları: {kaynak: [(sütun, örnek)]}. Akış yeni okumadaysa boş."""
+        out = {}
+        if self.workflow.reading < 2:
+            for name in self.workflow.sources:
+                if name not in self.data:
+                    continue
+                df = self.data[name]
+                if self._minus.get(name, (None,))[0] is not df:   # her ekran yenilemesinde yeniden taranmaz
+                    self._minus[name] = (df, [(str(c), seen[0]) for i, c in enumerate(df.columns) if (seen := minus_cells(df.iloc[:, i]))])
+                if self._minus[name][1]:
+                    out[name] = self._minus[name][1]
+        return out
+
+    def reading_notice(self) -> dict[str, str]:
+        """Eski okumalı akışın şeridi: {"note", "about"}; söylenecek fark yoksa boş. Masaüstü ile tarayıcı aynı metni gösterir."""
+        zeros, minus = bool(self.dropped_zeros()), bool(self.skipped_minus())
+        if not zeros and not minus:
+            return {}
+        return {"note": " ".join(t for on, t in ((zeros, READING_NOTE), (minus, READING_NOTE_MINUS)) if on),
+                "about": " ".join(t for on, t in ((zeros, READING_ABOUT), (minus, READING_ABOUT_MINUS)) if on)}
+
     def _switch_reading(self, wf: Workflow):
         wf.reading = READING
         for name, spec in wf.sources.items():
@@ -416,6 +443,8 @@ class Session:
                 i = [str(x) for x in new.columns].index(c)
                 at = [k for k, v in enumerate(new.iloc[:, i]) if isinstance(v, str)][:3]
                 cols.append({"source": name, "column": c, "old": [str(old.iloc[k, i]) for k in at], "new": [new.iloc[k, i] for k in at]})
+        for name, found in self.skipped_minus().items():
+            cols += [{"source": name, "column": c, "old": [x], "new": [minus_text(x)]} for c, x in found]
         before, wf = {}, self.workflow
         for n in wf.datasets:
             try:
@@ -1278,7 +1307,8 @@ class Session:
                 for c in st.params.get("checks", []):
                     if c.get("check") != "range" or c.get("column") not in df.columns:
                         continue
-                    x, _ = to_number(df[c["column"]])
+                    with use_reading(self.workflow.reading):
+                        x, _ = to_number(df[c["column"]], minus=[])
                     bad = pd.Series(False, index=df.index)
                     try:
                         lo, hi = (operations._bound(c.get(k), self.parameters) for k in ("min", "max"))

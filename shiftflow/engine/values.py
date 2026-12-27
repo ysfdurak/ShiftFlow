@@ -333,9 +333,15 @@ def sum_rows(df: pd.DataFrame, styles: dict | None = None) -> tuple[list[int], l
 
 
 _MINUS = "-\u2010\u2011\u2212\ufe63\uff0d"
+_MINUS_STARTS = tuple(_MINUS[1:] + "\u2012\u2013($€₺Tt")
+_MINUS_ENDS = tuple(_MINUS + "\u2012\u2013Ll$€₺)")
 _CUR = r"(?:₺|TL|TRY|\$|€|USD|EUR)"
 _MINUS_FORMS = re.compile(rf"(\()?\s*{_CUR}?\s*([{_MINUS}]|[\u2012\u2013](?=\S))?\s*{_CUR}?\s*(%?(?:\d[\d.,]*(?:e[-+]?\d+)?|[.,]\d+)%?)\s*{_CUR}?"
                           rf"(\s*[{_MINUS}]|(?<!\s)[\u2012\u2013])?\s*{_CUR}?\s*(\))?", re.I)
+
+
+# Boş yerine tek başına yazılan tire (muhasebe biçiminde sıfır ya da boş: "-", "₺ -"): boş sayılır, uyarı çıkmaz
+BLANK_DASH = re.compile(rf"\s*{_CUR}?\s*[-\u2010-\u2015\u2212]\s*{_CUR}?\s*", re.I)
 
 
 def minus_text(text: str) -> str | None:
@@ -378,11 +384,33 @@ def to_number(series: pd.Series, style: str | None = None, minus: list | None = 
             p = _parse_number_text(t, style)
             if p is not None:
                 minus.append(s.strip())
+        if p is None and minus is not None and BLANK_DASH.fullmatch(s):
+            continue
         if p is None:
             bad += 1
         else:
             out[i] = p
     return pd.Series(out, index=series.index, name=series.name), bad
+
+
+def minus_cells(series: pd.Series) -> list[str]:
+    """Sayı yazılı metin sütununda eksi olduğu eski okumada anlaşılmayan hücreler ('250-', '−250'). Dolu hücrelerin çoğu sayı değilse
+    (kod, not, telefon) boş liste. Eski akışın şeridi ve süzgecin notu bununla karar verir."""
+    if not (series.dtype == object or pd.api.types.is_string_dtype(series)):
+        return []
+    text = [v for v in series.dropna().unique().tolist() if isinstance(v, str)]
+    found = [v for v in text if v[-1:] in _MINUS_ENDS or v.strip()[:1] in _MINUS_STARTS or v.strip()[-1:] in _MINUS_ENDS]
+    found = [v for v in found if (t := minus_text(v)) and _parse_number_text(v) is None and _parse_number_text(t) is not None]
+    if not found:
+        return []
+    filled = series[~is_empty(series)]
+    filled = filled[~filled.map(lambda v: isinstance(v, str) and BLANK_DASH.fullmatch(v) is not None).astype(bool)]
+    with use_reading(READING):
+        _, bad = to_number(filled, minus=[])
+    if bad * 2 > len(filled):
+        return []
+    hit = set(found)
+    return [v.strip() for v in filled.tolist() if v in hit]
 
 
 def is_empty(series: pd.Series) -> pd.Series:
@@ -525,9 +553,13 @@ ZERO_CODE = re.compile(r"0[\d\s]*\d|\+(?:\s*\d){11,}")
 
 
 # Okuma sürümü (akış dosyasındaki "reading"). 1: boşluklu ya da "+"lı numara sayıya çevrilir, baştaki sıfır gider (3.16.0 ve öncesi).
-# 2: metin kalır; tablo hesapları ve "Türü değiştir" 250-, −250, (-250) yazımlarını eksi okur (to_number minus). Eski akış 1 ile koşar: SOLDAN, UZUNLUK, "ile başlar" gibi adımların anlamı sessizce değişmesin.
+# 2: metin kalır; hesaplar, ölçütler, süzgeç ve "Türü değiştir" 250-, −250, (-250) yazımlarını eksi okur (to_number minus). Eski akış 1 ile koşar: SOLDAN, UZUNLUK, "ile başlar" gibi adımların anlamı sessizce değişmesin.
 READING = 2
 _reading: ContextVar[int] = ContextVar("reading", default=READING)
+
+
+def reading_version() -> int:
+    return _reading.get()
 
 
 @contextmanager

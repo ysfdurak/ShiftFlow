@@ -2107,6 +2107,8 @@ Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden 
 Yanlış yerdeki bir tırnak {n} satırı başka bir satırın hücresine katmış; atlanan sayısına bunlar da girdi. Dosyada o satırın tırnağını düzeltip yeniden yükleyin.	A misplaced quotation mark put {n} rows inside a cell of another row; the skipped count includes them. Correct the quotation mark in that row and load the file again.
 {n} anahtar yalnız I/i harf farkıyla eşleşti (örn. {s}).	{n} keys matched only by ignoring the I/i difference (e.g. {s}).
 Bu akış baştaki sıfırları atarak okuyor.	This flow drops leading zeros when it reads.
+Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor.	This flow does not read minus signs written at the end or as a long dash.
+Yeni okumada sonda ya da uzun çizgiyle yazılmış eksiler de okunur.	The new reading also reads minus signs written at the end or as a long dash.
 Yeni okumaya geçir	Switch to the new reading
 Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur.	The new reading keeps leading zeros; these columns become text.
 Akış geçirilsin mi? Geri al ile dönülür.	Switch the flow? Undo brings it back.

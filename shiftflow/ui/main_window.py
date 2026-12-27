@@ -45,7 +45,7 @@ from . import dialogs as dlg
 from .common import DataTable, ask, busy, fmt_n, info, show_error
 from ..engine import mailer
 from ..engine.recovery import Recovery
-from ..engine.session import READING_NOTE, READING_SWITCH, reading_lines
+from ..engine.session import READING_SWITCH, reading_lines
 from ..engine.archive import Archive
 from ..engine.autorun import ReportBuilder, mail_draft
 from ..engine.excel_live import default_provider
@@ -167,7 +167,7 @@ class MainWindow(QMainWindow):
         self.update_bar = guncelleme.Serit()
         self.updates = guncelleme.Guncelleme(self.update_bar, self.settings)  # açılışta app.py başlatır
         v.addWidget(self.update_bar)
-        self.reading_bar = guncelleme.Serit()  # eski okumalı akış (Session.dropped_zeros)
+        self.reading_bar = guncelleme.Serit()  # eski okumalı akış (Session.reading_notice)
         v.addWidget(self.reading_bar)
         self.title = QLabel()
         self.title.setObjectName("datasetTitle")
@@ -626,8 +626,8 @@ class MainWindow(QMainWindow):
         self._reading_notice()
 
     def _reading_notice(self):
-        if self.session.dropped_zeros():
-            self.reading_bar.goster(READING_NOTE, (READING_SWITCH, self.switch_reading))
+        if notice := self.session.reading_notice():
+            self.reading_bar.goster(notice["note"], (READING_SWITCH, self.switch_reading))
         else:
             self.reading_bar.hide()
 
@@ -635,7 +635,7 @@ class MainWindow(QMainWindow):
         """Eski okumalı akışı yeni okumaya geçirir: önce ne değişeceği gösterilir; Geri al ile döner."""
         with busy():
             lines = reading_lines(self.session.preview_reading())
-        text = "Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur.\n\n" + "\n".join(lines[:20]) \
+        text = self.session.reading_notice()["about"] + "\n\n" + "\n".join(lines[:20]) \
             + ("\n…" if len(lines) > 20 else "") + "\n\nAkış geçirilsin mi? Geri al ile dönülür."
         if ask(self, text, READING_SWITCH):
             self._apply(self.session.update_reading)
