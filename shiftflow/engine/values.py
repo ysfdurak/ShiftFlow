@@ -354,8 +354,8 @@ def minus_text(text: str) -> str | None:
 def to_number(series: pd.Series, style: str | None = None, minus: list | None = None) -> tuple[pd.Series, int]:
     """Seriyi sayıya çevirir. (sonuç, çevrilemeyen dolu hücre sayısı) döner. Yazım (1.234,56 / 1,234.56) sütundan belirlenir.
 
-    `minus` verilirse '250-', '−250', '(-250)' da eksi okunur ve bu hücreler listeye eklenir. Çağıran sayısını ekranda söyler:
-    önceden bunlar atlanıyordu, kayıtlı akışın sonucu sessizce değişmesin. Sütun türü belirlenirken verilmez (tür değişmez)."""
+    `minus` verilirse '250-', '−250', '(-250)' da eksi okunur ve bu hücreler listeye eklenir; çağıran sayısını ekranda söyler.
+    Eski okumalı akışta (READING 1) bu yazımlar eskisi gibi okunmaz: kayıtlı akışın sonucu değişmez. Tür belirlenirken verilmez."""
     if pd.api.types.is_bool_dtype(series):
         return series.astype(float), 0
     if pd.api.types.is_numeric_dtype(series):
@@ -374,7 +374,7 @@ def to_number(series: pd.Series, style: str | None = None, minus: list | None = 
         if not s.strip():
             continue
         p = _parse_number_text(s, style)
-        if p is None and minus is not None and (t := minus_text(s)):
+        if p is None and minus is not None and _reading.get() >= 2 and (t := minus_text(s)):
             p = _parse_number_text(t, style)
             if p is not None:
                 minus.append(s.strip())
@@ -525,7 +525,7 @@ ZERO_CODE = re.compile(r"0[\d\s]*\d|\+(?:\s*\d){11,}")
 
 
 # Okuma sürümü (akış dosyasındaki "reading"). 1: boşluklu ya da "+"lı numara sayıya çevrilir, baştaki sıfır gider (3.16.0 ve öncesi).
-# 2: metin kalır. Eski akış 1 ile koşar: SOLDAN, UZUNLUK, "ile başlar" gibi adımların anlamı sessizce değişmesin.
+# 2: metin kalır; tablo hesapları ve "Türü değiştir" 250-, −250, (-250) yazımlarını eksi okur (to_number minus). Eski akış 1 ile koşar: SOLDAN, UZUNLUK, "ile başlar" gibi adımların anlamı sessizce değişmesin.
 READING = 2
 _reading: ContextVar[int] = ContextVar("reading", default=READING)
 

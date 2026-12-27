@@ -477,7 +477,7 @@ def _run_convert(inputs, p, label):
         raise ShiftFlowError(f"Bilinmeyen hedef tip: {target}")
     r = OpResult(out)
     if minus:
-        r.warnings.append(f"{_fmt_n(len(minus))} değer eksi okundu ('{minus[0]}' gibi); eski sürümler boş bırakıyordu.")
+        r.warnings.append(f"{_fmt_n(len(minus))} değer eksi okundu ('{minus[0]}' gibi).")
     if bad:
         if p.get("strict", False):
             raise TypeMismatchError(
@@ -1205,7 +1205,7 @@ def _prep_group(df, by, values, label, date_group=None):
             if pd.api.types.is_datetime64_any_dtype(col) and v["func"] in ("min", "max"):
                 continue
             if not pd.api.types.is_numeric_dtype(col) or pd.api.types.is_bool_dtype(col):
-                conv, bad = to_number(col, minus=[])  # önceden bu yazımlarda hata veriyordu
+                conv, bad = to_number(col, minus=[])
                 if bad:
                     raise TypeMismatchError(
                         f"'{v['column']}' sütununda sayı olmayan {_fmt_n(bad)} değer var; "

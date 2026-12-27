@@ -445,7 +445,7 @@ class _Ctx:
         minus: list = []
         vals, bad = to_number(col, minus=minus)
         if minus:
-            self.note(f"{fname}: '{name}' sütununda {len(minus)} değer eksi okunup hesaba katıldı ('{minus[0]}' gibi, eski sürümler atlıyordu).")
+            self.note(f"{fname}: '{name}' sütununda {len(minus)} değer eksi okundu ('{minus[0]}' gibi).")
         if bad:
             self.note(f"{fname}: '{name}' sütununda sayı olmayan {bad} değer yok sayıldı.")
         return vals
@@ -478,7 +478,7 @@ class _Ctx:
                 return v.astype(float)
             if pd.api.types.is_numeric_dtype(v):
                 return v.astype(float)
-            conv, bad = to_number(v, minus=[])  # önceden bu yazımlarda hata veriyordu; sonuç değişmez
+            conv, bad = to_number(v, minus=[])
             if bad:
                 examples = [x for x in v.dropna().astype(str) if x.strip()][:3]
                 name = v.name if v.name is not None else what
