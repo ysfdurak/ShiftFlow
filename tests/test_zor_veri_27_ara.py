@@ -190,22 +190,98 @@ def test_telefon_bosluk_farkiyla_ve_sayi_sutunuyla_eslesir():
     assert r.df["Ad"].tolist() == [None]
 
 
-def test_sayi_okunurken_kaydedilmis_akis_calismaya_devam_eder(tmp_path):
+TEL = ["0532 854 37 52", "0212 555 10 20", "0532 111 22 33"]
+
+
+def _eski_akis(tmp_path, adimlar):
+    """3.16.0'ın yazacağı dosya: telefon sayı okunmuş, okuma sürümü yok, biçim 3. (akış yolu, veri dosyası)"""
+    import json
     from shiftflow.engine import Session
     p = tmp_path / "m.csv"
-    p.write_text("Tel;Ad\n0532 6763986;Ali\n0216 5551020;Eda\n", encoding="utf-8")
-    eski, akis = pd.DataFrame({"Tel": [5326763986, 2165551020], "Ad": ["Ali", "Eda"]}), str(tmp_path / "a.json")
-    for kosul in ({"op": "eq", "value": "5326763986"}, {"op": "in_list", "value": ["5326763986"]}):
+    p.write_text("Tel;Ad\n" + "".join(f"{t};a{i}\n" for i, t in enumerate(TEL)), encoding="utf-8")
+    s = Session()
+    s.add_source("M", pd.DataFrame({"Tel": [int(t.replace(" ", "")) for t in TEL], "Ad": ["a0", "a1", "a2"]}), path=str(p))
+    for op, prm in adimlar:
+        s.add_step("M", op, prm)
+    s.save_workflow(str(tmp_path / "a.json"))
+    d = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))
+    d.pop("reading")
+    d["schema_version"] = 3
+    (tmp_path / "a.json").write_text(json.dumps(d), encoding="utf-8")
+    return str(tmp_path / "a.json"), str(p)
+
+
+def _ac(akis, veri):
+    from shiftflow.engine import Session
+    s = Session()
+    s.load_workflow(akis)
+    df = io.read_source(veri, expected=s.workflow.sources["M"].incoming_columns())
+    assert s.check_source("M", df)["type_changes"] == []
+    s.bind_source("M", df)
+    return s
+
+
+# Beklenen değerler elle: birinci okumada telefon 5328543752, 2125551020, 5321112233 sayılarıdır
+@pytest.mark.parametrize("op,prm,sutun,beklenen", [
+    ("calc", {"name": "X", "formula": "SOLDAN([Tel]; 3)"}, "X", ["532", "212", "532"]),
+    ("calc", {"name": "X", "formula": "UZUNLUK([Tel])"}, "X", [10, 10, 10]),
+    ("calc", {"name": "X", "formula": '"0" & [Tel]'}, "X", ["05328543752", "02125551020", "05321112233"]),
+    ("filter", {"conditions": [{"column": "Tel", "op": "startswith", "value": "532"}]}, "Ad", ["a0", "a2"]),
+    ("replace", {"column": "Tel", "find": "2125551020", "replace": "7", "whole_cell": True}, "Tel", [5328543752, 7, 5321112233]),
+    ("filter", {"conditions": [{"column": "Tel", "op": "eq", "value": "2125551020"}]}, "Ad", ["a1"])])
+def test_eski_akis_eski_okumayla_ayni_sonucu_verir(tmp_path, op, prm, sutun, beklenen):
+    s = _ac(*_eski_akis(tmp_path, [(op, prm)]))
+    assert s.workflow.reading == 1 and [int(v) if sutun == "Tel" else v for v in s.result("M")[sutun]] == beklenen
+    assert s.dropped_zeros() == {"M": ["Tel"]}
+
+
+def test_yeni_okumaya_gecis_onizlenir_ve_geri_alinir(tmp_path):
+    import json
+    akis, veri = _eski_akis(tmp_path, [("filter", {"conditions": [{"column": "Tel", "op": "startswith", "value": "532"}]})])
+    s = _ac(akis, veri)
+    onizleme = s.preview_reading()
+    assert onizleme["columns"] == [{"source": "M", "column": "Tel", "old": ["5328543752", "2125551020", "5321112233"], "new": TEL}]
+    assert onizleme["datasets"] == [{"name": "M", "before": 2, "after": 0, "changed": None, "error": ""}]
+    assert s.workflow.reading == 1 and len(s.result("M")) == 2                      # önizleme hiçbir şeyi değiştirmez
+    s.update_reading()
+    assert s.workflow.reading == 2 and len(s.result("M")) == 0 and s.dropped_zeros() == {}
+    s.undo()
+    assert s.workflow.reading == 1 and s.result("M")["Ad"].tolist() == ["a0", "a2"]
+    s.redo()
+    s.save_workflow(akis)
+    d = json.loads(open(akis, encoding="utf-8").read())
+    assert (d["reading"], d["schema_version"]) == (2, 4)                            # eski program açmaz: sıfırları atıp başka sonuç verirdi
+    assert _ac(akis, veri).workflow.reading == 2
+
+
+def test_yeni_akis_yeni_okumayi_kullanir_ve_gerekmedikce_eski_bicimi_yazar():
+    import json
+    from shiftflow.engine import Session
+    for metin, bicim in (("Tel;Ad\n0532 111 22 33;x\n", 4), ("Kod;Adet\n00123;5\n", 3)):
         s = Session()
-        s.add_source("M", eski, path=str(p))
-        s.add_step("M", "filter", {"conditions": [{"column": "Tel", **kosul}]})
-        s.save_workflow(akis)
-        y = Session()
-        y.load_workflow(akis)
-        df = io.read_source(str(p), expected=y.workflow.sources["M"].incoming_columns())
-        assert y.check_source("M", df)["type_changes"] == []
-        y.bind_source("M", df)
-        assert y.result("M")[["Tel", "Ad"]].values.tolist() == [["0532 6763986", "Ali"]]
+        s.add_source("M", io.parse_text_table(metin))
+        d = json.loads(s.workflow.to_json())
+        assert (d["reading"], d["schema_version"]) == (2, bicim) and s.dropped_zeros() == {}
+
+
+def test_klasorde_dosyalar_birinci_okumada_ayri_ayri_cevrilir(tmp_path):
+    from shiftflow.engine import values
+    (tmp_path / "r_1.csv").write_text("Ad;Tel\nx;0532 111 22 33\n", encoding="utf-8")
+    (tmp_path / "r_2.csv").write_text("Tel;Ad\n05321112244;y\n", encoding="utf-8")
+    df = io.read_source(str(tmp_path / "r_*.csv"))
+    assert sorted(df["Tel"]) == ["0532 111 22 33", "05321112244"]
+    with values.use_reading(1):
+        eski = io.read_source(str(tmp_path / "r_*.csv"))
+    assert values.first_reading(df)["Tel"].tolist() == eski["Tel"].tolist() and 5321112233 in eski["Tel"].tolist()
+
+
+def test_turetilmis_tablo_kaynak_yapilabilir():
+    # attrs süzülen ya da sütunu atılan tabloya da taşınır; bilgi orada geçersizdir
+    from shiftflow.engine import Session, values
+    df = io.parse_text_table("Ad;Tel\nx;0532 111 22 33\ny;0532 111 22 44\n")
+    for t in (df[["Tel"]], df.head(1), df[["Tel", "Ad"]]):
+        assert values.first_reading(t) is t and Session().add_source("M", t) == "M"
+    assert values.first_reading(df)["Tel"].tolist() == [5321112233, 5321112244]
 
 
 def test_csvde_rapor_adi_ve_bilgi_satirlari_atlanir(tmp_path):

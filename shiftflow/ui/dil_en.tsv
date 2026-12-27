@@ -2104,3 +2104,13 @@ Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden 
 {n} satırın sonundaki boş hücreler dosyada yazılmamış; boş okundu.	The empty cells at the end of {n} rows are not written in the file; they were read as empty.
 Yanlış yerdeki bir tırnak {n} satırı başka bir satırın hücresine katmış; atlanan sayısına bunlar da girdi. Dosyada o satırın tırnağını düzeltip yeniden yükleyin.	A misplaced quotation mark put {n} rows inside a cell of another row; the skipped count includes them. Correct the quotation mark in that row and load the file again.
 {n} anahtar yalnız I/i harf farkıyla eşleşti (örn. {s}).	{n} keys matched only by ignoring the I/i difference (e.g. {s}).
+Bu akış baştaki sıfırları atarak okuyor.	This flow drops leading zeros when it reads.
+Yeni okumaya geçir	Switch to the new reading
+Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur.	The new reading keeps leading zeros; these columns become text.
+Akış geçirilsin mi? Geri al ile dönülür.	Switch the flow? Undo brings it back.
+{q}: geçişten sonra hata verir ({s})	{q}: gives an error after the switch ({s})
+{q}: şimdi hata veriyor, geçişten sonra çalışır	{q}: has an error now, works after the switch
+{q}: {n} satır yerine {n} satır	{q}: {n2} rows instead of {n1}
+{q}: sütunları değişir	{q}: its columns change
+{q}: {n} hücre değişir	{q}: {n} cells change
+{q}: sonuç aynı kalır	{q}: the result stays the same

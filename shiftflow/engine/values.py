@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import numpy as np
 import pandas as pd
@@ -395,15 +397,26 @@ def fold_pairs(texts: list[str]) -> list[tuple[str, str]]:
     return [fold_pair(t) for t in texts]
 
 
+def _each(texts: list[str], fold) -> list[str]:
+    """`fold`'u metin listesine tek seferde uygular (birleştir, çevir, ayır)."""
+    out = fold("\x00".join(texts)).split("\x00")
+    return out if len(out) == len(texts) else [fold(t) for t in texts]
+
+
+def lower_all(texts: list[str]) -> list[str]:
+    return _each(texts, tr_lower)
+
+
+def skeletons(texts: list[str]) -> list[str]:
+    """I, İ, ı, i farkı ve büyüklük silinmiş hâl: iki metin herhangi bir okumada eşitse iskeletleri de eşittir."""
+    return _each(texts, lambda s: s.replace("I", "i").replace("İ", "i").replace("ı", "i").lower())
+
+
 def _same_skeleton(texts: list[str], value: str) -> list[str]:
     """`value` ile herhangi bir okumada eşit olabilecek metinler: I, İ, ı, i farkı ve büyüklük silinince aynı kalanlar."""
-    def bare(s):
-        return s.replace("I", "i").replace("İ", "i").replace("ı", "i").lower()
     texts = [t for t in texts if len(t) == len(value)]
-    keys, v = bare("\x00".join(texts)).split("\x00"), bare(value)
-    if len(keys) != len(texts):
-        keys = [bare(t) for t in texts]
-    return [t for t, k in zip(texts, keys) if k == v]
+    v = skeletons([value])[0]
+    return [t for t, k in zip(texts, skeletons(texts)) if k == v]
 
 
 class FoldKeys:
@@ -485,6 +498,63 @@ def tr_title(s: str) -> str:
 ZERO_CODE = re.compile(r"0[\d\s]*\d|\+(?:\s*\d){11,}")
 
 
+# Okuma sürümü (akış dosyasındaki "reading"). 1: boşluklu ya da "+"lı numara sayıya çevrilir, baştaki sıfır gider (3.16.0 ve öncesi).
+# 2: metin kalır. Eski akış 1 ile koşar: SOLDAN, UZUNLUK, "ile başlar" gibi adımların anlamı sessizce değişmesin.
+READING = 2
+_reading: ContextVar[int] = ContextVar("reading", default=READING)
+
+
+@contextmanager
+def use_reading(version: int):
+    token = _reading.set(version)
+    try:
+        yield
+    finally:
+        _reading.reset(token)
+
+
+def _first_reading(txt: pd.Series) -> bool:
+    """Sütun birinci okumada sayı olur muydu: bitişik yazılmış sıfırlı ya da 16+ haneli kod yok (sayıya çevrilebildiğine çağıran bakar)."""
+    return not any(re.fullmatch(r"0\d+|[+-]?\d{16,}", v) for v in txt.tolist())
+
+
+def first_reading(df: pd.DataFrame) -> pd.DataFrame:
+    """İkinci okumayla okunmuş kaynağın birinci okumadaki hâli; değişen sütun yoksa df'nin kendisi. attrs["zero_codes"]: [(ilk satır,
+    son satır, {sütun sırası: (sütun adı, sayı yazımı ipucu)})], klasör kaynağında dosya başına bir parça."""
+    blocks, new = df.attrs.get("zero_codes") or [], {}
+    # attrs tabloyla birlikte kopyalanır: satırı ya da sütunu değişmiş bir tabloda bilgi geçersizdir
+    names = {p: n for _, _, cols in blocks for p, (n, _) in cols.items()}
+    if not blocks or blocks[-1][1] != len(df) or any(p >= df.shape[1] or (str(df.columns[p]) != n and not n.startswith(("Sütun ", "Column ")))
+                                                     for p, n in names.items()):
+        return df
+    for pos in {p for _, _, cols in blocks for p in cols}:
+        col, parts, changed = df.iloc[:, pos], [], False
+        for a, b, cols in blocks:
+            s = col.iloc[a:b]
+            filled = s[~is_empty(s)]
+            if pos in cols and _first_reading(filled.astype(str).str.strip()):
+                style = number_style(filled.to_numpy(dtype=object), cols[pos][1])
+                if to_number(filled, style)[1] == 0:
+                    s, changed = _whole(to_number(s, style)[0]), True
+            elif len(blocks) > 1:
+                s = s.infer_objects()
+            parts.append(s)
+        if changed:
+            new[pos] = parts[0] if len(parts) == 1 else pd.concat(parts)
+    if not new:
+        return df
+    out = pd.concat([new.get(i, df.iloc[:, i]) for i in range(df.shape[1])], axis=1)
+    out.columns = df.columns
+    out.attrs = {k: v for k, v in df.attrs.items() if k != "zero_codes"}
+    return out
+
+
+def _whole(full: pd.Series) -> pd.Series:
+    if (full.dropna() % 1 == 0).all() and full.notna().any():
+        return full.astype("Int64") if full.isna().any() else full.astype("int64")
+    return full
+
+
 def _has_zero_code(txt: pd.Series) -> bool:
     # Python re: pandas'ın hızlı eşleyicisi (pyarrow) \s ile bölünmez boşluğu tanımıyor, masaüstü ile tarayıcı ayrışırdı
     return any(v[:1] in ("0", "+") and ZERO_CODE.fullmatch(v) for v in txt.tolist())
@@ -558,7 +628,8 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
     out = df.copy()
     read_warnings: list[str] = []
     num_hint, date_hint = table_hints(df, delimiter)
-    for col in out.columns:
+    zero, keep_zero = {}, _reading.get() >= 2
+    for pos, col in enumerate(out.columns):
         s = out[col]
         if s.dtype != object and not pd.api.types.is_string_dtype(s):
             continue
@@ -580,7 +651,8 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
             if parsed is not None:
                 out[col] = parsed
                 continue
-        if _has_zero_code(stxt):
+        if _has_zero_code(stxt) if keep_zero else stxt.str.match(r"^0\d+$").any():
+            zero[pos] = (str(col), num_hint)
             continue
         # 16+ haneli tam sayılar (barkod, seri no, IBAN parçası) sayıya çevrilince
         # son haneleri yuvarlanır ve farklı kodlar aynı değere düşer: metin kalır.
@@ -591,14 +663,13 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
         if bad_sample and not sample.astype(str).str.strip().str.match(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}").all():
             continue  # açıkça metin sütunu; tamamını taramaya gerek yok
         txt = filled.astype(str).str.strip()
-        if _has_zero_code(txt):
+        if _has_zero_code(txt) if keep_zero else txt.str.match(r"^0\d+$").any():
+            zero[pos] = (str(col), num_hint)
             continue
         num, bad = to_number(filled, style) if not bad_sample else (None, 1)
         if bad == 0:
             full, _ = to_number(s, style)
-            if (full.dropna() % 1 == 0).all() and full.notna().any():
-                full = full.astype("Int64") if full.isna().any() else full.astype("int64")
-            out[col] = full
+            out[col] = _whole(full)
             continue
         if txt.str.match(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}").all():
             parsed = parse_dates(txt, date_order(txt, date_hint))
@@ -606,6 +677,9 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
                 out[col] = parse_dates(s, date_order(txt, date_hint))
     if read_warnings:
         out.attrs["read_warnings"] = read_warnings
+    out.attrs.pop("zero_codes", None)
+    if zero and keep_zero:
+        out.attrs["zero_codes"] = [(0, len(out), zero)]
     return out
 
 
@@ -637,7 +711,9 @@ def normalize_key(series: pd.Series) -> pd.Series:
     1, 1.0 ve "1" aynı anahtar sayılır; baştaki/sondaki boşluk atılır.
     Boş anahtarlar None kalır (çağıran taraf eşleşmemelerini sağlar).
     """
-    vals = series.to_numpy(dtype=object)
+    vals = series.to_numpy(dtype=object).tolist()
+    if pd.api.types.is_integer_dtype(series) and not series.hasnans:
+        return pd.Series(list(map(str, vals)), index=series.index, dtype=object)
     out = []
     for v in vals:
         if type(v) is str:
@@ -659,6 +735,8 @@ def match_keys(left: pd.Series, right: pd.Series) -> tuple[pd.Series, pd.Series,
 
     Aynı telefonun boşlukları farklı yazılmış olabilir: "0532 676 39 86" = "0532 6763986" = "05326763986". Öteki sütun sayıysa
     (baştaki sıfır orada zaten yok) boşluklu ya da "+"lı kod sıfırsız karşılaştırılır; çağıran bunu kullanıcıya söyler."""
+    if _reading.get() < 2:
+        return normalize_key(left), normalize_key(right), False
     out, zero = [], False
     for s, other in ((left, right), (right, left)):
         k = normalize_key(s)

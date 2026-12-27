@@ -41,7 +41,7 @@ def find(session, name: str) -> dict | None:
     if (ds is None or ds.origin.type != "source" or ds.steps
             or any(name in d.origin.inputs for d in session.workflow.datasets.values())):
         return None
-    df = session.data.get(ds.origin.source)
+    df = session.read_frame(ds.origin.source) if ds.origin.source in session.data else None
     if df is None or len(df) < 4:
         return None
     totals, merged = session.has_total_rows(name), list(session.merged_columns(name))

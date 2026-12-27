@@ -27,7 +27,7 @@ from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
 from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
-from .values import to_number, type_kind, was_number
+from .values import READING, first_reading, to_number, type_kind, use_reading
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
 CACHE_SIZE = 48
@@ -103,6 +103,52 @@ def _variant_status(df, op: str, params: dict):
     return found, variants.describe(found), ignored
 
 
+def _expected(df: pd.DataFrame, reading: int) -> list[dict]:
+    """Akışın beklediği sütunlar. "zero": baştaki sıfırı korunan sütun (Workflow.schema_version bakar)."""
+    if reading < 2:
+        df = first_reading(df)
+        return [{"name": str(c), "type": type_kind(df[c])} for c in df.columns]
+    old = first_reading(df)
+    return [{"name": str(c), "type": type_kind(df[c]), **({"zero": True} if old is not df and old.iloc[:, i].dtype != df.iloc[:, i].dtype else {})}
+            for i, c in enumerate(df.columns)]
+
+
+def _changed_cells(a, b) -> int | None:
+    """İki sonuç arasında farklı hücre sayısı; satır ya da sütun sayısı tutmuyorsa None."""
+    if a is None or b is None or a.shape != b.shape or list(a.columns) != list(b.columns):
+        return None
+    n = 0
+    for i in range(a.shape[1]):
+        x, y = a.iloc[:, i].astype(object).to_numpy(), b.iloc[:, i].astype(object).to_numpy()
+        blank = pd.isna(x) & pd.isna(y)
+        n += int((~blank & pd.Series([p is q or (not pd.isna(p) and not pd.isna(q) and p == q) for p, q in zip(x, y)], dtype=bool).eq(False).to_numpy()).sum())
+    return n
+
+
+# Eski okumalı akışın şeridi ve geçiş önizlemesi: masaüstü ile tarayıcı aynı cümleleri gösterir
+READING_NOTE = "Bu akış baştaki sıfırları atarak okuyor."
+READING_SWITCH = "Yeni okumaya geçir"
+
+
+def reading_lines(preview: dict) -> list[str]:
+    """Session.preview_reading() sonucunun satırları."""
+    out = [f"{c['source']} › {c['column']}: {', '.join(c['old'])} → {', '.join(c['new'])}" for c in preview["columns"]]
+    for d in preview["datasets"]:
+        if d["error"]:
+            out.append(f"'{d['name']}': geçişten sonra hata verir ({d['error']})")
+        elif d["before"] is None:
+            out.append(f"'{d['name']}': şimdi hata veriyor, geçişten sonra çalışır")
+        elif d["before"] != d["after"]:
+            out.append(f"'{d['name']}': {sio.count(d['before'])} satır yerine {sio.count(d['after'])} satır")
+        elif d["changed"] is None:
+            out.append(f"'{d['name']}': sütunları değişir")
+        elif d["changed"]:
+            out.append(f"'{d['name']}': {sio.count(d['changed'])} hücre değişir")
+        else:
+            out.append(f"'{d['name']}': sonuç aynı kalır")
+    return out
+
+
 class StepFailure(ShiftFlowError):
     """Belirli bir veri kümesinin belirli adımında oluşan hata."""
 
@@ -173,6 +219,7 @@ class Session:
     def __init__(self):
         self.workflow = Workflow()
         self.data: dict[str, pd.DataFrame] = {}
+        self._first: dict[str, pd.DataFrame] = {}  # eski okumalı akışta kaynağın sıfırsız hâli (read_frame)
         self._tokens: dict[str, int] = {}
         self._token_seq = 0
         self._cache: OrderedDict[str, tuple[pd.DataFrame, StepStatus]] = OrderedDict()
@@ -211,7 +258,7 @@ class Session:
         spec = SourceSpec(
             name=name, kind=kind, path=path, sheet=sheet, header=header, report_id=report_id,
             reference_id=reference_id, archive=archive,
-            expected_columns=[{"name": str(c), "type": type_kind(df[c])} for c in df.columns],
+            expected_columns=_expected(df, self.workflow.reading),
         )
 
         def mut(wf: Workflow):
@@ -226,17 +273,8 @@ class Session:
         return sio.alias_headers(df, [c.get("name") for c in spec.expected_columns]) if spec is not None and df is not None else df
 
     def _set_data(self, name, df):
-        df = self._aliased(name, df)
-        spec = self.workflow.sources.get(name)
-        if spec is not None and df is not None:
-            # Akış kaydedilirken sayı okunan, şimdi baştaki sıfırı korunan sütunlar: kayıtlı filtre değeri ("5326763986") çalışmaya devam etsin
-            old = {c.get("name") for c in spec.expected_columns if c.get("type") == "number"}
-            cols = [c for c in df.columns if str(spec.column_map.get(c, c)) in old and was_number(df[c])]
-            if cols:
-                attrs = dict(df.attrs)
-                df = df.copy()
-                df.attrs = {**attrs, "was_number": [spec.column_map.get(c, c) for c in cols]}
-        self.data[name] = df
+        self.data[name] = self._aliased(name, df)
+        self._first.pop(name, None)
         self._token_seq += 1
         self._tokens[name] = self._token_seq
 
@@ -334,9 +372,78 @@ class Session:
         if name not in self.data:
             raise UpstreamFailure(f"'{name}' kaynağının verisi yüklenmedi. 'Kaynakları bağla' ile dosya seçin.")
         spec = self.workflow.sources[name]
-        df = self.data[name]
+        df = self.read_frame(name)
         cmap = {k: v for k, v in spec.column_map.items() if k in df.columns and k != v}
         return df.rename(columns=cmap) if cmap else df
+
+    def read_frame(self, name: str) -> pd.DataFrame:
+        """Kaynağın verisi, akışın okuma sürümüyle. self.data hep yeni okumadır; eski akışta sıfırsız hâli buradan türetilir."""
+        df = self.data[name]
+        if self.workflow.reading >= 2 or not df.attrs.get("zero_codes"):
+            return df
+        if name not in self._first:
+            self._first[name] = first_reading(df)
+        return self._first[name]
+
+    # ---------------------------------------------------------------- okuma sürümü
+    def dropped_zeros(self) -> dict[str, list[str]]:
+        """Eski okumalı akışta baştaki sıfırı atılan sütunlar: {kaynak: [sütun]}. Yoksa boş: kullanıcıya söylenecek bir şey yok."""
+        out = {}
+        if self.workflow.reading < 2:
+            for name in self.workflow.sources:
+                if name in self.data:
+                    old, new = self.read_frame(name), self.data[name]
+                    cols = [str(c) for i, c in enumerate(new.columns) if old is not new and old.iloc[:, i].dtype != new.iloc[:, i].dtype]
+                    if cols:
+                        out[name] = cols
+        return out
+
+    def _switch_reading(self, wf: Workflow):
+        wf.reading = READING
+        for name, spec in wf.sources.items():
+            df = self.data.get(name)
+            if df is not None:
+                now = {c["name"]: c for c in _expected(df.rename(columns=spec.column_map), READING)}
+                spec.expected_columns = [now[c["name"]] if c.get("type") == "number" and now.get(c["name"], {}).get("zero") else c
+                                         for c in spec.expected_columns]
+
+    def preview_reading(self) -> dict:
+        """Yeni okumaya geçilirse ne değişir: {"columns": [{source, column, old, new}], "datasets": [{name, before, after, changed, error}]}."""
+        cols = []
+        for name, names in self.dropped_zeros().items():
+            old, new = self.read_frame(name), self.data[name]
+            for c in names:
+                i = [str(x) for x in new.columns].index(c)
+                at = [k for k, v in enumerate(new.iloc[:, i]) if isinstance(v, str)][:3]
+                cols.append({"source": name, "column": c, "old": [str(old.iloc[k, i]) for k in at], "new": [new.iloc[k, i] for k in at]})
+        before, wf = {}, self.workflow
+        for n in wf.datasets:
+            try:
+                before[n] = self.result(n)
+            except ShiftFlowError:
+                before[n] = None
+        trial = wf.clone()
+        self._switch_reading(trial)
+        rows = []
+        try:
+            self.workflow = trial
+            for n in wf.datasets:
+                a, err = before[n], ""
+                try:
+                    b = self.result(n)
+                except ShiftFlowError as exc:
+                    b, err = None, exc.message
+                if before[n] is None and b is None:
+                    continue   # geçişten bağımsız bir hata
+                rows.append({"name": n, "before": None if a is None else len(a), "after": None if b is None else len(b),
+                             "changed": _changed_cells(a, b), "error": err})
+        finally:
+            self.workflow = wf
+        return {"columns": cols, "datasets": rows}
+
+    def update_reading(self):
+        """Akışı yeni okumaya geçirir; geri alınabilir."""
+        self._commit(self._switch_reading, check=[])
 
     def unbound_sources(self) -> list[str]:
         return [s for s in self.workflow.sources if s not in self.data]
@@ -352,7 +459,7 @@ class Session:
                 self._ensure_archive(o.source)
             except ShiftFlowError:
                 pass  # hata, hesaplama sırasında kullanıcıya gösterilir
-            return _h("src", o.source, self._tokens.get(o.source), self.workflow.sources[o.source].column_map)
+            return _h("src", o.source, self._tokens.get(o.source), self.workflow.sources[o.source].column_map, self.workflow.reading)
         return _h(o.type, o.params, [self._final_sig(i) for i in o.inputs])
 
     def _final_sig(self, name: str) -> str:
@@ -389,6 +496,10 @@ class Session:
             self._cache.popitem(last=False)
 
     def _compute(self, name: str, upto: int | None, _stack=()) -> tuple[pd.DataFrame, list[StepStatus]]:
+        with use_reading(self.workflow.reading):   # Sütunlara böl gibi tür tahmin eden adımlar da akışın okuma sürümüyle çalışır
+            return self._compute_steps(name, upto, _stack)
+
+    def _compute_steps(self, name: str, upto: int | None, _stack=()) -> tuple[pd.DataFrame, list[StepStatus]]:
         """Veri kümesini başlangıçtan `upto` adımına kadar hesaplar.
         upto=None tüm adımlar, -1 yalnızca başlangıç."""
         if name in _stack:

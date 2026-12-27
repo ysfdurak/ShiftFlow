@@ -782,6 +782,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     inner = 0
     warns: list[str] = []
     skipped = SkippedRows()
+    zero: list = []  # baştaki sıfırı korunan sütunlar, dosya başına (values.first_reading)
     totals, offset = [], 0  # her dosyanın dibindeki toplam satırı, birleşik tablodaki sırasıyla
     for f in files:
         try:
@@ -804,6 +805,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
         skipped += [{**x, "dosya": os.path.basename(f)} for x in df.attrs.get("skipped_rows", [])]
         for c, n in df.attrs.get("merged_cols", {}).items():
             merged[c] = merged.get(c, 0) + n
+        zero.append((offset - len(df), offset, {df.columns[i]: h for _, _, cols in df.attrs.get("zero_codes", []) for i, h in cols.items()}))
         df = df.copy()
         df[FILE_COLUMN] = os.path.basename(f)
         frames.append(df)
@@ -811,6 +813,9 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     cols = [c for c in out.columns if c != FILE_COLUMN] + [FILE_COLUMN]
     out = out[cols]
     out.attrs = {"total_rows": totals} if totals else {}
+    if any(z for _, _, z in zero):
+        at = {c: i for i, c in enumerate(out.columns)}
+        out.attrs["zero_codes"] = [(a, b, {at[c]: h for c, h in z.items()}) for a, b, z in zero]
     if inner:
         out.attrs["inner_totals"] = inner
     if merged:

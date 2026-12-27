@@ -32,6 +32,7 @@ from shiftflow.ui import dil
 from shiftflow.engine import io as sio
 from shiftflow.engine.io import screen_date
 from shiftflow.engine.session import data_period
+from shiftflow.engine.session import reading_lines  # noqa: E402
 from shiftflow.engine.values import en_number, type_kind
 
 WORK_DIR = os.environ.get("SFWEB_DIR", "/tmp/sfweb")
@@ -410,6 +411,8 @@ def state(a):
     names = list(s.workflow.datasets)
     out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None,
            "unbound": s.unbound_sources(),
+           # Eski okumalı akış: baştaki sıfırı atılan sütunlar (masaüstündeki şeridin aynısı)
+           "dropped_zeros": s.dropped_zeros(),
            # Örnek verinin vardiya günü baştan yazılır (önceden ilk tıklamaya kadar boştu: M52).
            "sample_day": _day_label(_day) if _sample_main() in _sample_bound else None,
            "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources],
@@ -603,6 +606,15 @@ def ignore_variants(a):
     return {}
 
 
+def preview_reading(_=None):
+    return {"lines": reading_lines(_session.preview_reading())}
+
+
+def update_reading(_=None):
+    _session.update_reading()
+    return {}
+
+
 def undo(_=None):
     _session.undo()
     return {}
@@ -697,7 +709,7 @@ COMMANDS = {f.__name__: f for f in (
     meta, reset, load_sample, load_file, load_workflow, bind_file, bind_sample, sheets, build_demo_flow, next_day,
     state, columns, add_step,
     edit_step, excel_template, set_period, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
-    ignore_variants, drop_totals, fill_merged, suggest, apply_suggestion, undo, redo, step_params, export, workflow_json)}
+    ignore_variants, drop_totals, fill_merged, suggest, apply_suggestion, preview_reading, update_reading, undo, redo, step_params, export, workflow_json)}
 
 
 def dispatch(name: str, args_json: str = "null") -> str:

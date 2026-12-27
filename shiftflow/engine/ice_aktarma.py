@@ -20,6 +20,7 @@
 # 2.2.0 (27 Aralık 2026, yarış sonrası): (t) tırnağın yuttuğu satır sayısı söylenir (yutulan)  (u) satır sonunda açılan tırnak da
 #   yakalanır (ham hücreye bakılır)  (v) ayraç, seçilen tablonun tam başlığında hiç geçmeyen adayla belirsiz sayılmaz
 #   (y) dar tablonun üstündeki bilgi satırı ("Şirket;1000") başlık yapılmaz
+# 2.3.0 (27 Aralık 2026, rövanş sonrası): başlık en geniş tutarlı bloktan (bilgi satırı çok olsa da), uzun sıfırlı kod sayı kanıtı değil
 import csv
 import io
 import itertools
@@ -28,7 +29,7 @@ import re
 import unicodedata
 from decimal import Decimal
 
-SURUM = '2.2.0'
+SURUM = '2.3.0'
 SINIRLAR = {'bayt': 50 * 1024 * 1024, 'satir': 100000, 'hucre': 32767}
 
 # Metinler kipsizdir (okuyana seslenmez): her projede aynen gösterilebilir, kopyada elle değişiklik gerekmez.
@@ -319,7 +320,7 @@ def ayrac_sec(metin):
             h = [x for r in o['dolu'][o['ust'] + 1:len(o['dolu']) - o['alt']] for x in r if ',' in x]
             # Tırnağın yuttuğu satır parçalarıyla sayılır (açıklaması ice-aktarma.mjs'te)
             h = [y for x in h for p in _SATIR_SONU.split(x) for y in (p.split(o['ayrac']) if p != x else [x]) if ',' in y]
-            return len(h) > 0 and all(sayi_coz(x)['durum'] != 'gecersiz' for x in h)
+            return len(h) > 0 and all(sayi_coz(x)['durum'] != 'gecersiz' for x in h) or _tutar_sutunu(o)
         if (once and once['tam']) or any(o is not virgul and ondalik(o) for o in olcum):
             olcum = [o for o in olcum if o is not virgul]
     en = None
@@ -342,6 +343,19 @@ def ayrac_sec(metin):
     if diger:
         sonuc['diger'] = diger['ayrac']
     return sonuc
+
+
+def _tutar_sutunu(o):
+    # Virgülsüz tam başlığın altında, dolu hücrelerinin hepsi sayı ve en az yarısı virgüllü bir sütun: virgül ondalıktır (açıklaması .mjs'te)
+    b, g = o['dolu'][o['ust']], o['genislik']
+    if _son_dolu(b) != g or any(',' in h for h in b):
+        return False
+    govde = o['dolu'][o['ust'] + 1:len(o['dolu']) - o['alt']]
+    for c in range(g):
+        h = [_kirp(r[c]) for r in govde if len(r) > c and not _bos_mu(r[c])]
+        if len(h) > 1 and sum(',' in x for x in h) * 2 >= len(h) and all(sayi_coz(x)['durum'] != 'gecersiz' for x in h):
+            return True
+    return False
 
 
 _TEK_SUTUN = '\ue002'
@@ -574,13 +588,14 @@ def alan_sayisi_denetle(satirlar, baslik_indeksi=0, ayrac=None, ham=None):
 
 
 _SAAT = re.compile(r'[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?')
+_UZUN_KOD = re.compile('0[0-9]{11,}')
 _YOK = re.compile('[-\u2013\u2014]+|#?n/a|null|none|nan|yok|[?]', re.I | re.A)
 
 
 def _hucre_turu(h):
     # 'tarih' | 'saat' | 'sayi' | 'metin'; boş ve "değer yok" yazımları ("-", NULL, N/A, yok) None (kanıt sayılmaz)
     s = _kirp('' if h is None else str(h))
-    if s == '' or _YOK.fullmatch(s):
+    if s == '' or _YOK.fullmatch(s) or _UZUN_KOD.fullmatch(s):   # 000000000000024456: SAP kodu, sayı kanıtı değil
         return None
     if _TARIH.fullmatch(s):
         return 'tarih'
@@ -695,7 +710,9 @@ def baslik_satiri_bul(satirlar, alanlar=None):
     for i, r in enumerate(bak):
         d = dolu(r)
         if d and len(d) * 5 >= en_genis * 3 and any(sayi_coz(h)['durum'] == 'gecersiz' for h in d):
-            return _dar_baslik(bak, _altta_baslik(bak, _ustte_baslik(bak, i)))
+            i = _ustte_baslik(bak, i)
+            k = _altta_baslik(bak, i)
+            return k if k != i else _dar_baslik(bak, i)
     return next((i for i, r in enumerate(bak) if dolu(r)), -1)
 
 
@@ -714,10 +731,15 @@ def _dar_baslik(bak, i):
     return i if any(_sutun_kaniti(tur, i, c) for c in range(len(bak[i]))) else ust[0]
 
 
+_YIL = re.compile('(19|20)[0-9][0-9]')
+_RAKAM = re.compile('[0-9]')
+
+
 def _altta_baslik(bak, i):
     # Dar tabloda üstteki "Şirket;1000" bilgi satırı başlık sanılmasın (kural ve gerekçe ice-aktarma.mjs alttaBaslik)
     dolu = [_son_dolu(r) for r in bak]
-    en = _en_sik([w for w in dolu if w])
+    w = [x for x in dolu if x]
+    en = max((min(a, b) for a, b in zip(w, w[1:])), default=0)   # en geniş tutarlı blok: art arda en az iki satır
     if en < 2:
         return i
     tur = [[_hucre_turu(h) for h in r[:en]] for r in bak]
@@ -725,7 +747,14 @@ def _altta_baslik(bak, i):
     def metin(j):
         return dolu[j] >= en and all(t == 'metin' for t in tur[j])
     k = i if metin(i) else next((j for j in range(i + 1, len(bak)) if metin(j)), i)
+    # Seçilen satır sayı ya da tarih taşıyorsa (yıl değilse) adları olan bir başlık değildir: aradaki satırların türü engel sayılmaz
+    bilgi = any(t and t != 'metin' and not _YIL.fullmatch(_kirp(h)) for t, h in zip(tur[i], bak[i]))
     for c in range(en) if k > i else ():
+        if bilgi:
+            alt = [_kirp(r[c]) for r in bak[k + 1:] if len(r) > c and not _bos_mu(r[c])]
+            if len(alt) > 1 and not _RAKAM.search(bak[k][c]) and all(_RAKAM.search(h) for h in alt):
+                return k
+            continue
         if _sutun_kaniti(tur, k, c):
             t = next(r[c] for r in tur[k + 1:] if len(r) > c and r[c])
             if not any(len(r) > c and r[c] == t for r in tur[i:k]):
@@ -738,6 +767,8 @@ def _ustte_baslik(bak, i):
     boy = [len(r) for r in bak if any(not _bos_mu(h) for h in r)]
     olagan = _en_sik(boy)
     if olagan < 2 or len(bak[i]) <= olagan or boy.count(olagan) * 2 < len(boy):
+        return i
+    if len(next((r for r in bak[i + 1:] if _son_dolu(r)), [])) > olagan:   # altı da geniş: birleşmiş satır değil, tablonun kendisi
         return i
     return next((k for k, r in enumerate(bak[:i]) if len(r) == olagan and not any(_bos_mu(h) for h in r)
                  and any(sayi_coz(h)['durum'] == 'gecersiz' for h in r)), i)

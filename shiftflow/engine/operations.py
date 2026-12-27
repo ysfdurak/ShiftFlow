@@ -29,6 +29,8 @@ from .values import (
     FoldKeys,
     fold_equal,
     fold_pairs,
+    lower_all,
+    skeletons,
     match_keys,
     fold_test,
     normalize_key,
@@ -154,8 +156,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
     if op == "in_list":
         wanted = {str(v) for v in (value or [])}
         keys = normalize_key(s).map(lambda k: EMPTY_LABEL if k is None else k)
-        m = keys.isin(wanted)
-        return m | normalize_key(to_number(s)[0]).isin(wanted) if col in df.attrs.get("was_number", ()) else m
+        return keys.isin(wanted)
     if value is None:
         value = ""
     sval = str(value)
@@ -194,8 +195,6 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
             # boşluk fark etmez ('A Blok ' = 'A Blok' = 'a blok'); çok gözlü tarama M21.
             t = _text(s).str.strip()
             m = fold_equal(t, sval.strip())
-            if num_val is not None and col in df.attrs.get("was_number", ()):   # eski akıştaki değer sıfırsız kaydedilmiş
-                m = m | to_number(s)[0].eq(num_val)
             return m if op == "eq" else ~m
         if num_val is None:
             raise TypeMismatchError(f"'{sval}' sayı değil; '{CONDITION_OPS[op]}' karşılaştırması için sayı girin.")
@@ -1472,10 +1471,11 @@ def _run_lookup(inputs, p, label):
             raise ShiftFlowError(f"'{n}' adlı sütun zaten var. Farklı bir ad verin veya 'üzerine yaz'ı seçin.")
     # Excel'deki DÜŞEYARA gibi büyük/küçük harf duyarsız, boşluklar kırpılmış; harf kuralı FoldKeys (K3)
     lraw, rraw, zero = zip(*[match_keys(df[a], table[b]) for a, b in keys])
-    rtr = [[None if v is None else k[0] for v, k in zip(c, fold_pairs([v or "" for v in c]))] for c in rraw]
-    rk = pd.Series([None if None in row else row for row in zip(*rtr)], index=table.index, dtype=object)
+    one = len(keys) == 1   # tek anahtar: satır başına demet kurulmaz
+    rtr = [[k or None for k in lower_all([v or "" for v in c])] for c in rraw]
+    rk = pd.Series(rtr[0] if one else [None if None in row else row for row in zip(*rtr)], index=table.index, dtype=object)
     r = OpResult(df.copy())
-    empty_r = rk.map(lambda k: k is None).astype(bool)
+    empty_r = rk.isna()
     rk2, tab = rk[~empty_r], table[~empty_r]
     dup = rk2.duplicated(keep=False)
     if dup.any():
@@ -1493,37 +1493,52 @@ def _run_lookup(inputs, p, label):
                           "Excel'deki gibi ilk bulunan kullanıldı.")
     first = (~rk2.duplicated(keep="first")).astype(bool)
     pos_map = {k: i for i, k in enumerate(rk2[first])}
-    folds, memo, unclear, folded = [FoldKeys(c[~empty_r]) for c in rraw], {}, [], {}
-    pairs, owned = [], []
-    for c in lraw:
-        vals = [v for v in c.unique() if v is not None]
-        pairs.append(dict(zip(vals, fold_pairs(vals))))
-        owned.append({k[0] for k in pairs[-1].values()})
+    memo, unclear, folded = {}, [], {}
+    if one:
+        # Olağan yol: listede yalnız I harfiyle ayrılan kod yoksa eşlik tek sözlükten okunur; ayrıntıya yalnız bulunamayan ve karışan bakar
+        left, right = [v or "" for v in lraw[0]], [v for v in rraw[0] if v is not None]
+        low = lower_all(left)
+        found_at = [pos_map.get(k, -1) for k in low]
+        spelled: dict[str, set] = {}
+        for bare, pair in zip(skeletons(right), fold_pairs(right)):
+            spelled.setdefault(bare, set()).add(pair)
+        mixed = {k for k, v in spelled.items() if len(v) > 1}
+        ask = [v for v, i in zip(left, found_at) if v and (i < 0 or mixed)]
+        ask = list(dict.fromkeys(ask))
+        ask = [v for v, k, t in zip(ask, skeletons(ask), lower_all(ask)) if k in mixed or (k in spelled and t not in pos_map)] if ask else []
+        near = set(skeletons(ask)) if ask else set()
+        folds = [FoldKeys([v for v, k in zip(right, skeletons(right)) if k in near] if ask else [])]
+        pairs, owned = [dict(zip(ask, fold_pairs(ask)))], [set(low) if ask else set()]
+    else:
+        folds, pairs, owned = [FoldKeys(c[~empty_r]) for c in rraw], [], []
+        for c in lraw:
+            vals = [v for v in c.unique() if v is not None]
+            pairs.append(dict(zip(vals, fold_pairs(vals))))
+            owned.append({k[0] for k in pairs[-1].values()})
 
     def place(row):
         if None in row:
             return -1
         own = [p[k] for p, k in zip(pairs, row)]
-        trs = tuple(k[0] for k in own)
+        trs = own[0][0] if one else tuple(k[0] for k in own)
         sure = [f.certain(k) for f, k in zip(folds, own)]
         if False in sure:
             return -1
         if None not in sure:   # karışabilecek başka yazım yok (kodların neredeyse hepsi)
             return pos_map.get(trs, -1)
         parts = [f.matches(k, p) for f, k, p in zip(folds, row, own)]
-        hits = [pos_map[c] for c in product(*[dict.fromkeys(h[0] for h in same) for same, _ in parts]) if c in pos_map]
+        combos = product(*[dict.fromkeys(h[0] for h in same) for same, _ in parts])
+        hits = [pos_map[c] for c in (x[0] if one else x for x in combos) if c in pos_map]
         if hits and trs not in pos_map:   # yalnız düz okumayla eşit: "ist-01" = "IST-01", "kil" = "KIL"
             folded[row] = hits[0]
         rival = {x[0] for same, no in parts for x in [*same[1:], *no]}
         if hits and rival and not all(k in f.exact for f, k in zip(folds, row)) and not all(any(t in o for o in owned) for t in rival):
             unclear.append(row)   # öteki anahtarın kendi yazımı da veride varsa (KIL ve KİL ikisi de) karışan bir şey yok
         return hits[0] if hits else -1
-    if len(keys) == 1:   # tek anahtar: satır başına demet kurulmaz
-        sure, single = folds[0].certain, pos_map.get
-        for v, k in pairs[0].items():
-            c = sure(k)
-            memo[v] = single((k[0],), -1) if c else place((v,)) if c is None else -1
-        pos = np.array([memo.get(v, -1) for v in lraw[0]], dtype=int)
+    if one:
+        for v in ask:
+            memo[v] = place((v,))
+        pos = np.array([memo.get(v, i) for v, i in zip(left, found_at)] if memo else found_at, dtype=int)
     else:
         lrows = list(zip(*lraw))
         for row in dict.fromkeys(lrows):
@@ -1532,8 +1547,10 @@ def _run_lookup(inputs, p, label):
     found = pos >= 0
     missing_val = p.get("if_missing", "")
     for c, name in zip(cols, out_names):
-        vals = tab.loc[first, c["column"]].to_numpy()
-        res = pd.Series([vals[i] if i >= 0 else None for i in pos], index=df.index, dtype=object)
+        vals = tab.loc[first, c["column"]].astype(object).to_numpy()   # tarih Timestamp kalsın
+        got = vals[np.where(found, pos, 0)] if len(vals) else np.full(len(pos), None, dtype=object)
+        got[~found] = None
+        res = pd.Series(got, index=df.index, dtype=object)
         if missing_val not in ("", None):
             num = _parse_number_text(str(missing_val))
             res = res.where(found, num if num is not None and pd.api.types.is_numeric_dtype(tab[c["column"]]) else missing_val)
