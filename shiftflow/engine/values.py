@@ -737,6 +737,20 @@ def match_note(left: pd.Series, right: pd.Series) -> str | None:
     return f"{len(hit)} satırda aynı numara başka yazılmış: {hit.iloc[0]}" if len(hit) else None
 
 
+def space_note(left: pd.Series, right: pd.Series) -> str | None:
+    """Telefon demeyen iki metin sütununda yalnız boşluğu farklı yazıldığı hâlde eşleşen baştan sıfırlı kodların sayısı ve bir örneği; yoksa None."""
+    if _reading.get() < 2 or any(pd.api.types.is_numeric_dtype(s) for s in (left, right)):
+        return None
+    a, b = normalize_key(left), normalize_key(right)
+    known = set(b.dropna().unique())
+    bare = {v: re.sub(r"\s", "", v) for v in a.dropna().unique() if v not in known and v[:1] in "0+" and ZERO_CODE.fullmatch(v)}
+    if not bare or phone_pair(left, right):
+        return None
+    there = {re.sub(r"\s", "", v) for v in known if v[:1] in "0+" and ZERO_CODE.fullmatch(v)}
+    hit = a[a.isin([v for v, c in bare.items() if c in there])]
+    return f"{len(hit)} satırda aynı numara başka yazılmış: {hit.iloc[0]}" if len(hit) else None
+
+
 def text_codes(series) -> bool:
     """Metin sütununda baştan sıfırlı ya da "+"lı kod var mı: "0322 408 16 23" ile "322 408 16 23" sayı gibi karşılaştırılmaz."""
     if _reading.get() < 2 or pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series):
@@ -908,7 +922,8 @@ def normalize_key(series: pd.Series) -> pd.Series:
 def match_keys(left: pd.Series, right: pd.Series) -> tuple[pd.Series, pd.Series, bool]:
     """İki tablonun anahtar sütunları, birbiriyle karşılaştırılacak hâlde: (sol, sağ, baştaki sıfır gözetilmedi mi).
 
-    Telefon sütunlarında (phone_pair) "0532 676 39 86" = "0532 6763986" = "05326763986". Öteki sütun sayıysa
+    Telefon sütunlarında (phone_pair) "0532 676 39 86" = "0532 6763986" = "5326763986". Öteki sütunlarda baştan sıfırlı kodun yalnız
+    boşluğu gözetilmez, sıfırı kalır ("0532 676 39 86" = "05326763986"); bu da söylenir (space_note). Öteki sütun sayıysa
     (baştaki sıfır orada zaten yok) boşluklu ya da "+"lı kod sıfırsız karşılaştırılır; çağıran bunu kullanıcıya söyler."""
     if _reading.get() < 2:
         return normalize_key(left), normalize_key(right), False
@@ -920,10 +935,11 @@ def match_keys(left: pd.Series, right: pd.Series) -> tuple[pd.Series, pd.Series,
             tel = {v.strip(): t for v, t in pair[len(out)].items()}
             zero = zero or pd.api.types.is_numeric_dtype(other) and any(v != t for v, t in tel.items())
             k = pd.Series([tel.get(v, v) for v in k], index=k.index, dtype=object)
-        elif pd.api.types.is_numeric_dtype(other) and not pd.api.types.is_numeric_dtype(s):
+        elif not pd.api.types.is_numeric_dtype(s):
             codes = {v: re.sub(r"\s", "", v) for v in k.dropna().unique() if v[:1] in "0+" and not v.isdigit() and ZERO_CODE.fullmatch(v)}
-            if codes:
+            if codes and pd.api.types.is_numeric_dtype(other):
                 codes, zero = {v: str(int(c)) for v, c in codes.items()}, True
+            if codes:
                 k = pd.Series([codes.get(v, v) for v in k], index=k.index, dtype=object)
         out.append(k)
     return out[0], out[1], zero

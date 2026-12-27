@@ -200,3 +200,10 @@ def test_notun_ingilizcesi():
         assert dil.T("3 satırda aynı numara başka yazılmış: 0532 519 94 87") == "The same number is written differently in 3 rows: 0532 519 94 87"
     finally:
         dil.set_language(eski)
+
+
+def test_telefon_demeyen_anahtarda_yalniz_bosluk_farki_eslesir_ve_soylenir():
+    a, b = pd.DataFrame({"K": ["0532 676 39 86", "0216 444 01 23"]}), pd.DataFrame({"K2": ["05326763986", "216 444 01 23"], "S": [1, 2]})
+    r = ops.REGISTRY["lookup"].run([a, b], {"table": "T", "keys": [["K", "K2"]], "columns": [{"column": "S", "as": "S"}], "if_missing": "yok"}, "Eşleştir")
+    assert r.df["S"].tolist() == [1, "yok"]
+    assert "1 satırda aynı numara başka yazılmış: 0532 676 39 86" in r.messages and "1 satırda aynı numara başka yazılmış: 02164440123" in r.warnings

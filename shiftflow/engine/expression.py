@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import FoldKeys, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, match_note, note_letters, old_letters, parse_dates, phone_note, phone_pair, plain_lower, text_codes, to_number, tr_lower, tr_title, tr_upper
+from .values import FoldKeys, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, match_note, note_letters, old_letters, parse_dates, phone_note, phone_pair, plain_lower, space_note, text_codes, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -702,7 +702,7 @@ def _lookup(ctx, value, table, tname, key_col, ret_col, fname, missing=None):
     tr = pd.Series([None if v is None else k[0] for v, k in zip(raw, fold_pairs([v or "" for v in raw]))], index=raw.index, dtype=object)
     if zero:
         ctx.note(f"{fname}: "+"Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden karşılaştırıldı.")
-    if note := match_note(lk, raw):
+    if note := match_note(lk, raw) or space_note(ctx.series(value), table[key_col]):
         ctx.note(f"{fname}: {note}")
     dup = int(tr[valid].duplicated().sum())
     if dup:
@@ -806,8 +806,8 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
     # Tablo yazıma göre gruplanır (Türkçe ve düz okuma); satırdaki değer ona eşit bütün yazımların sonucunu alır (K3)
     matched = [match_keys(t[c], ctx.series(v)) for c, v in row_pairs]
     raws, wanted = [m[0] for m in matched], [m[1] for m in matched]
-    for r, w in zip(raws, wanted):
-        if note := match_note(w, r):
+    for r, w, (c, v) in zip(raws, wanted, row_pairs):
+        if note := match_note(w, r) or space_note(ctx.series(v), t[c]):
             ctx.note(f"{fname}: {note}")
     g = pd.DataFrame({f"k{i}": r.map(lambda k: "\u0001".join(fold_pair(k)) if isinstance(k, str) else None).to_numpy()
                       for i, r in enumerate(raws)})

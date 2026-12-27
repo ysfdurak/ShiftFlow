@@ -41,6 +41,7 @@ from .values import (
     match_note,
     normalize_key,
     reading_version,
+    space_note,
     to_number,
     tr_lower,
     tr_title,
@@ -1138,6 +1139,7 @@ def _run_join(inputs, p, label):
     r.messages.append(f"Sonuç: {_fmt_n(len(merged))} satır")
     if any(match_keys(left[a], right[b])[2] for a, b in zip(lk, rk)):
         r.messages.append(ZERO_NOTE)
+    r.messages += [x for a, b in zip(lk, rk) if (x := space_note(left[a], right[b]))]
     r.warnings += [x for a, b in zip(lk, rk) if d["left_unmatched"] and (x := match_note(*match_keys(left[a], right[b])[:2]))]
     collided = [c for c in right.columns if c in left.columns and c not in rk]
     if collided:
@@ -1622,6 +1624,7 @@ def _run_lookup(inputs, p, label):
                           "Türkçe yazımla eşit olan kullanıldı.")
     n_miss = int((~found).sum())
     r.messages.append(f"{_fmt_n(int(found.sum()))} satır eşleşti, {_fmt_n(n_miss)} satır bulunamadı.")
+    r.messages += [x for a, b in keys if (x := space_note(df[a], table[b]))]
     r.warnings += [x for a, b in zip(lraw, rraw) if n_miss and (x := match_note(a, b))]
     r.messages += late
     if folded:
