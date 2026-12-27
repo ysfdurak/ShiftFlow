@@ -152,6 +152,16 @@ def _changed_cells(a, b) -> int | None:
     return n
 
 
+def _same_result(a, b) -> bool:
+    if a is None or b is None or a.shape != b.shape or list(a.columns) != list(b.columns):
+        return a is b
+    return a is b or a.equals(b) or _changed_cells(a, b) == 0
+
+
+# Sütunu olduğu gibi bırakan adımlar: "name" ya da "as" ile üzerine yazmıyorlarsa sütun sonuçta aynı durur
+_KEEPS = {"filter", "sort", "dedupe", "select", "remove", "calc", "conditional", "lookup"}
+
+
 # Eski okumalı akışın şeridi ve geçiş önizlemesi: masaüstü ile tarayıcı aynı cümleleri gösterir
 READING_NOTE = "Bu akış baştaki sıfırları atarak okuyor."
 READING_NOTE_MINUS = "Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor."
@@ -247,6 +257,7 @@ class Session:
     def __init__(self):
         self.workflow = Workflow()
         self.data: dict[str, pd.DataFrame] = {}
+        self._switch_memo: tuple = (None, False)  # _switch_changes: (imza, yanıt)
         self._first: dict[str, pd.DataFrame] = {}  # eski okumalı akışta kaynağın sıfırsız hâli (read_frame)
         self._minus: dict[str, tuple] = {}  # skipped_minus sonucu, kaynağın verisiyle birlikte
         self._tokens: dict[str, int] = {}
@@ -452,12 +463,67 @@ class Session:
                         n, first = n + st.letters[0], first or st.letters[1:]
         return (n, *first) if first else None
 
+    def _keeps_dropped(self, dropped: dict[str, list[str]]) -> bool:
+        """Baştaki sıfırı atılan sütunlardan biri bir veri kümesinin sonucunda olduğu gibi duruyor mu: iki okumanın sonucu kesin ayrıdır."""
+        for name, ds in self.workflow.datasets.items():
+            cols = set(dropped.get(ds.origin.source, ())) if ds.origin.type == "source" else set()
+            cmap = self.workflow.sources[ds.origin.source].column_map if cols else {}
+            cols = {cmap.get(c, c) for c in cols}
+            for st in ds.steps if cols else ():
+                if not st.enabled:
+                    continue
+                if st.op not in _KEEPS:
+                    cols = set()
+                    break
+                cols -= {st.params.get("name"), *(c.get("as") or c["column"] for c in st.params.get("columns", []) if isinstance(c, dict))}
+            try:
+                if cols and any(c in (df := self.result(name)).columns and df[c].notna().any() for c in cols):
+                    return True
+            except ShiftFlowError:
+                continue
+        return False
+
+    def _switch_changes(self) -> bool:
+        """Yeni okumaya geçiş bir veri kümesinin sonucunu değiştirir mi: iki okuma da hesaplanır, yanıt veri ve akış değişene kadar saklanır."""
+        key = _h([self._final_sig(n) for n in self.workflow.datasets])
+        if self._switch_memo[0] != key:
+            known = set(self._cache)
+            try:
+                same = all(_same_result(a, b) and bool(x) == bool(y) for _, a, b, x, y in self._both_readings())
+            finally:
+                for sig in set(self._cache) - known:   # denemenin ara sonuçları bellekte kalmasın
+                    del self._cache[sig]
+            self._switch_memo = (key, not same)
+        return self._switch_memo[1]
+
+    def _both_readings(self):
+        """(veri kümesi, şimdiki sonuç, yeni okumadaki sonuç, şimdiki hata, yeni hata); hata veren sonuç None."""
+        def run(n):
+            try:
+                return self.result(n), ""
+            except ShiftFlowError as exc:
+                return None, exc.message
+        wf = self.workflow
+        before, trial, out = {n: run(n) for n in wf.datasets}, wf.clone(), []
+        self._switch_reading(trial)
+        try:
+            self.workflow = trial
+            for n in wf.datasets:
+                b, err = run(n)
+                out.append((n, before[n][0], b, before[n][1], err))
+        finally:
+            self.workflow = wf
+        return out
+
     def reading_note(self) -> str:
-        """Eski okumalı akışın şeridi; yeni okumayla fark yoksa boş."""
-        out, diff = [READING_NOTE] if self.dropped_zeros() else [], self.old_matches()
+        """Eski okumalı akışın şeridi; yeni okumayla sonuç aynıysa (sütun sonradan kaldırılmış olabilir) boş."""
+        dropped, diff, minus = self.dropped_zeros(), self.old_matches(), self.skipped_minus()
+        if (dropped or diff or minus) and not self._keeps_dropped(dropped) and not self._switch_changes():
+            return ""
+        out = [READING_NOTE] if dropped else []
         if diff:
             out.append(f"'{diff[1]}' ile '{diff[2]}' eşleşmiyor: {sio.count(diff[0])} satır.")
-        if self.skipped_minus():
+        if minus:
             out.append(READING_NOTE_MINUS)
         return " ".join(out)
 
@@ -481,29 +547,8 @@ class Session:
                 cols.append({"source": name, "column": c, "old": [str(old.iloc[k, i]) for k in at], "new": [new.iloc[k, i] for k in at]})
         for name, found in self.skipped_minus().items():
             cols += [{"source": name, "column": c, "old": [x], "new": [minus_text(x)]} for c, x in found]
-        before, wf = {}, self.workflow
-        for n in wf.datasets:
-            try:
-                before[n] = self.result(n)
-            except ShiftFlowError:
-                before[n] = None
-        trial = wf.clone()
-        self._switch_reading(trial)
-        rows = []
-        try:
-            self.workflow = trial
-            for n in wf.datasets:
-                a, err = before[n], ""
-                try:
-                    b = self.result(n)
-                except ShiftFlowError as exc:
-                    b, err = None, exc.message
-                if before[n] is None and b is None:
-                    continue   # geçişten bağımsız bir hata
-                rows.append({"name": n, "before": None if a is None else len(a), "after": None if b is None else len(b),
-                             "changed": _changed_cells(a, b), "error": err})
-        finally:
-            self.workflow = wf
+        rows = [{"name": n, "before": None if a is None else len(a), "after": None if b is None else len(b), "changed": _changed_cells(a, b), "error": err}
+                for n, a, b, _, err in self._both_readings() if a is not None or b is not None]   # ikisi de hata veriyorsa geçişten bağımsızdır
         return {"columns": cols, "datasets": rows}
 
     def update_reading(self):

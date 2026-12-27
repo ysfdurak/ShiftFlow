@@ -9,7 +9,7 @@ from test_web_klavye import tarayici  # noqa: F401 - pytest fikstürü
 from test_web_sayfa_cikis import adres, sync_api  # noqa: F401 - pytest fikstürü
 from test_zor_veri_27_ara import _eski_akis
 
-ADIM = [("filter", {"conditions": [{"column": "Tel", "op": "startswith", "value": "532"}]})]
+ADIM = [("calc", {"name": "Alan", "formula": "SOLDAN([Tel]; 3)"}), ("filter", {"conditions": [{"column": "Alan", "op": "eq", "value": "532"}]})]
 
 
 @pytest.mark.parametrize("dil,not_,gecir,onay,satir", [

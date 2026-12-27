@@ -241,12 +241,13 @@ def test_yeni_okumaya_gecis_onizlenir_ve_geri_alinir(tmp_path):
     s = _ac(akis, veri)
     onizleme = s.preview_reading()
     assert onizleme["columns"] == [{"source": "M", "column": "Tel", "old": ["5328543752", "2125551020", "5321112233"], "new": TEL}]
-    assert onizleme["datasets"] == [{"name": "M", "before": 2, "after": 0, "changed": None, "error": ""}]
+    # "532 ile başlar" telefon sütununda sıfırlı yazımı da bulur: satırlar aynı, yalnız Tel hücrelerinin yazımı değişir
+    assert onizleme["datasets"] == [{"name": "M", "before": 2, "after": 2, "changed": 2, "error": ""}]
     assert s.workflow.reading == 1 and len(s.result("M")) == 2                      # önizleme hiçbir şeyi değiştirmez
     s.update_reading()
-    assert s.workflow.reading == 2 and len(s.result("M")) == 0 and s.dropped_zeros() == {}
+    assert s.workflow.reading == 2 and s.result("M")["Tel"].tolist() == [TEL[0], TEL[2]] and s.dropped_zeros() == {}
     s.undo()
-    assert s.workflow.reading == 1 and s.result("M")["Ad"].tolist() == ["a0", "a2"]
+    assert s.workflow.reading == 1 and s.result("M")["Tel"].tolist() == [5328543752, 5321112233]
     s.redo()
     s.save_workflow(akis)
     d = json.loads(open(akis, encoding="utf-8").read())

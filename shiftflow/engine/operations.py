@@ -28,7 +28,11 @@ from .values import (
     minus_cells,
     parse_dates,
     FoldKeys,
+    equal_text,
     fold_equal,
+    phone_key,
+    phone_keys,
+    phone_part,
     fold_pairs,
     lower_all,
     skeletons,
@@ -158,7 +162,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
     if op == "in_list":
         wanted = {str(v) for v in (value or [])}
         keys = normalize_key(s).map(lambda k: EMPTY_LABEL if k is None else k)
-        return keys.isin(wanted)
+        return keys.isin(wanted | _listed_phones(s, wanted))
     if value is None:
         value = ""
     sval = str(value)
@@ -170,7 +174,8 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
         return expression._compare(s, df[other], sym, expression._Ctx(df, label))
     if op in ("contains", "not_contains", "startswith", "endswith"):
         test = {"startswith": str.startswith, "endswith": str.endswith}.get(op, lambda x, v: v in x)
-        m = fold_test(_text(s), sval, test)
+        m, tel = fold_test(_text(s), sval, test), phone_part(s, _text(s), sval, op)
+        m = m if tel is None else m | tel
         return ~m if op == "not_contains" else m
 
     # eşitlik ve büyüklük karşılaştırmaları
@@ -196,7 +201,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
             # Metin eşitliği Eşleştir (DÜŞEYARA) ile aynı kural: büyük/küçük harf ve baştaki/sondaki
             # boşluk fark etmez ('A Blok ' = 'A Blok' = 'a blok'); çok gözlü tarama M21.
             t = _text(s).str.strip()
-            m = fold_equal(t, sval.strip())
+            m = equal_text(s, t, sval.strip())
             return m if op == "eq" else ~m
         if num_val is None:
             raise TypeMismatchError(f"'{sval}' sayı değil; '{CONDITION_OPS[op]}' karşılaştırması için sayı girin.")
@@ -217,10 +222,31 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
     return ops[op](left).fillna(False).astype(bool)
 
 
-def combined_mask(df, conditions, mode, label):
+def _listed_phones(s: pd.Series, wanted) -> set[str]:
+    """Telefon sütununda, listedeki numaraların sütundaki başka yazımları."""
+    asked = {k for v in wanted if (k := phone_key(v))}
+    phones = phone_keys(s) if asked else None
+    return {v.strip() for v, k in phones.items() if k in asked} if phones else set()
+
+
+def _absent(df: pd.DataFrame, cond: dict, mask: pd.Series) -> list[str] | None:
+    """Koşuldaki değerlerden sütunda hiç geçmeyenler ("eşittir", "eşit değildir", "listedekilerden biri"); öteki koşullarda None."""
+    op, value, s = cond.get("op"), cond.get("value"), df[cond["column"]]
+    if reading_version() < 2 or not len(df) or pd.api.types.is_datetime64_any_dtype(s):
+        return None
+    if op == "in_list":
+        wanted, keys = [str(v) for v in value or []], set(normalize_key(s).dropna().unique()) | ({EMPTY_LABEL} if is_empty(s).any() else set())
+        return [v for v in wanted if v not in keys and not (phone_key(v) and _listed_phones(s, [v]))]
+    if op not in ("eq", "ne") or not str(value or "").strip() or re.fullmatch(r"\[.+\]", str(value).strip()):
+        return None
+    return [str(value)] if (mask.all() if op == "ne" else not mask.any()) else []
+
+
+def combined_mask(df, conditions, mode, label, masks=None):
     if not conditions:
         raise ShiftFlowError("En az bir filtre koşulu girin.")
-    masks = [condition_mask(df, c, label) for c in conditions]
+    masks = [] if masks is None else masks
+    masks += [condition_mask(df, c, label) for c in conditions]
     m = masks[0]
     for x in masks[1:]:
         m = (m & x) if mode != "or" else (m | x)
@@ -241,7 +267,8 @@ def describe_condition(c: dict) -> str:
 
 def _run_filter(inputs, p, label):
     df = inputs[0]
-    m = combined_mask(df, p.get("conditions", []), p.get("mode", "and"), label)
+    masks: list = []
+    m = combined_mask(df, p.get("conditions", []), p.get("mode", "and"), label, masks)
     out = df[m].reset_index(drop=True)
     r = OpResult(out)
     removed = len(df) - len(out)
@@ -264,6 +291,13 @@ def _run_filter(inputs, p, label):
                               "karşılaştırıldı.")
     if len(out) == 0:
         r.warnings.append("Filtre sonucunda hiç satır kalmadı. Koşulları kontrol edin.")
+    for c, x in zip(p.get("conditions", []), masks) if len(out) else ():
+        gone, col = _absent(df, c, x), c.get("column")
+        if gone and c["op"] == "in_list":
+            r.warnings.append(f"'{col}' sütununda listedeki {_fmt_n(len(gone))} değer hiç geçmiyor (örn. {', '.join(gone[:3])}).")
+        elif gone:
+            r.warnings.append(f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; bu koşul satır elemedi." if c["op"] == "ne" else
+                              f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; bu koşul hiçbir satırda tutmadı.")
     return r
 
 
@@ -428,7 +462,8 @@ def _branch_value(expr: str, df, label, tables=None, notes=None):
 def _run_conditional(inputs, p, label):
     df = inputs[0]
     name = _check_new_name(df, p.get("name"), p.get("replace", False))
-    m = combined_mask(df, p.get("conditions", []), p.get("mode", "and"), label)
+    masks: list = []
+    m = combined_mask(df, p.get("conditions", []), p.get("mode", "and"), label, masks)
     tables, notes = _tables(inputs, p, ["then", "else"]), []
     then_v, d1 = _branch_value(p.get("then", ""), df, label, tables, notes)
     else_v, d2 = _branch_value(p.get("else", ""), df, label, tables, notes)
@@ -438,6 +473,13 @@ def _run_conditional(inputs, p, label):
     r = OpResult(out)
     r.messages.append(f"Koşulu sağlayan satır: {_fmt_n(int(m.sum()))} / {_fmt_n(len(df))}")
     r.warnings.extend(notes)
+    for c, x in zip(p.get("conditions", []), masks):
+        gone, col = _absent(df, c, x), c.get("column")
+        if gone and c["op"] == "in_list":
+            r.warnings.append(f"'{col}' sütununda listedeki {_fmt_n(len(gone))} değer hiç geçmiyor (örn. {', '.join(gone[:3])}).")
+        elif gone:
+            r.warnings.append(f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; koşul her satırda tuttu." if c["op"] == "ne" else
+                              f"'{col}' sütununda '{gone[0]}' hiç geçmiyor; koşul hiçbir satırda tutmadı.")
     if d1 + d2:
         r.warnings.append("Bazı satırlarda sıfıra bölme oluştu; bu hücreler boş bırakıldı.")
     return r
@@ -942,7 +984,7 @@ def _run_replace(inputs, p, label):
     out = df.copy()
     s = out[col]
     if p.get("whole_cell", False):
-        m = fold_equal(_text(s), find)
+        m = equal_text(s, _text(s), find)
         num = _parse_number_text(str(repl)) if pd.api.types.is_numeric_dtype(s) else None
         out[col] = s.astype(object).where(~m, num if num is not None else repl)
         n = int(m.sum())

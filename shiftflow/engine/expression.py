@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import FoldKeys, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, note_letters, old_letters, parse_dates, plain_lower, to_number, tr_lower, tr_title, tr_upper
+from .values import FoldKeys, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, note_letters, old_letters, parse_dates, plain_lower, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -527,7 +527,8 @@ def _is_datelike(v) -> bool:
 
 def _equal_text(x, y, a, b) -> pd.Series:
     if isinstance(b, str) or isinstance(a, str):
-        return fold_equal(x, b) if isinstance(b, str) else fold_equal(y, a)
+        s, t, v = (a, x, b) if isinstance(b, str) else (b, y, a)
+        return equal_text(s, t, v) if isinstance(s, pd.Series) else fold_equal(t, v)
     keys, memo = FoldKeys([*x.unique(), *y.unique()]), {}
 
     def same(s, t):
@@ -757,7 +758,7 @@ def _crit_scalar_mask(series: pd.Series, crit, minus: list | None = None) -> pd.
         res = {"=": x == num, "<>": x != num, ">": x > num, "<": x < num, ">=": x >= num, "<=": x <= num}[op]
         return pd.Series(res, index=series.index).fillna(op == "<>").astype(bool)
     t, v = _text_series(series, series.index), str(val)
-    m = fold_test(t, v, fnmatch.fnmatchcase) if any(ch in v for ch in "*?") else fold_equal(t, v)
+    m = fold_test(t, v, fnmatch.fnmatchcase) if any(ch in v for ch in "*?") else equal_text(series, t, v)
     if op == "<>":
         return ~m
     if op == "=":

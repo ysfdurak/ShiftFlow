@@ -199,6 +199,7 @@ Bir tabloya başka bir tablodan bilgi getirir. Örnek: toplama raporuna personel
 Excel'deki DÜŞEYARA'dan farkları:
 - Satır sayısı **asla değişmez**.
 - Büyük/küçük harf ve baştaki/sondaki boşluk fark etmez; `1` ile `1,0` aynı sayılır. `IST-01` ile `ist-01`, `ISI` ile `ısı` eşleşir; `KIL` ile `KİL` ayrı değerlerdir. `kil` ikisine de uyuyorsa Türkçe olan (`KİL`) alınır; veride `KIL` hiç yoksa söylenir. Listede yalnız `KIL` varsa `kil` onunla eşleşir ve notta yazar. Telefonun boşlukları farklı yazılmış olabilir.
+- Telefon sütununda boşluk, baştaki sıfır ve `+90` fark etmez: `0532 519 94 87`, `05325199487` ve `5325199487` aynıdır (süzgeç, Eşleştir, Birleştir, formül). Sütun, adında telefon, tel, GSM ya da cep geçiyorsa ya da numaralar boşluklu yazılmışsa telefon sayılır; `007` ile `7` gibi kodlar ayrı kalır.
 - Bulunamayan satırların sayısı ve örnekleri adım listesinde uyarı olarak görünür.
 - Arama tablosu değişince sonuç kendiliğinden güncellenir.
 - Arama tablosu kullanıldığı sürece silinemez.

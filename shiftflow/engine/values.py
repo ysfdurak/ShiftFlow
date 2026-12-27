@@ -595,10 +595,6 @@ READING = 2
 _reading: ContextVar[int] = ContextVar("reading", default=READING)
 
 
-def reading_version() -> int:
-    return _reading.get()
-
-
 @contextmanager
 def use_reading(version: int):
     token = _reading.set(version)
@@ -608,9 +604,34 @@ def use_reading(version: int):
         _reading.reset(token)
 
 
+def reading_version() -> int:
+    return _reading.get()
+
+
 def _first_reading(txt: pd.Series) -> bool:
     """Sütun birinci okumada sayı olur muydu: bitişik yazılmış sıfırlı ya da 16+ haneli kod yok (sayıya çevrilebildiğine çağıran bakar)."""
     return not any(re.fullmatch(r"0\d+|[+-]?\d{16,}", v) for v in txt.tolist())
+
+
+_DIGIT_LINES = re.compile(r"\+?[0-9]+(?:\n\+?[0-9]+)*")
+
+
+def _plain_codes(s: pd.Series, empty: pd.Series) -> pd.Series | None:
+    """Dolu hücrelerinin hepsi yalnız rakam, boşluk ve baştaki "+" olan sütunun birinci okuması (_first_reading + to_number + _whole ile aynı
+    sonuç, telefon sütununda yirmide bir süre). Başka yazım, bitişik sıfırlı ya da 15 haneden uzun kod varsa None: ayrıntılı yol karar verir."""
+    text = s[~empty].tolist()
+    if not text or not all(type(v) is str for v in text):
+        return None
+    raw = "\n".join(text)
+    bare = raw.replace(" ", "").replace("\xa0", "")
+    if raw.count("\n") != len(text) - 1 or not _DIGIT_LINES.fullmatch(bare):
+        return None
+    nums = bare.replace("+", "").split("\n")
+    if max(map(len, nums)) > 15 or any(v[0] == "0" and v.isdigit() and len(v) > 1 for v in map(str.strip, text)):
+        return None
+    out = np.full(len(s), np.nan)
+    out[~empty.to_numpy()] = np.array(list(map(int, nums)), dtype="float64")
+    return _whole(pd.Series(out, index=s.index, name=s.name))
 
 
 def first_reading(df: pd.DataFrame) -> pd.DataFrame:
@@ -626,7 +647,12 @@ def first_reading(df: pd.DataFrame) -> pd.DataFrame:
         col, parts, changed = df.iloc[:, pos], [], False
         for a, b, cols in blocks:
             s = col.iloc[a:b]
-            filled = s[~is_empty(s)]
+            empty = is_empty(s)
+            if pos in cols and (fast := _plain_codes(s, empty)) is not None:
+                parts.append(fast)
+                changed = True
+                continue
+            filled = s[~empty]
             if pos in cols and _first_reading(filled.astype(str).str.strip()):
                 style = number_style(filled.to_numpy(dtype=object), cols[pos][1])
                 if to_number(filled, style)[1] == 0:
@@ -662,6 +688,58 @@ def was_number(series: pd.Series) -> bool:
     vals = [v.strip() for v in series.dropna().unique() if isinstance(v, str) and v.strip()]
     return any(ZERO_CODE.fullmatch(v) and not v.isdigit() for v in vals) and not any(re.fullmatch(r"0\d+", v) for v in vals) \
         and all(_parse_number_text(v) is not None for v in vals)
+
+
+# Türkiye telefonu: "0532 519 94 87", "+90 (532) 519-94-87", "5325199487" aynı numaradır. Yazım farkı yalnız telefon olduğu anlaşılan
+# sütunda gözetilmez; "007" ile "7" gibi kodlar ayrı kalır.
+_PHONE_SEP = re.compile(r"[\s().\-]")
+_PHONE = re.compile(r"(?:\+90|0090|90|0)?([2-58]\d{9})")
+_PHONE_NAME = re.compile(r"\b(?:tel|telefon\w*|gsm\w*|cep|phone|mobile|faks|fax)\b")
+
+
+def phone_key(text: str) -> str | None:
+    """Telefonun alan koduyla on hanesi ("5325199487"); telefon değilse None."""
+    m = _PHONE.fullmatch(_PHONE_SEP.sub("", text))
+    return m.group(1) if m else None
+
+
+def phone_keys(series: pd.Series) -> dict[str, str] | None:
+    """Sütun telefonsa {yazım: phone_key}, değilse None. Rakam taşıyan yazımların en az %90'ı telefon olmalı; ayrıca ya sütunun adı telefon
+    demeli ya da en az biri 0, + ya da ( ile başlayıp boşluk, parantez, tire ya da + ile yazılmış olmalı ("05325199487" ve "450-012-3456" koddan
+    ayırt edilemez).
+    Eski okumalı akışta hep None: kayıtlı akışın sonucu değişmez."""
+    if _reading.get() < 2 or pd.api.types.is_bool_dtype(series) or pd.api.types.is_datetime64_any_dtype(series) or pd.api.types.is_float_dtype(series):
+        return None
+    named = _PHONE_NAME.search(tr_lower(str(series.name if series.name is not None else "")).replace("_", " ")) is not None
+    if pd.api.types.is_numeric_dtype(series) and not named:
+        return None
+    seen = [v if type(v) is str else str(v) for v in series.dropna().unique().tolist()]
+    out: dict[str, str] = {}
+    for part in (seen[:50], seen[50:]):   # çoğu sütun ilk elli yazımda elenir
+        with_digits = [v for v in part if any(c.isdigit() for c in v)]
+        found = {v: k for v in with_digits if (k := phone_key(v))}
+        if len(found) * 10 < len(with_digits) * 9:
+            return None
+        out.update(found)
+    return out if out and (named or any(v.strip()[0] in "0+(" and not v.strip().isdigit() for v in out)) else None
+
+
+def equal_text(series: pd.Series, texts: pd.Series, value: str) -> pd.Series:
+    """`series`'in metin hâli `texts` içinde `value`'ya eşit olanlar: harf farkı (fold_equal), telefon sütununda yazım farkı da gözetilmez."""
+    m, key = fold_equal(texts, value), phone_key(value)
+    phones = phone_keys(series) if key else None
+    return m | texts.isin([v.strip() for v, k in phones.items() if k == key] + [v for v, k in phones.items() if k == key]) if phones else m
+
+
+def phone_part(series: pd.Series, texts: pd.Series, value: str, op: str) -> pd.Series | None:
+    """Telefon sütununda "içerir", "ile başlar", "ile biter": boşluk ve baştaki sıfır gözetilmeden. Telefon değilse None."""
+    q = _PHONE_SEP.sub("", value)
+    q = "0" + q[3:] if q.startswith("+90") else q
+    phones = phone_keys(series) if len(q) >= 3 and q.isdigit() else None
+    if not phones:
+        return None
+    test = {"startswith": lambda k: k.startswith(q) or ("0" + k).startswith(q), "endswith": lambda k: ("0" + k).endswith(q)}.get(op, lambda k: q in "0" + k)
+    return texts.isin([v for v, k in phones.items() if test(k)])
 
 
 MOSTLY_DATES = 0.8  # dolu hücrelerin en az bu kadarı tarihse sütun tarih kalır, kalanlar bildirilir
@@ -833,8 +911,13 @@ def match_keys(left: pd.Series, right: pd.Series) -> tuple[pd.Series, pd.Series,
     if _reading.get() < 2:
         return normalize_key(left), normalize_key(right), False
     out, zero = [], False
+    phone = any(not pd.api.types.is_numeric_dtype(s) and phone_keys(s) for s in (left, right))
     for s, other in ((left, right), (right, left)):
         k = normalize_key(s)
+        if phone and not (pd.api.types.is_numeric_dtype(s) or pd.api.types.is_datetime64_any_dtype(s)):
+            tel = {v: t for v in k.dropna().unique() if (t := phone_key(v))}
+            zero = zero or pd.api.types.is_numeric_dtype(other) and any(v != t for v, t in tel.items())
+            k = pd.Series([tel.get(v, v) for v in k], index=k.index, dtype=object)
         if not pd.api.types.is_numeric_dtype(s):
             codes = {v: re.sub(r"\s", "", v) for v in k.dropna().unique() if v[:1] in "0+" and not v.isdigit() and ZERO_CODE.fullmatch(v)}
             if codes and pd.api.types.is_numeric_dtype(other):
