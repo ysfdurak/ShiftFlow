@@ -21,6 +21,7 @@
 #   yakalanır (ham hücreye bakılır)  (v) ayraç, seçilen tablonun tam başlığında hiç geçmeyen adayla belirsiz sayılmaz
 #   (y) dar tablonun üstündeki bilgi satırı ("Şirket;1000") başlık yapılmaz
 # 2.3.0 (27 Aralık 2026, rövanş sonrası): başlık en geniş tutarlı bloktan (bilgi satırı çok olsa da), uzun sıfırlı kod sayı kanıtı değil
+# 2.4.0 (27 Aralık 2026, kapanış yarışı sonrası): karışık türlü sütun satır atlatmaz; iki katlı metin başlığın adları alt satırdan
 import csv
 import io
 import itertools
@@ -29,7 +30,7 @@ import re
 import unicodedata
 from decimal import Decimal
 
-SURUM = '2.3.0'
+SURUM = '2.4.0'
 SINIRLAR = {'bayt': 50 * 1024 * 1024, 'satir': 100000, 'hucre': 32767}
 
 # Metinler kipsizdir (okuyana seslenmez): her projede aynen gösterilebilir, kopyada elle değişiklik gerekmez.
@@ -592,6 +593,9 @@ _UZUN_KOD = re.compile('0[0-9]{11,}')
 _YOK = re.compile('[-\u2013\u2014]+|#?n/a|null|none|nan|yok|[?]', re.I | re.A)
 
 
+_KOD = re.compile(r'\S*[0-9]\S*')   # MAT151, QA.68: boşluksuz ve rakamlı
+
+
 def _hucre_turu(h):
     # 'tarih' | 'saat' | 'sayi' | 'metin'; boş ve "değer yok" yazımları ("-", NULL, N/A, yok) None (kanıt sayılmaz)
     s = _kirp('' if h is None else str(h))
@@ -609,7 +613,9 @@ def _ornekle(v):
 
 
 def _sutun_turleri(satirlar, veri, genislik):
-    """Sütunların baskın türü: [(tur, saf)] ya da None (kural ice-aktarma.mjs sutunTurleri)."""
+    """Sütunların baskın türü: [(tur, saf, tek, kodsuz)] ya da None (kural ice-aktarma.mjs sutunTurleri). tek: türün payı, bakılan aykırı
+    hücre düşülünce en az %80; değilse sütun karışıktır (3268351961, IRS-74586) ve aykırı hücre alan kaydığını göstermez. Yalnız iki dolu
+    hücresi olan ve ikisi de aynı türde sütun: (tur, False, False, kodsuz); tür kanıtı değildir, yalnız kayan hücre oraya oturur mu diye bakılır."""
     def say(v):
         t = [{} for _ in range(genislik)]
         for i, _, _ in _ornekle(v):
@@ -617,10 +623,12 @@ def _sutun_turleri(satirlar, veri, genislik):
                 x = _hucre_turu(h)
                 if x:
                     sutun[x] = sutun.get(x, 0) + 1
+                    if x == 'metin' and _KOD.fullmatch(_kirp(h)):
+                        sutun['r'] = sutun.get('r', 0) + 1
         return t
 
     def baskin(s, tam_mi):
-        n = sum(s.values())
+        n = sum(s.values()) - s.get('r', 0)
         if n >= 3:
             for x in ('sayi', 'tarih', 'saat', 'metin'):
                 if s.get(x, 0) * 5 >= n * 4 and (not tam_mi or n >= 5 or s[x] == n):
@@ -629,7 +637,10 @@ def _sutun_turleri(satirlar, veri, genislik):
     sonuc = []
     for t, h in zip(say([v for v in veri if v[2] >= genislik]), say(veri)):
         a, b = baskin(t, True), baskin(h, False)
-        sonuc.append(None if a and b and a[0] != b[0] else a or b)
+        s = None if a and b and a[0] != b[0] else a or b
+        if not s and sum(h.values()) - h.get('r', 0) == 2 and 2 in h.values():
+            s = (next(x for x in h if h[x] == 2 and x != 'r'), None)
+        sonuc.append(s and (*s, s[1] is not None and h.get(s[0], 0) * 10 >= (sum(h.values()) - h.get('r', 0) - 1) * 8, s[0] == 'metin' and 'r' not in h))
     return sonuc
 
 
@@ -637,6 +648,12 @@ def _kaymis_mi(r, turler):
     """Kısa satırın alanı ortadan mı düşmüş (kural ve gerekçe ice-aktarma.mjs kaymisMi)."""
     def uyar(j, x):
         return not x or not turler[j] or turler[j][0] == x
+
+    def sigar(j, x, h):
+        s = turler[j] or iki[j]
+        return not x or not s or (s[0] == x and not (x == 'metin' and s[3] and _KOD.fullmatch(_kirp(h))))
+    iki = [s if s and s[1] is None else None for s in turler]
+    turler = [s if s and s[2] else None for s in turler]
     if _son_dolu(r) == 1:   # bütün satır tek hücrede: başka ayraçla yazılmış mı
         for a in ADAYLAR:
             p = [_hucre_turu(x) for x in r[0].split(a)]
@@ -644,16 +661,21 @@ def _kaymis_mi(r, turler):
                     and any(x and x != 'metin' and turler[j] for j, x in enumerate(p)):
                 return True
     t = [_hucre_turu(h) for h in r]
-    aykiri = False
-    for x, s in zip(t, turler):
-        if not x or not s or s[0] == x:
-            continue
-        if s[1] and s[0] != 'metin':
-            return True
-        aykiri = True
+    aykiri = [s for x, s in zip(t, turler) if x and s and s[0] != x]
     if not aykiri:
         return False
-    return any(all(uyar(j if j < k else j + 1, x) for j, x in enumerate(t)) for k in range(len(t)))
+    if any(s[1] and s[0] != 'metin' for s in aykiri):
+        if _son_dolu(r) == 1:   # "Rapor sonu, …": tek yazılık satır kayıt değildir
+            return True
+        j = 0
+        for x, h in zip(t[:_son_dolu(r)], r):
+            while j < len(turler) and not sigar(j, x, h):
+                j += 1
+            if j == len(turler):
+                return False
+            j += 1
+        return True
+    return any(all(sigar(j if j < k else j + 1, x, r[j]) for j, x in enumerate(t)) for k in range(len(t)))
 
 
 # ------------------------------------------------------------------ (b) Başlıklar
@@ -712,7 +734,9 @@ def baslik_satiri_bul(satirlar, alanlar=None):
         if d and len(d) * 5 >= en_genis * 3 and any(sayi_coz(h)['durum'] == 'gecersiz' for h in d):
             i = _ustte_baslik(bak, i)
             k = _altta_baslik(bak, i)
-            return k if k != i else _dar_baslik(bak, i)
+            k = k if k != i else _dar_baslik(bak, i)
+            # Boşluklu üst satır yeterince doluysa da ("Sevk;;Tutar;Ürün") adlar altındaki tam satırdadır
+            return k + 1 if k == i and _grup_satiri(bak, k, k + 1) else k
     return next((i for i, r in enumerate(bak) if dolu(r)), -1)
 
 
@@ -728,7 +752,41 @@ def _dar_baslik(bak, i):
     if not ust or all(len(bak[k]) < len(bak[i]) for k in ust) or len(ust) < i - ust[0]:
         return i
     tur = [[_hucre_turu(h) for h in r] for r in bak]
-    return i if any(_sutun_kaniti(tur, i, c) for c in range(len(bak[i]))) else ust[0]
+    if any(_sutun_kaniti(tur, i, c) for c in range(len(bak[i]))) or _grup_satiri(bak, ust[-1], i):
+        return i
+    return ust[0]
+
+
+def _bosluklu(r):
+    return any(_bos_mu(h) for h in r[:_son_dolu(r)])
+
+
+def _grup_satiri(bak, u, i, bos=2):
+    # "Sevk;;Tutar;" (birleştirilmiş grup adları) ya da "Rapor;;;" altında dolu, yinelenmeyen, kod gibi durmayan adlar: başlık alttadır.
+    # Yalnız son sütunu adsız üst satır (bos=1) başlık olarak kalır, söylenir (baslik_bul).
+    # Adı altındaki satırlarda aynı sütunda yineleniyorsa ("Bursa", "gri") o satır veridir.
+    adlar = [_kirp(h) for h in bak[i]] if i < len(bak) else []
+    return (len(adlar) >= 3 and '' not in adlar and len(set(adlar)) == len(adlar) and (_bosluklu(bak[u]) or _son_dolu(bak[u]) == 1 or len(adlar) - _son_dolu(bak[u]) >= bos)
+            and not any(re.match(r'\S*[0-9]', a) for a in adlar)
+            and not any(len(r) > c and _kirp(r[c]) == a for r in bak[i + 1:] for c, a in enumerate(adlar)))
+
+
+def baslik_bul(satirlar, alanlar=None):
+    """Başlığın yeri ve emin olunmayan seçimin uyarısı: {'indeks', 'uyarilar'} (indeks 0 tabanlı, boş dosyada -1; kural ice-aktarma.mjs baslikBul)."""
+    i = baslik_satiri_bul(satirlar, alanlar)
+    if i < 0 or (alanlar and basliklari_esle([_kirp(h) for h in satirlar[i]], alanlar)['eslesme']):
+        return {'indeks': i, 'uyarilar': []}
+    bak = satirlar[:20]
+    # Son sütunu yer yer boş tabloda adsız sütun "not" sütunudur, söylenmez
+    if _grup_satiri(bak, i, i + 1, 1) and all(_son_dolu(r) in (0, len(bak[i + 1])) for r in bak[i + 2:]):
+        return {'indeks': i, 'uyarilar': [{'kod': 'baslik-iki-katli', 'satir': i + 1, 'alt': i + 2}]}
+    ust = next((k for k in range(i - 1, -1, -1) if _son_dolu(bak[k])), -1)
+    if ust < 0:
+        return {'indeks': i, 'uyarilar': []}
+    tur = [[_hucre_turu(h) for h in r] for r in bak]
+    if ust < i - 1 or len(bak[ust]) < len(bak[i]) or not _grup_satiri(bak, ust, i) or any(_sutun_kaniti(tur, i, c) for c in range(len(bak[i]))):
+        return {'indeks': i, 'uyarilar': []}
+    return {'indeks': i, 'uyarilar': [{'kod': 'baslik-iki-katli', 'satir': i + 1, 'ust': ust + 1}]}
 
 
 _YIL = re.compile('(19|20)[0-9][0-9]')
@@ -755,7 +813,7 @@ def _altta_baslik(bak, i):
             if len(alt) > 1 and not _RAKAM.search(bak[k][c]) and all(_RAKAM.search(h) for h in alt):
                 return k
             continue
-        if _sutun_kaniti(tur, k, c):
+        if _sutun_kaniti(tur, k, c) and not _KOD.fullmatch(_kirp(bak[k][c])):   # "P/80298" altında sayı: ad değil, karışık kod sütunu
             t = next(r[c] for r in tur[k + 1:] if len(r) > c and r[c])
             if not any(len(r) > c and r[c] == t for r in tur[i:k]):
                 return k
@@ -796,6 +854,16 @@ def _sayi_degeri(t, eksi):
     return 0 if d == 0 else d
 
 
+# Boş yerine tek başına yazılan tire ("-", "₺ -"; muhasebe biçiminde sıfır ya da boş) boş sayılır.
+TEK_TIRE = re.compile(r'(?:₺|TL|TRY|\$|€|USD|EUR)?\s*[-\u2010-\u2015\u2212]\s*(?:₺|TL|TRY|\$|€|USD|EUR)?', re.I)
+
+
+def _eksi_duzle(s):
+    """Eksi yazımları (K3 eki): −250 (U+2212) ve bitişik –250 düz eksi olur; tire yalnız başta ya da sondaysa eksidir."""
+    s = re.sub(r'(?i)^(\(?\s*(?:₺|TL|TRY|\$|€|USD|EUR)?\s*)(?:[\u2010\u2011\u2212\ufe63\uff0d]|[\u2012\u2013](?=\S))', r'\1-', s)
+    return re.sub(r'(\S)(\s*)(?:[\u2010\u2011\u2212\ufe63\uff0d]|(?<!\s)[\u2012\u2013])\Z', r'\1\2-', s)
+
+
 def sayi_coz(v, dil=None):
     """Metinden sayı, nasıl okunduğuyla: {'deger', 'durum', 'adaylar'?, 'yuzde'?}. Kural ice-aktarma.mjs sayiCoz ile aynı:
     tek okumaya izin veren yazım okunur; tek ayraç + 3 rakam, ayraç dilin binlik ayracı değilse 'belirsiz' döner."""
@@ -809,20 +877,21 @@ def sayi_coz(v, dil=None):
     s = _kirp(str(v))
     if not s:
         return {'deger': None, 'durum': 'bos'}
+    if TEK_TIRE.fullmatch(s):
+        return {'deger': None, 'durum': 'bos'}
     eksi = yuzde = False
     if len(s) > 2 and s[0] == '(' and s[-1] == ')':
         eksi, s = True, s[1:-1]
-    s = PARA.sub('', re.sub('[ \u00a0\u2009\u202f]', '', s))
+    s = PARA.sub('', re.sub('[ \u00a0\u2009\u202f]', '', _eksi_duzle(s)))
     if s.startswith('%'):
         yuzde, s = True, s[1:]
     elif s.endswith('%'):
         yuzde, s = True, s[:-1]
     if s[:1] in ('-', '+'):
-        if s[0] == '-':
-            if eksi:
-                return gecersiz
-            eksi = True
+        eksi = eksi or s[0] == '-'
         s = s[1:]
+    elif not eksi and s.endswith('-'):
+        eksi, s = True, s[:-1]
     s = PARA.sub('', s)
     ek = {'yuzde': True} if yuzde else {}
 
@@ -1004,6 +1073,18 @@ def uyari_metni(u, dil='tr'):
                 if en else
                 f"Başlık yok gibi görünüyor: {u['satir']}. satırın bütün hücreleri sayı ya da tarih. Sütunlar numaralandı, "
                 "bu satır veri olarak alındı.")
+    if kod == 'baslik-iki-katli' and 'alt' in u:
+        return (f"The column names were taken from row {u['satir']}, but row {u['alt']} below it also looks like a header. If row {u['alt']} is the header, "
+                "it must be chosen by hand."
+                if en else
+                f"Sütun adları {u['satir']}. satırdan alındı, ama altındaki {u['alt']}. satır da başlığa benziyor. Başlık {u['alt']}. satırsa elle "
+                "seçilmeli.")
+    if kod == 'baslik-iki-katli':
+        return (f"The column names were taken from row {u['satir']}; row {u['ust']} above it was treated as group names. If row {u['ust']} is "
+                "the header, it must be chosen by hand."
+                if en else
+                f"Sütun adları {u['satir']}. satırdan alındı; üstündeki {u['ust']}. satır grup adı sayıldı. Başlık {u['ust']}. satırsa elle "
+                "seçilmeli.")
     if kod == 'kodlama-supheli':
         return ('The character encoding of the file was not recognised (it does not look like UTF-8, UTF-16 or '
                 'Windows-1254); letters may be garbled. If so, the file must be saved as UTF-8 and uploaded again.'
@@ -1125,7 +1206,9 @@ def tablo_oku(girdi, ayrac=None, alanlar=None, baslik_satiri=None, en_cok_satir=
         if bi >= len(ham):
             raise IceAktarmaHatasi('baslik-yok')
     else:
-        bi = baslik_satiri_bul(ham, alanlar)
+        yer = baslik_bul(ham, alanlar)
+        bi = yer['indeks']
+        uyarilar.extend(yer['uyarilar'])
         if bi < 0:
             raise IceAktarmaHatasi('bos')
         basliksiz = baslik_var is not True and veri_satiri_mi(ham[bi]) and not (alanlar and basliklari_esle([_kirp(h) for h in ham[bi]], alanlar)['eslesme'])
