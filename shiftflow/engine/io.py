@@ -16,8 +16,8 @@ from xml.etree import ElementTree
 import pandas as pd
 
 from .errors import DataImportError, ExportError
-from .ice_aktarma import IceAktarmaHatasi, metin_coz, satirlara_ayir
-from .values import infer_types, number_style, sum_rows, table_hints, total_rows
+from .ice_aktarma import IceAktarmaHatasi, alan_sayisi_denetle, kod_metni, kodlama_suphesi, metin_coz, satirlari_oku, uyari_metni
+from .values import infer_types, is_total_cell, number_style, sum_rows, table_hints, total_rows
 
 try:  # Hızlı okuma motoru; yoksa openpyxl kullanılır.
     import python_calamine  # noqa: F401
@@ -597,10 +597,15 @@ def read_csv(path: str, header: bool = True, delimiter: str | None = None) -> pd
     except IceAktarmaHatasi as exc:
         if exc.kod == "bos":
             raise DataImportError(f"Dosya boş: '{ad}'. İçinde okunacak satır yok.") from exc
+        if exc.kod == "kodlama":
+            raise DataImportError(f"Dosya okunamadı: '{ad}'. {kod_metni(exc.kod)}") from exc
         raise DataImportError(f"Dosya okunamadı: '{ad}'. Metin dosyası değil ya da bozuk.") from exc
     if not data.strip():  # "Yapıştırılan içerik boş" dosya için yanlış iletiydi (M5)
         raise DataImportError(f"Dosya boş: '{ad}'. İçinde okunacak satır yok.")
-    return parse_text_table(data, header=header, delimiter=delimiter)
+    df, suphe = parse_text_table(data, header=header, delimiter=delimiter), kodlama_suphesi(bayt)
+    if suphe:
+        df.attrs["read_warnings"] = [uyari_metni({"kod": "kodlama-supheli", "neden": suphe})] + list(df.attrs.get("read_warnings", []))
+    return df
 
 
 def parse_text_table(text: str, header: bool = True, delimiter: str | None = None) -> pd.DataFrame:
@@ -609,98 +614,100 @@ def parse_text_table(text: str, header: bool = True, delimiter: str | None = Non
         raise DataImportError("Yapıştırılan içerik boş.")
     if delimiter is None and "\t" in text.splitlines()[0]:
         delimiter = "\t"   # Excel'den kopyalanan tablo
-    rows, delimiter = satirlara_ayir(text, delimiter)
-    open_line = _unclosed_quote_line(text, delimiter)
-    if open_line:
-        raise DataImportError(_unclosed_quote(open_line))
-    rows, warns = _field_count_check(rows)
-    if header and _no_header(rows, 0):
-        df = frame_from_rows(rows, header=False, delimiter=delimiter)
+    try:
+        read = satirlari_oku(text, delimiter)
+        rows, delimiter = read["satirlar"], read["ayrac"]
+        numbered = _numbered(rows)
+        rows = [r for _, r in numbered]
+        bare = not header or _no_header(rows, 0)
+        skipped, warns = _field_check(numbered, bare, delimiter)
+    except IceAktarmaHatasi as exc:
+        raise DataImportError(_read_error(exc)) from exc
+    lost = {id(r) for _, r, _ in skipped}
+    df = frame_from_rows([r for r in rows if id(r) not in lost], header=not bare, delimiter=delimiter)
+    if bare and header:
         df.attrs["read_messages"] = [NO_HEADER]
-    else:
-        df = frame_from_rows(rows, header=header, delimiter=delimiter)
+    for u in read["uyarilar"]:
+        warns.append(uyari_metni(u))
     if warns:
         df.attrs["read_warnings"] = warns + list(df.attrs.get("read_warnings", []))
+    if skipped:
+        df.attrs["skipped_rows"] = SkippedRows({"satir": n, "neden": why, "hucreler": list(r)} for n, r, why in skipped)
     return df
 
 
-# Ortak kural K4 (bozuk dosya sessizce okunmaz). Aşağıdaki üç metin Otopano'dakiyle sözcüğü sözcüğüne aynıdır.
-def _extra_fields(n: int, k: int, h: int, o: int) -> str:
-    return (f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {k}. Başlıkta {h} alan var, bu satırlarda daha "
-            f"fazla. Fazla alanın hangi sütuna ait olduğu bilinemediği için bu satırlar alınmadı: okunan {count(o)}, atlanan {count(n)}.")
+class SkippedRows(list):
+    """Okunurken alınmayan satırlar: {"satir": dosyadaki satır no, "neden": ice_aktarma kodu, "hucreler": ham hücreler}.
+    pandas her işlemde attrs'ı derin kopyalar; liste değişmez, kopyalanmadan taşınır."""
+
+    def __deepcopy__(self, memo):
+        return self
 
 
-def _missing_fields(n: int, k: int, h: int) -> str:
-    return (f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {k}. Başlıkta {h} alan var, bu satırlarda daha "
-            f"az. Bu satırlar alındı, eksik alanlar satır sonunda boş bırakıldı.")
-
-
-def _unclosed_quote(k: int) -> str:
-    return (f"Satır {k}: açılan tırnak kapanmamış; dosyanın kalanı tek hücre olarak okunurdu. "
-            f"Tırnağı kapatıp ya da silip yeniden deneyin.")
-
-
-def _unclosed_quote_line(text: str, delimiter: str) -> int | None:
-    """Hücre başında açılıp kapanmayan tırnağın dosya satırı (yoksa None). Okuyucu böyle bir tırnakta dosyanın
-    kalanını tek hücreye toplar ve hiçbir şey söylemez."""
-    if '"' not in text:
-        return None
-    start = re.compile(r'(?:\A|[\r\n' + re.escape(delimiter) + r'])"')
-    close = re.compile(r'(?:[^"]|"")*"')
-    pos = 1 if text.startswith("\ufeff") else 0
-    while True:
-        m = start.search(text, pos)
-        if not m:
-            return None
-        c = close.match(text, m.end())
-        if not c:
-            return _line_no(text, m.end())
-        pos = c.end()
-
-
-def _line_no(text: str, pos: int) -> int:
-    head = text[:pos].replace("\r\n", "\n")
-    return head.count("\n") + head.count("\r") + 1
-
-
-def _field_count_check(rows: list[list]) -> tuple[list[list], list[str]]:
-    """Alan sayısı başlıkla tutmayan satırlar: fazla alanlı satır alınmaz (sütunlar kaydırılmaz), eksik alanlı satır
-    sonu boş bırakılarak alınır; ikisi de satır sayısı ve ilk örnek satır numarasıyla bildirilir. Başlık ilk dolu
-    satırdır; satırların yarısından çoğu ondan genişse (üstte rapor adı satırı var) en sık görülen alan sayısı ölçü olur.
-    Sondaki boş alanlar fazla sayılmaz ("1;2;3;" üç alandır). Dönen satırlarda boş satır yoktur."""
-    def filled(r):
-        k = len(r)
-        while k and not r[k - 1].strip():
-            k -= 1
-        return k
-    body, line = [], 1
+def _numbered(rows: list[list]) -> list[tuple[int, list]]:
+    """(dosyadaki satır numarası, hücreler): hücre içindeki satır sonları sayılır, boş satırlar atılır."""
+    out, line = [], 1
     for r in rows:
-        here, line = line, line + 1 + sum(c.count("\n") + c.count("\r") - c.count("\r\n") for c in r)
-        n = filled(r)
-        if n:
-            body.append((here, n, r))
-    if not body:
+        if any(h.strip() for h in r):
+            out.append((line, r))
+        line += 1 + sum(c.count("\n") + c.count("\r") - c.count("\r\n") for c in r)
+    return out
+
+
+# Ortak kural K4 (bozuk dosya sessizce okunmaz). Karar ortak paketin (alan_sayisi_denetle); cümleler Otopano'dakiyle aynıdır.
+def _read_error(exc: IceAktarmaHatasi) -> str:
+    if exc.kod == "kapanmayan-tirnak":
+        return (f"Satır {exc.ayrinti.get('dosyaSatiri') or exc.ayrinti.get('satir')}: açılan tırnak kapanmamış; dosyanın kalanı tek hücre "
+                f"olarak okunurdu. Tırnağı kapatıp ya da silip yeniden deneyin.")
+    if exc.kod == "baslik-uyusmuyor":
+        d = exc.ayrinti
+        return (f"Başlık satırı veriyle uyuşmuyor: {count(d['veri'])} satırın {count(d['sayi'])} tanesinde başlıktakinden fazla alan var "
+                f"(başlıkta {d['beklenen']}, satırlarda {d['bulunan']}). Tırnaksız yazılmış ayraç ya da eksik başlık olabilir; dosya okunmadı.")
+    return kod_metni(exc.kod)
+
+
+def _field_check(numbered: list, bare: bool, delimiter: str) -> tuple[list, list[str]]:
+    """Alan sayısı başlıkla tutmayan satırlar → (alınmayan satırlar [(satır no, hücreler, neden)], uyarılar).
+
+    Tablonun üstündeki rapor adı satırları, toplam satırları ve tek yazılık dip notlar denetlenmez: okunuşları öteden beri aynıdır."""
+    def filled(r):
+        return [h for h in r if h.strip()]
+
+    if not numbered:
         return [], []
-    wide, least = len(body[0][2]), body[0][1]
-    if sum(n > wide for _, n, _ in body) * 2 > len(body):
-        lens = {}
-        for _, _, r in body:
-            lens[len(r)] = lens.get(len(r), 0) + 1
-        wide = least = max(lens, key=lambda k: (lens[k], k))
-    kept, extra, missing = [], [], []
-    for here, n, r in body:
-        if n > wide:
-            extra.append(here)
-            continue
-        if len(r) < least:
-            missing.append(here)
-        kept.append(r)
+    start = 0
+    if not bare:
+        usual = pd.Series([len(r) for _, r in numbered[:500]]).mode().max()   # tek bir bozuk uzun satır ölçü olmaz
+        start = next((i for i, (_, r) in enumerate(numbered) if len(filled(r)) * 5 >= usual * 3), 0)
+    part = [(n, r) for k, (n, r) in enumerate(numbered) if k >= start and (k == start or not (
+        is_total_cell(filled(r)[0]) or len(filled(r)) == 1 and not any(ch.isdigit() for ch in filled(r)[0])))]
+    d = alan_sayisi_denetle([r for _, r in part], -1 if bare else 0, delimiter)
+
+    def line(k):
+        return part[k - 1][0]
+    skipped = [(line(a["satir"]), part[a["satir"] - 1][1], a["neden"]) for a in d["atlananlar"]]
     warns = []
-    if extra:
-        warns.append(_extra_fields(len(extra), extra[0], wide, max(len(kept) - 1, 0)))
-    if missing:
-        warns.append(_missing_fields(len(missing), missing[0], least))
-    return kept, warns
+    for u in d["uyarilar"]:
+        n = u.get("sayi")
+        if u["kod"] == "alan-sayisi":
+            warns.append(f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {line(u['ilk'])}. Başlıkta {u['beklenen']} alan var "
+                         f"({count(u['fazla'])} satırda fazla, {count(u['eksik'])} satırda eksik). Sütunlar kaymasın diye bu satırlar alınmadı: "
+                         f"okunan {count(u['veri'] - n)}, atlanan {count(n)}. Bütün sütunların toplamı bu satırlar kadar eksiktir.")
+            warns.append("Alınmayan satırlar: " + " · ".join(f"{k}: {_short(r, delimiter)}" for k, r, _ in skipped[:10])
+                         + (" · …" if len(skipped) > 10 else ""))
+        elif u["kod"] == "alan-dolduruldu":
+            warns.append(f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {line(u['ilk'])}. Başlıkta {u['beklenen']} alan var, "
+                         f"bu satırlarda daha az. Bu satırlar alındı, eksik alanlar satır sonunda boş bırakıldı.")
+        elif u["kod"] == "onay-gerekir":
+            warns.append("Satırların çoğunda başlıktakinden az alan var; ortadan bir sütun düşmüş olabilir. Sütunları önizlemede kontrol edin.")
+        else:
+            warns.append(uyari_metni({**u, "ilk": line(u["ilk"])}))
+    return skipped, warns
+
+
+def _short(r: list, delimiter: str) -> str:
+    t = " ".join((" " if delimiter == "\t" else delimiter).join(r).split())
+    return t if len(t) <= 80 else t[:79] + "…"
 
 
 FILE_COLUMN = "Kaynak dosya"
@@ -729,6 +736,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
     merged: dict = {}
     inner = 0
     warns: list[str] = []
+    skipped = SkippedRows()
     totals, offset = [], 0  # her dosyanın dibindeki toplam satırı, birleşik tablodaki sırasıyla
     for f in files:
         try:
@@ -748,6 +756,7 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
         offset += len(df)
         inner += df.attrs.get("inner_totals", 0)
         warns += [f"{os.path.basename(f)}: {w}" for w in df.attrs.get("read_warnings", [])]
+        skipped += [{**x, "dosya": os.path.basename(f)} for x in df.attrs.get("skipped_rows", [])]
         for c, n in df.attrs.get("merged_cols", {}).items():
             merged[c] = merged.get(c, 0) + n
         df = df.copy()
@@ -763,6 +772,8 @@ def read_folder(pattern: str, sheet: str | None = None, header: bool = True) -> 
         out.attrs["merged_cols"] = merged
     if warns:
         out.attrs["read_warnings"] = warns
+    if skipped:
+        out.attrs["skipped_rows"] = skipped
     out.attrs["notes"] = [f"{len(files)} dosya okundu, {count(len(out))} satır."] + notes
     out.attrs["files"] = [os.path.basename(f) for f in files]
     return out

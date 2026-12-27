@@ -45,6 +45,10 @@ def test_sozlukte_ulasilamayan_sablon_yok(en):
 
 @pytest.mark.parametrize("tr, expected", [
     ("Picking için dosya", "File for Picking"),
+    ("176 satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır 4. Başlıkta 14 alan var (175 satırda fazla, 1 satırda eksik). Sütunlar kaymasın "
+     "diye bu satırlar alınmadı: okunan 654, atlanan 176. Bütün sütunların toplamı bu satırlar kadar eksiktir.",
+     "The field count of 176 rows does not match the header; first example: row 4. The header has 14 fields (too many in 175 rows, missing in 1). "
+     "These rows were not loaded so that columns do not shift: read 654, skipped 176. The totals of all columns are short by these rows."),
     ("✖ Açık rapor bulunamadı", "✖ No open report found"),
     ("Dosya: staff_list.xlsx (son değişiklik 24 Dec 2026 13:22)", "File: staff_list.xlsx (last changed 24 Dec 2026 13:22)"),
     ("Vardiya günü 07:00'de başlar: ertesi gün 07:00'den önceki kayıtlar önceki güne sayıldı.",

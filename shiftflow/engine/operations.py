@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import product
 from typing import Callable
 
 import numpy as np
@@ -25,7 +26,10 @@ from .values import (
     total_rows,
     is_empty,
     parse_dates,
-    key_fold,
+    FoldKeys,
+    fold_equal,
+    fold_pair,
+    fold_test,
     normalize_key,
     to_number,
     tr_lower,
@@ -118,7 +122,7 @@ def _text(series: pd.Series) -> pd.Series:
             return str(int(v))
         if isinstance(v, pd.Timestamp):
             return v.strftime("%d.%m.%Y")
-        return key_fold(str(v))
+        return str(v)
     return series.map(f)
 
 
@@ -158,14 +162,9 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
         sym = {"eq": "=", "ne": "<>", "gt": ">", "ge": ">=", "lt": "<", "le": "<="}[op]
         return expression._compare(s, df[other], sym, expression._Ctx(df, label))
     if op in ("contains", "not_contains", "startswith", "endswith"):
-        t, v = _text(s), key_fold(sval)
-        if op == "contains":
-            return t.str.contains(v, regex=False)
-        if op == "not_contains":
-            return ~t.str.contains(v, regex=False)
-        if op == "startswith":
-            return t.str.startswith(v)
-        return t.str.endswith(v)
+        test = {"startswith": str.startswith, "endswith": str.endswith}.get(op, lambda x, v: v in x)
+        m = fold_test(_text(s), sval, test)
+        return ~m if op == "not_contains" else m
 
     # eşitlik ve büyüklük karşılaştırmaları
     if pd.api.types.is_datetime64_any_dtype(s):
@@ -190,7 +189,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
             # Metin eşitliği Eşleştir (DÜŞEYARA) ile aynı kural: büyük/küçük harf ve baştaki/sondaki
             # boşluk fark etmez ('A Blok ' = 'A Blok' = 'a blok'); çok gözlü tarama M21.
             t = _text(s).str.strip()
-            m = t == key_fold(sval.strip())
+            m = fold_equal(t, sval.strip())
             return m if op == "eq" else ~m
         if num_val is None:
             raise TypeMismatchError(f"'{sval}' sayı değil; '{CONDITION_OPS[op]}' karşılaştırması için sayı girin.")
@@ -932,8 +931,7 @@ def _run_replace(inputs, p, label):
     out = df.copy()
     s = out[col]
     if p.get("whole_cell", False):
-        key = _text(s)
-        m = key == key_fold(find)
+        m = fold_equal(_text(s), find)
         num = _parse_number_text(str(repl)) if pd.api.types.is_numeric_dtype(s) else None
         out[col] = s.astype(object).where(~m, num if num is not None else repl)
         n = int(m.sum())
@@ -1461,14 +1459,12 @@ def _run_lookup(inputs, p, label):
     for n in out_names:
         if n in df.columns and not p.get("replace", False):
             raise ShiftFlowError(f"'{n}' adlı sütun zaten var. Farklı bir ad verin veya 'üzerine yaz'ı seçin.")
-    def nk(series):  # Excel'deki DÜŞEYARA gibi büyük/küçük harf duyarsız, boşluklar kırpılmış
-        return normalize_key(series).map(lambda k: key_fold(k) if isinstance(k, str) else k)
-    lk = pd.Series(list(zip(*[nk(df[a]) for a, _ in keys])), index=df.index) if len(keys) > 1 \
-        else nk(df[keys[0][0]])
-    rk = pd.Series(list(zip(*[nk(table[b]) for _, b in keys])), index=table.index) if len(keys) > 1 \
-        else nk(table[keys[0][1]])
+    # Excel'deki DÜŞEYARA gibi büyük/küçük harf duyarsız, boşluklar kırpılmış; harf kuralı FoldKeys (K3)
+    lraw, rraw = [normalize_key(df[a]) for a, _ in keys], [normalize_key(table[b]) for _, b in keys]
+    rk = pd.Series([None if any(k is None for k in row) else tuple(tr_lower(k) for k in row) for row in zip(*rraw)],
+                   index=table.index, dtype=object)
     r = OpResult(df.copy())
-    empty_r = rk.map(lambda k: k is None or (isinstance(k, tuple) and any(x is None for x in k))).astype(bool)
+    empty_r = rk.map(lambda k: k is None).astype(bool)
     rk2, tab = rk[~empty_r], table[~empty_r]
     dup = rk2.duplicated(keep=False)
     if dup.any():
@@ -1486,7 +1482,20 @@ def _run_lookup(inputs, p, label):
                           "Excel'deki gibi ilk bulunan kullanıldı.")
     first = (~rk2.duplicated(keep="first")).astype(bool)
     pos_map = {k: i for i, k in enumerate(rk2[first])}
-    pos = np.array([pos_map.get(k, -1) if k is not None else -1 for k in lk], dtype=int)
+    folds, memo, unclear = [FoldKeys(c[~empty_r]) for c in rraw], {}, []
+
+    def place(row):
+        if any(k is None for k in row):
+            return -1
+        parts = [f.matches(k) for f, k in zip(folds, row)]
+        hits = [pos_map[c] for c in product(*[dict.fromkeys(h[0] for h in same) for same, _ in parts]) if c in pos_map]
+        if hits and not all(k in f.exact for f, k in zip(folds, row)) and (len(hits) > 1 or any(no for _, no in parts)):
+            unclear.append(row)
+        return hits[0] if hits else -1
+    lrows = list(zip(*lraw))
+    for row in dict.fromkeys(lrows):
+        memo[row] = place(row)
+    pos = np.array([memo[row] for row in lrows], dtype=int)
     found = pos >= 0
     missing_val = p.get("if_missing", "")
     for c, name in zip(cols, out_names):
@@ -1500,6 +1509,10 @@ def _run_lookup(inputs, p, label):
         elif pd.api.types.is_datetime64_any_dtype(tab[c["column"]]):
             res = pd.to_datetime(res, errors="coerce")
         r.df[name] = res.to_numpy()
+    if unclear:
+        ex = ", ".join(" + ".join(row) for row in unclear[:3])
+        r.warnings.append(f"{_fmt_n(len(unclear))} anahtar arama tablosunda I/İ harfiyle ayrılan iki ayrı anahtara da uyuyor (örn. {ex}); "
+                          "Türkçe yazımla eşit olan kullanıldı.")
     n_miss = int((~found).sum())
     r.messages.append(f"{_fmt_n(int(found.sum()))} satır eşleşti, {_fmt_n(n_miss)} satır bulunamadı.")
     if n_miss:

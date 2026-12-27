@@ -374,10 +374,71 @@ def tr_lower(s: str) -> str:
     return s.replace("I", "ı").replace("İ", "i").lower()
 
 
-def key_fold(s: str) -> str:
-    """Harf farkı gözetmeyen karşılaştırma anahtarı (ortak kural K3 "Harf"): I, İ, ı ve i tek harfe iner.
-    tr_lower tek başına yetmez: "IST" → "ıst" olur ve "ist" ile eşleşmez (27 Aralık 2026, zor veri turu)."""
-    return s.replace("İ", "i").replace("I", "i").replace("ı", "i").lower().replace("\u0307", "")
+def plain_lower(s: str) -> str:
+    """Düz küçültme (I → i); İ olduğu gibi kalır, metnin boyu değişmez. İ de i yapılırsa KIL ile KİL birleşir."""
+    return "İ".join(p.lower() for p in s.split("İ"))
+
+
+def fold_pair(s: str) -> tuple[str, str]:
+    """Harf farkı gözetmeyen karşılaştırmanın iki okuması: (Türkçe, düz)."""
+    return tr_lower(s), plain_lower(s)
+
+
+class FoldKeys:
+    """Büyük/küçük harf duyarsız eşitlik (ortak kural K3 "Harf"): iki yazım Türkçe küçültmeyle YA DA düz küçültmeyle eşitse aynıdır.
+    IST-01 = ist-01, ISI = ısı; KIL ile KİL ayrıdır. Harfler tek harfe indirilmez: indirilince 40 farklı kod çifti birleşmişti
+    (27 Aralık 2026, ikinci tur).
+
+    "kil" iki okumaya da uyar (KİL Türkçe, KIL düz). Sütunda ikisi de varsa Türkçe okuma geçerlidir, düz okuma eklenmez."""
+
+    def __init__(self, texts):
+        self.tr: dict[str, list] = {}
+        self.pl: dict[str, list] = {}
+        texts = [t for t in dict.fromkeys(texts) if isinstance(t, str)]
+        self.exact = set(texts)
+        for t in texts:
+            if isinstance(t, str):
+                k = fold_pair(t)
+                if k[1] not in self.tr.setdefault(k[0], []):
+                    self.tr[k[0]].append(k[1])
+                    self.pl.setdefault(k[1], []).append(k[0])
+
+    def _turkish(self, k) -> bool:
+        """Sütunda bu değerin yalnız Türkçe okumayla eşit olduğu başka bir yazım var mı (KIL için kıl)?"""
+        return any(p != k[1] for p in self.tr.get(k[0], ()))
+
+    def matches(self, text: str) -> tuple[list, list]:
+        """(eşit yazımlar, belirsiz kaldığı için eşlenmeyenler); öğeler fold_pair, önce Türkçe okuma."""
+        k = fold_pair(text)
+        same, plain = [(k[0], p) for p in self.tr.get(k[0], ())], [(t, k[1]) for t in self.pl.get(k[1], ()) if t != k[0]]
+        if self._turkish(k):
+            return same, plain
+        ok = [x for x in plain if not self._turkish(x)]
+        return same + ok, [x for x in plain if x not in ok]
+
+
+def fold_equal(texts: pd.Series, value: str) -> pd.Series:
+    """Metin serisinde `value` ile harf farkı gözetmeden eşit olanlar."""
+    hit = set(FoldKeys(texts).matches(value)[0])
+    ok = {t for t in texts.unique() if isinstance(t, str) and fold_pair(t) in hit}
+    return texts.isin(ok).astype(bool)
+
+
+def fold_test(texts: pd.Series, value: str, test) -> pd.Series:
+    """`test(metin, aranan)` (içerir, ile başlar, joker) iki okumanın birinde doğruysa doğru. Türkçe okuma düz okumanın
+    göremediği bir değeri buluyorsa ("sinir" → SİNİR) sütun Türkçe yazılmıştır; düz okuma (SINIR) eklenmez."""
+    v = fold_pair(value)
+    tr, pl = set(), set()
+    for t in texts.unique():
+        x = fold_pair(t)
+        if test(x[0], v[0]):
+            tr.add(t)
+        if test(x[1], v[1]):
+            pl.add(t)
+    if tr - pl:
+        return texts.isin(tr).astype(bool)
+    keys = FoldKeys(texts) if pl - tr else None   # "istanbul" sütunda İSTANBUL olarak da yazılmışsa "IS*" onu bulmaz
+    return texts.isin(tr | {t for t in pl - tr if not keys._turkish(fold_pair(t))}).astype(bool)
 
 
 def tr_title(s: str) -> str:

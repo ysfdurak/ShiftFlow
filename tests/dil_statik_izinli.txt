@@ -169,3 +169,11 @@ suggestion.py :: ülke
 suggestion.py :: ürün
 suggestion.py :: şehir
 suggestion.py :: şube
+# Ortak içe aktarma paketinin ShiftFlow'da kullanılmayan cümleleri (kayıt kapatma yok; alan sayısını io.py kendi cümlesiyle söyler)
+ice_aktarma.py :: Mevcut {} kaydın {} tanesi (%{}) listede yok ve kapanacak. Liste kontrol edilip onaylanmadan hiçbiri kapatılmaz.
+ice_aktarma.py :: Mevcut {} kayıt listede yok, ama dosyada {} satırın anahtarı boş (ilk örnek: satır {}); hangi kayda ait oldukları bilinmiyor. Hiçbir kayıt kapatılmadı; dosya düzeltilmeli.
+ice_aktarma.py :: Satırların çoğunda ({} satırın {} tanesi) başlıktakinden az alan var. Boş son sütunlar yazılmamış ya da ortadan bir sütun düşmüş olabilir; dosyadan anlaşılmıyor. Sütunlar önizlemede kontrol edilip onaylanmadan kaydedilmemeli.
+ice_aktarma.py :: {} satırın alan sayısı başlıkla tutmuyor (başlıkta {} alan; {} satırda fazla, {} satırda eksik); ilk örnek: satır {}. Bu satırlar alınmadı: toplamlar eksik olabilir.
+ice_aktarma.py :: {} satırın sonunda alan eksikti, boş hücre sayıldı (başlıkta {} alan; ilk örnek: satır {}). Bu satırlar önizlemede kontrol edilmeli.
+# Yedi sayılı ileti: karşılığı dil_en.tsv'de var, denemesi tests/test_dil_statik.py'deki örneklerde
+io.py :: {} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {}. Başlıkta {} alan var ({} satırda fazla, {} satırda eksik). Sütunlar kaymasın diye bu satırlar alınmadı: okunan {}, atlanan {}. Bütün sütunların toplamı bu satırlar kadar eksiktir.
