@@ -636,7 +636,7 @@ class MainWindow(QMainWindow):
         """Eski okumalı akışı yeni okumaya geçirir: önce ne değişeceği gösterilir; Geri al ile döner."""
         with busy():
             lines = reading_lines(self.session.preview_reading())
-        text = "Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir.\n\n" + "\n".join(lines[:20]) \
+        text = "Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.\n\n" + "\n".join(lines[:20]) \
             + ("\n…" if len(lines) > 20 else "") + "\n\nAkış geçirilsin mi? Geri al ile dönülür."
         if ask(self, text, READING_SWITCH):
             self._apply(self.session.update_reading)

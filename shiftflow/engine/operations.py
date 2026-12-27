@@ -25,6 +25,7 @@ from .values import (
     sum_rows,
     total_rows,
     is_empty,
+    minus_cells,
     parse_dates,
     FoldKeys,
     equal_text,
@@ -210,7 +211,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
         if numeric_col:
             left = s.astype(float)
         else:
-            left, bad = to_number(s)
+            left, bad = to_number(s, minus=[])
             if left.notna().sum() == 0:
                 raise TypeMismatchError(
                     f"'{col}' sütunu sayı içermiyor; '{CONDITION_OPS[op]}' karşılaştırması yapılamaz."
@@ -295,6 +296,8 @@ def _run_filter(inputs, p, label):
     r.messages.append(f"{_fmt_n(removed)} satır elendi, {_fmt_n(len(out))} satır kaldı.")
     for c in p.get("conditions", []):
         col = c.get("column")
+        if c.get("op") in ("gt", "ge", "lt", "le") and col in df.columns and reading_version() >= 2 and (seen := minus_cells(df[col])):
+            r.messages.append(f"'{col}' sütununda {_fmt_n(len(seen))} değer eksi okundu ('{seen[0]}' gibi).")
         rel = relative_date(c.get("value", "")) if c.get("op") not in NO_VALUE_OPS | {"in_list"} else None
         if rel is not None and col in df.columns and pd.api.types.is_datetime64_any_dtype(df[col]):
             r.messages.append(f"'{c.get('value')}' bugünkü çalıştırmada {rel:%d.%m.%Y} demek.")
@@ -508,9 +511,9 @@ def _run_convert(inputs, p, label):
     _need(df, [col], label)
     s = df[col]
     out = df.copy()
-    bad = 0
+    bad, minus = 0, []
     if target in ("number", "integer"):
-        conv, bad = to_number(s)
+        conv, bad = to_number(s, minus=minus)
         if target == "integer":
             conv = conv.round().astype("Int64")
         out[col] = conv
@@ -528,6 +531,8 @@ def _run_convert(inputs, p, label):
     else:
         raise ShiftFlowError(f"Bilinmeyen hedef tip: {target}")
     r = OpResult(out)
+    if minus:
+        r.warnings.append(f"{_fmt_n(len(minus))} değer eksi okundu ('{minus[0]}' gibi).")
     if bad:
         if p.get("strict", False):
             raise TypeMismatchError(
@@ -718,7 +723,7 @@ def _check_one(df, c, tables, params, label):
             raise ShiftFlowError("En az satır sayısı için bir sayı yazın.") from exc
         return len(df) >= want, f"En az {_fmt_n(want)} satır: {_fmt_n(len(df))} satır var"
     if kind == "range":
-        x, _ = to_number(df[col])
+        x, _ = to_number(df[col], minus=[])
         lo, hi = _bound(c.get("min"), params), _bound(c.get("max"), params)
         if lo is not None and hi is not None and lo > hi:
             # 10 – 5 aralığı bütün satırları "dışında" sayıyordu (M75).
@@ -1259,7 +1264,7 @@ def _prep_group(df, by, values, label, date_group=None):
             if pd.api.types.is_datetime64_any_dtype(col) and v["func"] in ("min", "max"):
                 continue
             if not pd.api.types.is_numeric_dtype(col) or pd.api.types.is_bool_dtype(col):
-                conv, bad = to_number(col)
+                conv, bad = to_number(col, minus=[])
                 if bad:
                     raise TypeMismatchError(
                         f"'{v['column']}' sütununda sayı olmayan {_fmt_n(bad)} değer var; "

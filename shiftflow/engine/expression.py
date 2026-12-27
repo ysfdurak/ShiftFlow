@@ -440,6 +440,16 @@ class _Ctx:
         if text not in self.notes:
             self.notes.append(text)
 
+    def table_numbers(self, col: pd.Series, fname, name):
+        """Tablo sütununu sayıya çevirir; yok sayılan ve yeni okunan eksi yazımların sayısını nota yazar."""
+        minus: list = []
+        vals, bad = to_number(col, minus=minus)
+        if minus:
+            self.note(f"{fname}: '{name}' sütununda {len(minus)} değer eksi okundu ('{minus[0]}' gibi).")
+        if bad:
+            self.note(f"{fname}: '{name}' sütununda sayı olmayan {bad} değer yok sayıldı.")
+        return vals
+
     @property
     def index(self):
         return self.df.index
@@ -468,7 +478,7 @@ class _Ctx:
                 return v.astype(float)
             if pd.api.types.is_numeric_dtype(v):
                 return v.astype(float)
-            conv, bad = to_number(v)
+            conv, bad = to_number(v, minus=[])
             if bad:
                 examples = [x for x in v.dropna().astype(str) if x.strip()][:3]
                 name = v.name if v.name is not None else what
@@ -745,8 +755,8 @@ def _f_xlookup(ctx, a):
     return _lookup(ctx, a[0], table, tname, key, ret, "ÇAPRAZARA", a[4] if len(a) > 4 else None)
 
 
-def _crit_scalar_mask(series: pd.Series, crit) -> pd.Series:
-    """Excel ölçütü: 5, "Ege", ">5", "<>İptal", ">=10", "A*" (joker)."""
+def _crit_scalar_mask(series: pd.Series, crit, minus: list | None = None) -> pd.Series:
+    """Excel ölçütü: 5, "Ege", ">5", "<>İptal", ">=10", "A*" (joker). `minus`: eksi okunan '250-', '−250' hücreleri buraya yazılır."""
     import fnmatch
     if isinstance(crit, (bool, np.bool_)):
         return series.astype(object).map(lambda x: x is True or x is np.True_)
@@ -758,7 +768,7 @@ def _crit_scalar_mask(series: pd.Series, crit) -> pd.Series:
     from .values import _parse_number_text
     num = val if isinstance(val, (int, float)) else _parse_number_text(str(val)) if str(val).strip() else None
     if num is not None and (pd.api.types.is_numeric_dtype(series) or op not in ("=", "<>")):
-        x, _ = to_number(series)
+        x, _ = to_number(series, minus=[] if minus is None else minus)
         res = {"=": x == num, "<>": x != num, ">": x > num, "<": x < num, ">=": x >= num, "<=": x <= num}[op]
         return pd.Series(res, index=series.index).fillna(op == "<>").astype(bool)
     t, v = _text_series(series, series.index), str(val)
@@ -785,12 +795,13 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
         else:
             if isinstance(crit, str) and (note := phone_note(t[col], [crit])):
                 ctx.note(f"{fname}: {note}")
-            t = t[_crit_scalar_mask(t[col], crit).to_numpy()]
+            minus: list = []
+            t = t[_crit_scalar_mask(t[col], crit, minus).to_numpy()]
+            if minus and col != value_col:
+                ctx.note(f"{fname}: '{col}' sütununda {len(minus)} değer eksi okundu ('{minus[0]}' gibi).")
     vals = None
     if value_col is not None:
-        vals, bad = to_number(t[value_col])
-        if bad:
-            ctx.note(f"{fname}: '{value_col}' sütununda sayı olmayan {bad} değer yok sayıldı.")
+        vals = ctx.table_numbers(t[value_col], fname, value_col)
     if not row_pairs:
         if how == "count":
             out = float(len(t))
@@ -888,13 +899,16 @@ def _f_averageif(ctx, a):
     return _agg_if(ctx, table, tname, [(crit_col, a[2])], avg_col, "mean", "ORTALAMAEĞER")
 
 
+TABLE_AGG_NAMES = {"sum": "TABLOTOPLA", "mean": "TABLOORT", "max": "TABLOMAK", "min": "TABLOMİN"}
+
+
 def _f_table_agg(how):
     def run(ctx, a):
         table, tname = _table(ctx, a[0], "TABLO")
         col = _col(table, a[1], tname, "TABLO")
         if how == "count":
             return pd.Series(float(table[col].notna().sum()), index=ctx.index)
-        v, _ = to_number(table[col])
+        v = ctx.table_numbers(table[col], TABLE_AGG_NAMES[how], col)
         val = {"sum": v.sum(), "mean": v.mean(), "max": v.max(), "min": v.min()}[how]
         return pd.Series(float(val) if pd.notna(val) else np.nan, index=ctx.index)
     return run
@@ -974,7 +988,7 @@ FUNCTIONS = {
     "MİN": lambda c, a: _rowwise(c, a, lambda f: f.min(axis=1)), "MIN": None,
     "TOPLA": lambda c, a: _rowwise(c, a, lambda f: f.sum(axis=1, min_count=1)), "SUM": None,
     "ORTALAMA": lambda c, a: _rowwise(c, a, lambda f: f.mean(axis=1)), "AVERAGE": None,
-    "SAYIYAÇEVİR": lambda c, a: to_number(_text_series(a[0], c.index))[0], "VALUE": None,
+    "SAYIYAÇEVİR": lambda c, a: to_number(_text_series(a[0], c.index), minus=[])[0], "VALUE": None,
     # metin
     "SOLDAN": _text_fn(lambda c, t, r: t.str[: _int_arg(c, r, 0, 1)]), "LEFT": None,
     "SAĞDAN": _text_fn(lambda c, t, r: t.map(lambda s, n=_int_arg(c, r, 0, 1): s[-n:] if n else "")), "RIGHT": None,

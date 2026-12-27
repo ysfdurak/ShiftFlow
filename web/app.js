@@ -432,7 +432,7 @@ function readingNotice(box) {
   const d = document.createElement("div"), lines = ui.reading;
   d.className = "notice info";
   d.innerHTML = lines
-    ? `<strong>Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir.</strong>
+    ? `<strong>Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.</strong>
       <ul>${lines.slice(0, 20).map((x) => `<li>${esc(x)}</li>`).join("")}${lines.length > 20 ? "<li>…</li>" : ""}</ul>
       <div class="actions"><button class="btn small primary" data-x="reading-ok">Akışı geçir</button><button class="btn small" data-x="reading-no">Vazgeç</button></div>`
     : `<span>${esc(ui.st.reading_note)}</span> <button class="btn small" data-x="reading">Yeni okumaya geçir</button>`;

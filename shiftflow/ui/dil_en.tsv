@@ -1385,6 +1385,7 @@ Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık a
 Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.	Write column names in square brackets, e.g. [Quantity] * 2; separate function arguments with ';'.
 {q} tablosunda {n}. sütun yok ({n} sütun var).	table {q} has no column {n} ({n} columns exist).
 {n} satırın karşılığı {q} tablosunda yok (boş bırakıldı; EĞERHATA ile başka değer verebilirsiniz).	{n} rows have no match in table {q} (left empty; you can give another value with EĞERHATA/IFERROR).
+{q} sütununda {n} değer eksi okundu ({q} gibi).	{n} values in column {q1} were read as negative (e.g. {q2}).
 {q} sütununda sayı olmayan {n} değer yok sayıldı.	{n} non-numeric values in column {q} were ignored.
 METNEÇEVİR: biçim	METNEÇEVİR (TEXT): format
 BUL(aranan; metin; [başlangıç]) en az iki bağımsız değişken alır.	BUL(find; text; [start]) (FIND) takes at least two arguments.
@@ -1497,6 +1498,7 @@ Yeni sütun için bir ad girin.	Enter a name for the new column.
 {n} boş satıra formül uygulanmadı (yalnız dolu satırlar).	The formula was not applied to {n} empty rows (filled rows only).
 {n} satırda sıfıra bölme oluştu; bu hücreler boş bırakıldı.	Division by zero on {n} rows; these cells were left empty.
 Bazı satırlarda sıfıra bölme oluştu; bu hücreler boş bırakıldı.	Division by zero on some rows; these cells were left empty.
+{n} değer eksi okundu ({q} gibi).	{n} values were read as negative (e.g. {q}).
 {n} değer sayı tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to number and were left empty.
 {n} değer tarih tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to date and were left empty.
 {n} değer metin tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to text and were left empty.
@@ -2105,8 +2107,9 @@ Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden 
 Yanlış yerdeki bir tırnak {n} satırı başka bir satırın hücresine katmış; atlanan sayısına bunlar da girdi. Dosyada o satırın tırnağını düzeltip yeniden yükleyin.	A misplaced quotation mark put {n} rows inside a cell of another row; the skipped count includes them. Correct the quotation mark in that row and load the file again.
 {n} anahtar yalnız I/i harf farkıyla eşleşti (örn. {s}).	{n} keys matched only by ignoring the I/i difference (e.g. {s}).
 Bu akış baştaki sıfırları atarak okuyor.	This flow drops leading zeros when it reads.
+Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor.	This flow does not read minus signs written at the end or as a long dash.
 Yeni okumaya geçir	Switch to the new reading
-Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir.	The new reading keeps leading zeros and also matches capital I with small i in codes.
+Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.	The new reading keeps leading zeros, matches capital I with small i in codes and reads minus signs written at the end or as a long dash.
 {q} ile {q} eşleşmiyor: {n} satır.	{q1} and {q2} do not match: {n} rows.
 Bu akış baştaki sıfırları atarak okuyor. {q} ile {q} eşleşmiyor: {n} satır.	This flow drops leading zeros when it reads. {q1} and {q2} do not match: {n} rows.
 Akış geçirilsin mi? Geri al ile dönülür.	Switch the flow? Undo brings it back.

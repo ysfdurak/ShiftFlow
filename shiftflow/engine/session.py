@@ -27,7 +27,7 @@ from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
 from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
-from .values import READING, first_reading, to_number, type_kind, use_reading, watch_letters
+from .values import READING, first_reading, minus_cells, minus_text, to_number, type_kind, use_reading, watch_letters
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
 CACHE_SIZE = 48
@@ -164,6 +164,7 @@ _KEEPS = {"filter", "sort", "dedupe", "select", "remove", "calc", "conditional",
 
 # Eski okumalı akışın şeridi ve geçiş önizlemesi: masaüstü ile tarayıcı aynı cümleleri gösterir
 READING_NOTE = "Bu akış baştaki sıfırları atarak okuyor."
+READING_NOTE_MINUS = "Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor."
 READING_SWITCH = "Yeni okumaya geçir"
 
 
@@ -258,6 +259,7 @@ class Session:
         self.data: dict[str, pd.DataFrame] = {}
         self._switch_memo: tuple = (None, False)  # _switch_changes: (imza, yanıt)
         self._first: dict[str, pd.DataFrame] = {}  # eski okumalı akışta kaynağın sıfırsız hâli (read_frame)
+        self._minus: dict[str, tuple] = {}  # skipped_minus sonucu, kaynağın verisiyle birlikte
         self._tokens: dict[str, int] = {}
         self._token_seq = 0
         self._cache: OrderedDict[str, tuple[pd.DataFrame, StepStatus]] = OrderedDict()
@@ -313,6 +315,7 @@ class Session:
     def _set_data(self, name, df):
         self.data[name] = self._aliased(name, df)
         self._first.pop(name, None)
+        self._minus.pop(name, None)
         self._token_seq += 1
         self._tokens[name] = self._token_seq
 
@@ -436,6 +439,20 @@ class Session:
                         out[name] = cols
         return out
 
+    def skipped_minus(self) -> dict[str, list[tuple[str, str]]]:
+        """Eski okumalı akışta eksi yazımı okunmayan sayı sütunları: {kaynak: [(sütun, örnek)]}. Akış yeni okumadaysa boş."""
+        out = {}
+        if self.workflow.reading < 2:
+            for name in self.workflow.sources:
+                if name not in self.data:
+                    continue
+                df = self.data[name]
+                if self._minus.get(name, (None,))[0] is not df:   # her ekran yenilemesinde yeniden taranmaz
+                    self._minus[name] = (df, [(str(c), seen[0]) for i, c in enumerate(df.columns) if (seen := minus_cells(df.iloc[:, i]))])
+                if self._minus[name][1]:
+                    out[name] = self._minus[name][1]
+        return out
+
     def old_matches(self) -> tuple[int, str, str] | None:
         """Eski okumalı akışta yeni harf kuralının başka eşleştireceği satır sayısı ve örnek iki yazım; fark yoksa None."""
         n, first = 0, None
@@ -500,12 +517,14 @@ class Session:
 
     def reading_note(self) -> str:
         """Eski okumalı akışın şeridi; yeni okumayla sonuç aynıysa (sütun sonradan kaldırılmış olabilir) boş."""
-        dropped, diff = self.dropped_zeros(), self.old_matches()
-        if (dropped or diff) and not self._keeps_dropped(dropped) and not self._switch_changes():
+        dropped, diff, minus = self.dropped_zeros(), self.old_matches(), self.skipped_minus()
+        if (dropped or diff or minus) and not self._keeps_dropped(dropped) and not self._switch_changes():
             return ""
         out = [READING_NOTE] if dropped else []
         if diff:
             out.append(f"'{diff[1]}' ile '{diff[2]}' eşleşmiyor: {sio.count(diff[0])} satır.")
+        if minus:
+            out.append(READING_NOTE_MINUS)
         return " ".join(out)
 
     def _switch_reading(self, wf: Workflow):
@@ -526,6 +545,8 @@ class Session:
                 i = [str(x) for x in new.columns].index(c)
                 at = [k for k, v in enumerate(new.iloc[:, i]) if isinstance(v, str)][:3]
                 cols.append({"source": name, "column": c, "old": [str(old.iloc[k, i]) for k in at], "new": [new.iloc[k, i] for k in at]})
+        for name, found in self.skipped_minus().items():
+            cols += [{"source": name, "column": c, "old": [x], "new": [minus_text(x)]} for c, x in found]
         rows = [{"name": n, "before": None if a is None else len(a), "after": None if b is None else len(b), "changed": _changed_cells(a, b), "error": err}
                 for n, a, b, _, err in self._both_readings() if a is not None or b is not None]   # ikisi de hata veriyorsa geçişten bağımsızdır
         return {"columns": cols, "datasets": rows}
@@ -1367,7 +1388,8 @@ class Session:
                 for c in st.params.get("checks", []):
                     if c.get("check") != "range" or c.get("column") not in df.columns:
                         continue
-                    x, _ = to_number(df[c["column"]])
+                    with use_reading(self.workflow.reading):
+                        x, _ = to_number(df[c["column"]], minus=[])
                     bad = pd.Series(False, index=df.index)
                     try:
                         lo, hi = (operations._bound(c.get(k), self.parameters) for k in ("min", "max"))
