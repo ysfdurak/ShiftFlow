@@ -7,6 +7,7 @@ import re
 
 import pytest
 
+from dosya_sec import dosya_sec
 from test_web_klavye import tarayici  # noqa: F401 - pytest fikstürü
 from test_web_sayfa_cikis import adres, sync_api  # noqa: F401 - pytest fikstürü
 
@@ -200,9 +201,7 @@ def test_bos_dosya_karsilamada_ileti_verir(tarayici, adres, tmp_path):  # noqa: 
     pg = _ac(tarayici, adres)
     p = tmp_path / "empty.csv"
     p.write_text("", encoding="utf-8")
-    with pg.expect_file_chooser() as fc:
-        pg.click("[data-act=pick-file][data-input=file]")
-    fc.value.set_files(str(p))
+    dosya_sec(pg, lambda: pg.click("[data-act=pick-file][data-input=file]"), str(p))
     pg.wait_for_selector("#welcome-error:not([hidden])")
     assert "Dosya yüklenmedi." in pg.inner_text("#welcome-error") and "Dosya boş" in pg.inner_text("#welcome-error")
 
@@ -231,9 +230,7 @@ def test_filtre_yazim_uyarisi_filtreye_gore_yazilir(tarayici, adres, tmp_path): 
     pg = _ac(tarayici, adres)
     p = tmp_path / "bolge.csv"
     p.write_text("Bölge;Adet\nSoğuk Oda;1\nSoğuk  Oda;2\nA Blok;3\n", encoding="utf-8")
-    with pg.expect_file_chooser() as fc:
-        pg.click("[data-act=pick-file][data-input=file]")
-    fc.value.set_files(str(p))
+    dosya_sec(pg, lambda: pg.click("[data-act=pick-file][data-input=file]"), str(p))
     pg.wait_for_selector("#ds-list .ds-pick:has-text('bolge')")
     pg.click("[data-act=add-menu]")
     pg.click("#add-menu button:has-text('Filtre')")

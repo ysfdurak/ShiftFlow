@@ -27,12 +27,13 @@ import math
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import product
 
 import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import parse_dates, to_number, tr_lower, tr_title, tr_upper
+from .values import FoldKeys, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, match_note, note_letters, old_letters, parse_dates, phone_note, phone_pair, plain_lower, space_note, text_codes, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -439,6 +440,16 @@ class _Ctx:
         if text not in self.notes:
             self.notes.append(text)
 
+    def table_numbers(self, col: pd.Series, fname, name):
+        """Tablo sütununu sayıya çevirir; yok sayılan ve yeni okunan eksi yazımların sayısını nota yazar."""
+        minus: list = []
+        vals, bad = to_number(col, minus=minus)
+        if minus:
+            self.note(f"{fname}: '{name}' sütununda {len(minus)} değer eksi okundu ('{minus[0]}' gibi).")
+        if bad:
+            self.note(f"{fname}: '{name}' sütununda sayı olmayan {bad} değer yok sayıldı.")
+        return vals
+
     @property
     def index(self):
         return self.df.index
@@ -467,7 +478,7 @@ class _Ctx:
                 return v.astype(float)
             if pd.api.types.is_numeric_dtype(v):
                 return v.astype(float)
-            conv, bad = to_number(v)
+            conv, bad = to_number(v, minus=[])
             if bad:
                 examples = [x for x in v.dropna().astype(str) if x.strip()][:3]
                 name = v.name if v.name is not None else what
@@ -514,6 +525,28 @@ def _is_datelike(v) -> bool:
     return isinstance(v, (pd.Timestamp, datetime)) or (isinstance(v, pd.Series) and pd.api.types.is_datetime64_any_dtype(v))
 
 
+def _equal_text(x, y, a, b) -> pd.Series:
+    if isinstance(b, str) or isinstance(a, str):
+        s, t, v = (a, x, b) if isinstance(b, str) else (b, y, a)
+        return equal_text(s, t, v) if isinstance(s, pd.Series) else fold_equal(t, v)
+    if phone_pair(a, b) if isinstance(a, pd.Series) and isinstance(b, pd.Series) else None:
+        x, y = (k.fillna("") for k in match_keys(a, b)[:2])
+    keys, memo = FoldKeys([*x.unique(), *y.unique()]), {}
+
+    def same(s, t):
+        if (s, t) not in memo:
+            memo[(s, t)] = s == t or fold_pair(t) in keys.matches(s)[0]
+        return memo[(s, t)]
+    return pd.Series([same(s, t) for s, t in zip(x, y)], index=x.index, dtype=bool)
+
+
+def _code_texts(a, b) -> bool:
+    """İki yan da metin ve sütunda baştan sıfırlı kod var: "007" = "7" sayı gibi karşılaştırılınca iki kod birleşirdi (K3)."""
+    sides = [v for v in (a, b) if isinstance(v, pd.Series)]
+    return bool(sides) and all(isinstance(v, str) or isinstance(v, pd.Series) and not pd.api.types.is_numeric_dtype(v) for v in (a, b)) \
+        and any(text_codes(v) for v in sides)
+
+
 def _compare(a, b, op, ctx):
     if _is_datelike(a) or _is_datelike(b):
         x, y = a, b
@@ -522,11 +555,17 @@ def _compare(a, b, op, ctx):
         if isinstance(y, str):
             y = parse_dates(y)
         x, y = ctx.series(x), ctx.series(y)
-    elif _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
+    elif not (op in ("=", "<>") and _code_texts(a, b)) and _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
         x, y = ctx.series(ctx.num(a)), ctx.series(ctx.num(b))
     else:
-        x = _text_series(a, ctx.index).map(tr_lower)
-        y = _text_series(b, ctx.index).map(tr_lower)
+        x, y = _text_series(a, ctx.index), _text_series(b, ctx.index)
+        if op in ("=", "<>"):  # eşitlikte Türkçe ya da düz küçültme (K3); sıralama Türkçe küçük harfle kalır
+            eq = _equal_text(x, y, a, b)
+            col, value = (a, b) if isinstance(b, str) else (b, a)
+            if isinstance(col, pd.Series) and isinstance(value, str) and (note := phone_note(col, [value])):
+                ctx.note(note)
+            return eq if op == "=" else ~eq
+        x, y = x.map(tr_lower), y.map(tr_lower)
     ops = {"=": lambda: x == y, "<>": lambda: x != y, "<": lambda: x < y, ">": lambda: x > y,
            "<=": lambda: x <= y, ">=": lambda: x >= y}
     res = ops[op]()
@@ -661,22 +700,28 @@ def _col(table, ref, tname, fname):
     return ref
 
 
-def _keys(series: pd.Series) -> pd.Series:
-    from .values import normalize_key
-    return normalize_key(series).map(lambda k: tr_lower(k) if isinstance(k, str) else k)
+def _hits(values, fold: FoldKeys) -> dict:
+    """Aranan her değer → tabloda ona eşit yazımlar (K3); Türkçe okuma önce gelir."""
+    vals = [v for v in dict.fromkeys(values) if v is not None]
+    return {v: fold.matches(v, k)[0] for v, k in zip(vals, fold_pairs(vals))}
 
 
 def _lookup(ctx, value, table, tname, key_col, ret_col, fname, missing=None):
-    rk = _keys(table[key_col])
-    valid = rk.notna().to_numpy()
-    dup = int(rk[valid].duplicated().sum())
+    raw, lk, zero = match_keys(table[key_col], ctx.series(value))
+    valid = raw.notna().to_numpy()
+    tr = pd.Series([None if v is None else k[0] for v, k in zip(raw, fold_pairs([v or "" for v in raw]))], index=raw.index, dtype=object)
+    if zero:
+        ctx.note(f"{fname}: "+"Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden karşılaştırıldı.")
+    if note := match_note(lk, raw) or space_note(ctx.series(value), table[key_col]):
+        ctx.note(f"{fname}: {note}")
+    dup = int(tr[valid].duplicated().sum())
     if dup:
         ctx.note(f"{fname}: '{tname}' tablosunda '{key_col}' değerlerinden {dup} tanesi tekrar ediyor; ilk bulunan kullanıldı.")
-    first = valid & ~rk.duplicated().to_numpy()
-    mapping = dict(zip(rk[first].tolist(), table[ret_col].to_numpy()[first]))
-    lk = _keys(ctx.series(value))
-    vals = [mapping.get(k, None) if k is not None else None for k in lk]
-    found = np.array([k is not None and k in mapping for k in lk])
+    first = valid & ~tr.duplicated().to_numpy()
+    mapping = dict(zip(tr[first].tolist(), table[ret_col].to_numpy()[first]))
+    hits = {v: h[0][0] for v, h in _hits(lk, FoldKeys(raw[valid])).items() if h}
+    vals = [mapping[hits[k]] if k in hits else None for k in lk]
+    found = np.array([k in hits for k in lk], dtype=bool)
     res = pd.Series(vals, index=ctx.index, dtype=object)
     if pd.api.types.is_numeric_dtype(table[ret_col]):
         res = pd.to_numeric(res, errors="coerce")
@@ -710,8 +755,8 @@ def _f_xlookup(ctx, a):
     return _lookup(ctx, a[0], table, tname, key, ret, "ÇAPRAZARA", a[4] if len(a) > 4 else None)
 
 
-def _crit_scalar_mask(series: pd.Series, crit) -> pd.Series:
-    """Excel ölçütü: 5, "Ege", ">5", "<>İptal", ">=10", "A*" (joker)."""
+def _crit_scalar_mask(series: pd.Series, crit, minus: list | None = None) -> pd.Series:
+    """Excel ölçütü: 5, "Ege", ">5", "<>İptal", ">=10", "A*" (joker). `minus`: eksi okunan '250-', '−250' hücreleri buraya yazılır."""
     import fnmatch
     if isinstance(crit, (bool, np.bool_)):
         return series.astype(object).map(lambda x: x is True or x is np.True_)
@@ -723,15 +768,11 @@ def _crit_scalar_mask(series: pd.Series, crit) -> pd.Series:
     from .values import _parse_number_text
     num = val if isinstance(val, (int, float)) else _parse_number_text(str(val)) if str(val).strip() else None
     if num is not None and (pd.api.types.is_numeric_dtype(series) or op not in ("=", "<>")):
-        x, _ = to_number(series)
+        x, _ = to_number(series, minus=[] if minus is None else minus)
         res = {"=": x == num, "<>": x != num, ">": x > num, "<": x < num, ">=": x >= num, "<=": x <= num}[op]
         return pd.Series(res, index=series.index).fillna(op == "<>").astype(bool)
-    t = _text_series(series, series.index).map(tr_lower)
-    v = tr_lower(str(val))
-    if any(ch in v for ch in "*?"):
-        m = t.map(lambda s: fnmatch.fnmatchcase(s, v))
-    else:
-        m = t == v
+    t, v = _text_series(series, series.index), str(val)
+    m = fold_test(t, v, fnmatch.fnmatchcase) if any(ch in v for ch in "*?") else equal_text(series, t, v)
     if op == "<>":
         return ~m
     if op == "=":
@@ -752,12 +793,15 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
         if isinstance(crit, pd.Series):
             row_pairs.append((col, crit))
         else:
-            t = t[_crit_scalar_mask(t[col], crit).to_numpy()]
+            if isinstance(crit, str) and (note := phone_note(t[col], [crit])):
+                ctx.note(f"{fname}: {note}")
+            minus: list = []
+            t = t[_crit_scalar_mask(t[col], crit, minus).to_numpy()]
+            if minus and col != value_col:
+                ctx.note(f"{fname}: '{col}' sütununda {len(minus)} değer eksi okundu ('{minus[0]}' gibi).")
     vals = None
     if value_col is not None:
-        vals, bad = to_number(t[value_col])
-        if bad:
-            ctx.note(f"{fname}: '{value_col}' sütununda sayı olmayan {bad} değer yok sayıldı.")
+        vals = ctx.table_numbers(t[value_col], fname, value_col)
     if not row_pairs:
         if how == "count":
             out = float(len(t))
@@ -770,7 +814,14 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
             out = float(vals.mean()) if vals is not None and vals.notna().any() else np.nan
         return pd.Series(out, index=ctx.index, dtype=float)
     key_cols = [c for c, _ in row_pairs]
-    g = pd.DataFrame({f"k{i}": _keys(t[c]).to_numpy() for i, c in enumerate(key_cols)})
+    # Tablo yazıma göre gruplanır (Türkçe ve düz okuma); satırdaki değer ona eşit bütün yazımların sonucunu alır (K3)
+    matched = [match_keys(t[c], ctx.series(v)) for c, v in row_pairs]
+    raws, wanted = [m[0] for m in matched], [m[1] for m in matched]
+    for r, w, (c, v) in zip(raws, wanted, row_pairs):
+        if note := match_note(w, r) or space_note(ctx.series(v), t[c]):
+            ctx.note(f"{fname}: {note}")
+    g = pd.DataFrame({f"k{i}": r.map(lambda k: "\u0001".join(fold_pair(k)) if isinstance(k, str) else None).to_numpy()
+                      for i, r in enumerate(raws)})
     if vals is not None:
         g["v"] = vals.to_numpy()
     kcols = [f"k{i}" for i in range(len(key_cols))]
@@ -782,12 +833,34 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
         agg = getattr(g.groupby(kcols, dropna=True)["v"], how)()
     else:
         agg = g.groupby(kcols, dropna=True)["v"].mean()
+        size = g.groupby(kcols, dropna=True)["v"].count().to_dict()
     mapping = agg.to_dict()
-    row_keys = list(zip(*[_keys(ctx.series(v)) for _, v in row_pairs])) if len(row_pairs) > 1 \
-        else list(_keys(ctx.series(row_pairs[0][1])))
-    default = np.nan if how in ("mean", "max", "min") else 0.0
-    return pd.Series([mapping.get(k, default) if k is not None else default for k in row_keys],
-                     index=ctx.index, dtype=float)
+    hits = [_hits(w, FoldKeys(r)) for w, r in zip(wanted, raws)]
+    default, memo = np.nan if how in ("mean", "max", "min") else 0.0, {}
+
+    def result(row):
+        if any(k is None for k in row):
+            return default
+        combos = product(*[["\u0001".join(h) for h in hits[i].get(k, ())] for i, k in enumerate(row)])
+        found = [c for c in (x if len(x) > 1 else x[0] for x in combos) if c in mapping]
+        got = [mapping[c] for c in found]
+        if len(got) < 2:
+            return got[0] if got else default
+        if how in ("count", "sum"):
+            return sum(got)
+        got = [v for v in got if pd.notna(v)]
+        if not got:
+            return default
+        if how in ("max", "min"):
+            return max(got) if how == "max" else min(got)
+        n = sum(size[c] for c in found)
+        return sum(mapping[c] * size[c] for c in found if size[c]) / n
+    out = []
+    for row in zip(*wanted):
+        if row not in memo:
+            memo[row] = result(row)
+        out.append(memo[row])
+    return pd.Series(out, index=ctx.index, dtype=float)
 
 
 def _f_countif(ctx, a):
@@ -826,13 +899,16 @@ def _f_averageif(ctx, a):
     return _agg_if(ctx, table, tname, [(crit_col, a[2])], avg_col, "mean", "ORTALAMAEĞER")
 
 
+TABLE_AGG_NAMES = {"sum": "TABLOTOPLA", "mean": "TABLOORT", "max": "TABLOMAK", "min": "TABLOMİN"}
+
+
 def _f_table_agg(how):
     def run(ctx, a):
         table, tname = _table(ctx, a[0], "TABLO")
         col = _col(table, a[1], tname, "TABLO")
         if how == "count":
             return pd.Series(float(table[col].notna().sum()), index=ctx.index)
-        v, _ = to_number(table[col])
+        v = ctx.table_numbers(table[col], TABLE_AGG_NAMES[how], col)
         val = {"sum": v.sum(), "mean": v.mean(), "max": v.max(), "min": v.min()}[how]
         return pd.Series(float(val) if pd.notna(val) else np.nan, index=ctx.index)
     return run
@@ -912,7 +988,7 @@ FUNCTIONS = {
     "MİN": lambda c, a: _rowwise(c, a, lambda f: f.min(axis=1)), "MIN": None,
     "TOPLA": lambda c, a: _rowwise(c, a, lambda f: f.sum(axis=1, min_count=1)), "SUM": None,
     "ORTALAMA": lambda c, a: _rowwise(c, a, lambda f: f.mean(axis=1)), "AVERAGE": None,
-    "SAYIYAÇEVİR": lambda c, a: to_number(_text_series(a[0], c.index))[0], "VALUE": None,
+    "SAYIYAÇEVİR": lambda c, a: to_number(_text_series(a[0], c.index), minus=[])[0], "VALUE": None,
     # metin
     "SOLDAN": _text_fn(lambda c, t, r: t.str[: _int_arg(c, r, 0, 1)]), "LEFT": None,
     "SAĞDAN": _text_fn(lambda c, t, r: t.map(lambda s, n=_int_arg(c, r, 0, 1): s[-n:] if n else "")), "RIGHT": None,
@@ -991,9 +1067,13 @@ def _find(case_sensitive):
         start = _ints(ctx, a, 2, 1)
         out = []
         for n, h, st in zip(needle, hay, start):
-            if not case_sensitive:
-                n, h = tr_lower(n), tr_lower(h)
-            k = h.find(n, int(st) - 1) if pd.notna(st) and st >= 1 else -1
+            at = int(st) - 1 if pd.notna(st) and st >= 1 else None
+            k = -1 if at is None else h.find(n, at) if case_sensitive else tr_lower(h).find(tr_lower(n), at)
+            if k < 0 and at is not None and not case_sensitive:   # Türkçe okumada yoksa düz okuma ("ist" → "IST-01")
+                k = plain_lower(h).find(plain_lower(n), at)
+                if k >= 0 and old_letters():
+                    note_letters(n, h)
+                    k = -1
             out.append(float(k + 1) if k >= 0 else np.nan)  # bulunamazsa boş (EĞERHATA ile yakalanır)
         return pd.Series(out, index=ctx.index, dtype=float)
     return run

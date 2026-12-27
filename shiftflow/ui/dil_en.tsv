@@ -1385,6 +1385,7 @@ Bağımsız değişkenleri virgülle değil ';' ile ayırın (virgül ondalık a
 Sütun adlarını köşeli parantez içinde yazın, örn. [Miktar] * 2; fonksiyon bağımsız değişkenlerini ';' ile ayırın.	Write column names in square brackets, e.g. [Quantity] * 2; separate function arguments with ';'.
 {q} tablosunda {n}. sütun yok ({n} sütun var).	table {q} has no column {n} ({n} columns exist).
 {n} satırın karşılığı {q} tablosunda yok (boş bırakıldı; EĞERHATA ile başka değer verebilirsiniz).	{n} rows have no match in table {q} (left empty; you can give another value with EĞERHATA/IFERROR).
+{q} sütununda {n} değer eksi okundu ({q} gibi).	{n} values in column {q1} were read as negative (e.g. {q2}).
 {q} sütununda sayı olmayan {n} değer yok sayıldı.	{n} non-numeric values in column {q} were ignored.
 METNEÇEVİR: biçim	METNEÇEVİR (TEXT): format
 BUL(aranan; metin; [başlangıç]) en az iki bağımsız değişken alır.	BUL(find; text; [start]) (FIND) takes at least two arguments.
@@ -1497,6 +1498,7 @@ Yeni sütun için bir ad girin.	Enter a name for the new column.
 {n} boş satıra formül uygulanmadı (yalnız dolu satırlar).	The formula was not applied to {n} empty rows (filled rows only).
 {n} satırda sıfıra bölme oluştu; bu hücreler boş bırakıldı.	Division by zero on {n} rows; these cells were left empty.
 Bazı satırlarda sıfıra bölme oluştu; bu hücreler boş bırakıldı.	Division by zero on some rows; these cells were left empty.
+{n} değer eksi okundu ({q} gibi).	{n} values were read as negative (e.g. {q}).
 {n} değer sayı tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to number and were left empty.
 {n} değer tarih tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to date and were left empty.
 {n} değer metin tipine çevrilemedi ve boş bırakıldı.	{n} values could not be converted to text and were left empty.
@@ -2074,3 +2076,55 @@ En güncel sürümü kullanıyorsunuz ({eski}).	You have the latest version ({es
 Güncellemeleri denetle	Check for updates
 GitHub'dan yalnız son sürümün numarası okunur; hiçbir veri gönderilmez	Only the latest version number is read from GitHub; no data is sent
 Haftada bir yeni sürüme bak	Check weekly for a new version
+Sütun adları {n}. satırdan alındı, ama altındaki {n}. satır da başlığa benziyor. Başlık {n}. satırsa elle seçilmeli.	The column names were taken from row {n1}, but row {n2} below it also looks like a header. If row {n3} is the header, it must be chosen by hand.
+Sütun adları {n}. satırdan alındı; üstündeki {n}. satır grup adı sayıldı. Başlık {n}. satırsa elle seçilmeli.	The column names were taken from row {n1}; row {n2} above it was treated as group names. If row {n3} is the header, it must be chosen by hand.
+{n} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {n}. Başlıkta {n} alan var, bu satırlarda daha az. Bu satırlar alındı, eksik alanlar satır sonunda boş bırakıldı.	The field count of {n1} rows does not match the header; first example: row {n2}. The header has {n3} fields, these rows have fewer. These rows were loaded, the missing fields at the end of the row were left empty.
+Satır {n}: açılan tırnak kapanmamış; dosyanın kalanı tek hücre olarak okunurdu. Tırnağı kapatıp ya da silip yeniden deneyin.	Row {n}: a quotation mark is opened but never closed; the rest of the file would be read as one cell. Close or remove the quotation mark and try again.
+{n} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {n}. Başlıkta {n} alan var ({n} satırda fazla, {n} satırda eksik). Sütunlar kaymasın diye bu satırlar alınmadı: okunan {n}, atlanan {n}. Bütün sütunların toplamı bu satırlar kadar eksiktir.	The field count of {n1} rows does not match the header; first example: row {n2}. The header has {n3} fields (too many in {n4} rows, missing in {n5}). These rows were not loaded so that columns do not shift: read {n6}, skipped {n7}. The totals of all columns are short by these rows.
+Alınmayan satırlar: {s}	Rows not loaded: {s}
+Satırların çoğunda başlıktakinden az alan var; ortadan bir sütun düşmüş olabilir. Sütunları önizlemede kontrol edin.	Most rows have fewer fields than the header; a column may be missing from the middle. Check the columns in the preview.
+Başlık satırı veriyle uyuşmuyor: {n} satırın {n} tanesinde başlıktakinden fazla alan var (başlıkta {n}, satırlarda {n}). Tırnaksız yazılmış ayraç ya da eksik başlık olabilir; dosya okunmadı.	The header row does not match the data: {n2} of {n1} rows have more fields than the header (header {n3}, rows {n4}). There may be an unquoted delimiter or a missing column name; the file was not read.
+{n} anahtar arama tablosunda I/İ harfiyle ayrılan iki ayrı anahtara da uyuyor (örn. {s}); Türkçe yazımla eşit olan kullanıldı.	{n} keys match two different keys in the lookup table that differ only by a dotted or dotless I (e.g. {s}); the one equal in Turkish spelling was used.
+Dosya okunamadı: {q}. Dosyanın karakter kodlaması bozuk.	The file could not be read: {q}. The character encoding of the file is damaged.
+Ayraç {q} seçildi, ama dosya {q} ile de tutarlı bölünüyor; sütunlar yanlışsa ayraç elle seçilmeli.	The delimiter {q1} was chosen, but {q2} also splits the file consistently; if the columns look wrong, the delimiter must be chosen by hand.
+Ayraç {s} seçildi, ama dosya {s} ile de tutarlı bölünüyor; sütunlar yanlışsa ayraç elle seçilmeli.	The delimiter {s1} was chosen, but {s2} also splits the file consistently; if the columns look wrong, the delimiter must be chosen by hand.
+Dosyanın karakter kodlaması tanınmadı (UTF-8, UTF-16 ya da Windows-1254 gibi durmuyor); harfler bozuk görünebilir. Bozuksa dosya UTF-8 olarak kaydedilip yeniden yüklenmeli.	The character encoding of the file was not recognised (it does not look like UTF-8, UTF-16 or Windows-1254); letters may be garbled. If so, the file must be saved as UTF-8 and uploaded again.
+{n} yerde ters bölüyle yazılmış ayraç hücrenin içinde sayıldı.	A delimiter written with a backslash was read as part of the cell in {n} place(s).
+{n} satırda bir hücre birden çok satıra yayılıyor ve içindekiler tablo satırına benziyor (ilk örnek: satır {n}); yanlış yerdeki bir tırnak {n} satırı yutmuş olabilir, satır sayısı kaynakla karşılaştırılmalı.	In {n1} row(s) a cell spans several lines that look like table rows (first one: row {n2}); a misplaced quotation mark may have swallowed {n3} row(s). The number of rows must be compared with the source.
+{n} satırda fazladan bir alan olabilir, sütunları kaymış olabilir (başlıkta {n} alan; ilk örnek: satır {n}). Bu satırlar önizlemede kontrol edilmeli.	{n1} row(s) may contain an extra field, so their columns may have shifted (header: {n2} fields; first one: row {n3}). These rows must be checked in the preview.
+Bu bir Excel çalışma kitabı (.xlsx); CSV olarak kaydedilip yüklenmeli.	This is an Excel workbook (.xlsx); save it as CSV and upload that.
+Eski Excel (.xls) ya da parola korumalı dosya; .xlsx ya da CSV olarak kaydedilip yüklenmeli.	This is an old Excel (.xls) or password-protected file; save it as .xlsx or CSV and upload that.
+Dosyada sınırdan fazla satır var; hiçbiri alınmadı, dosya bölünmeli.	The file has more rows than the limit; none were imported. Split the file.
+Açılan tırnak dosyanın sonuna kadar kapanmıyor; dosya okunmadı.	A quotation mark is opened and never closed before the end of the file; the file was not read.
+Başlık satırı veriyle uyuşmuyor: satırların çoğunda başlıktakinden fazla alan var (başlık satırı ya da ayraç yanlış olabilir).	The header row does not match the data: most rows have more fields than the header (the header row or the delimiter may be wrong).
+Şablondaki örnek satır; silinmeli ya da gerçek veriyle değiştirilmeli.	Sample row from the template; delete it or replace it with real data.
+Satırda başlıktakinden fazla alan var; sütunlar kaymasın diye alınmadı.	The row has more fields than the header; it was not imported so that columns do not shift.
+Satırda ortadan bir alan eksik görünüyor (hücreler sütunların türüne uymuyor); sütunlar kaymasın diye alınmadı.	A field seems to be missing from the middle of the row (cells do not fit the column types); it was not imported so that columns do not shift.
+Satırın sonunda alan eksikti; boş hücreyle dolduruldu.	Fields were missing at the end of the row; they were filled with empty cells.
+Hücre birden çok satıra yayılıyor; yanlış yerdeki bir tırnak sonraki satırları yutmuş olabilir.	A cell spans several lines; a misplaced quotation mark may have swallowed the following rows.
+Satırda fazladan bir alan olabilir (fazla ayraç ya da sütunun türüne uymayan hücre); sütunlar kaymış olabilir.	The row may contain an extra field (an extra delimiter, or a cell that does not fit the column type); the columns may have shifted.
+Başlık yok gibi görünüyor: {n}. satırın bütün hücreleri sayı ya da tarih. Sütunlar numaralandı, bu satır veri olarak alındı.	There seems to be no header: every cell in row {n} is a number or a date. The columns were numbered and this row was read as data.
+Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden karşılaştırıldı.	The key is stored as a number in the other table; it was compared without the leading zero.
+{n} satırın sonundaki boş hücreler dosyada yazılmamış; boş okundu.	The empty cells at the end of {n} rows are not written in the file; they were read as empty.
+Yanlış yerdeki bir tırnak {n} satırı başka bir satırın hücresine katmış; atlanan sayısına bunlar da girdi. Dosyada o satırın tırnağını düzeltip yeniden yükleyin.	A misplaced quotation mark put {n} rows inside a cell of another row; the skipped count includes them. Correct the quotation mark in that row and load the file again.
+{n} anahtar yalnız I/i harf farkıyla eşleşti (örn. {s}).	{n} keys matched only by ignoring the I/i difference (e.g. {s}).
+Bu akış baştaki sıfırları atarak okuyor.	This flow drops leading zeros when it reads.
+Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor.	This flow does not read minus signs written at the end or as a long dash.
+Yeni okumaya geçir	Switch to the new reading
+Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.	The new reading keeps leading zeros, matches capital I with small i in codes and reads minus signs written at the end or as a long dash.
+{q} ile {q} eşleşmiyor: {n} satır.	{q1} and {q2} do not match: {n} rows.
+Bu akış baştaki sıfırları atarak okuyor. {q} ile {q} eşleşmiyor: {n} satır.	This flow drops leading zeros when it reads. {q1} and {q2} do not match: {n} rows.
+Akış geçirilsin mi? Geri al ile dönülür.	Switch the flow? Undo brings it back.
+{q}: geçişten sonra hata verir ({s})	{q}: gives an error after the switch ({s})
+{q}: şimdi hata veriyor, geçişten sonra çalışır	{q}: has an error now, works after the switch
+{q}: {n} satır yerine {n} satır	{q}: {n2} rows instead of {n1}
+{q}: sütunları değişir	{q}: its columns change
+{q}: {n} hücre değişir	{q}: {n} cells change
+{q}: sonuç aynı kalır	{q}: the result stays the same
+Akışın beklediği sütunlar bu dosyada yok: {s}.	The columns the flow expects are not in this file: {s}.
+{q} sütununda {q} hiç geçmiyor; bu koşul satır elemedi.	{q2} does not occur in column {q1}; this condition dropped no rows.
+{q} sütununda {q} hiç geçmiyor; bu koşul hiçbir satırda tutmadı.	{q2} does not occur in column {q1}; this condition matched no rows.
+{q} sütununda {q} hiç geçmiyor; koşul her satırda tuttu.	{q2} does not occur in column {q1}; the condition matched every row.
+{q} sütununda {q} hiç geçmiyor; koşul hiçbir satırda tutmadı.	{q2} does not occur in column {q1}; the condition matched no rows.
+{q} sütununda listedeki {n} değer hiç geçmiyor (örn. {s}).	{n} listed values do not occur in column {q} (e.g. {s}).
+{n} satırda aynı numara başka yazılmış: {s}	The same number is written differently in {n} rows: {s}

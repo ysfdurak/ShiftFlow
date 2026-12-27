@@ -167,6 +167,7 @@ async function refresh(extra = {}) {
   const st = await cmd("state", { dataset: ui.focus, upto: ui.upto });
   if (!st.ok) return;
   ui.st = st;
+  ui.reading = null;   // adım değişince okuma önizlemesi bayatlar
   ui.focus = st.focus;
   ui.upto = st.upto;
   const has = st.datasets.length > 0;
@@ -426,6 +427,26 @@ function renderNotice() {
   live.replaceChildren(...box.childNodes);
 }
 
+// Eski okumalı akış: sonuç değişmesin diye baştaki sıfırlar eskisi gibi atılır. Geçiş önce önizlenir, ↶ ile geri alınır.
+function readingNotice(box) {
+  const d = document.createElement("div"), lines = ui.reading;
+  d.className = "notice info";
+  d.innerHTML = lines
+    ? `<strong>Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.</strong>
+      <ul>${lines.slice(0, 20).map((x) => `<li>${esc(x)}</li>`).join("")}${lines.length > 20 ? "<li>…</li>" : ""}</ul>
+      <div class="actions"><button class="btn small primary" data-x="reading-ok">Akışı geçir</button><button class="btn small" data-x="reading-no">Vazgeç</button></div>`
+    : `<span>${esc(ui.st.reading_note)}</span> <button class="btn small" data-x="reading">Yeni okumaya geçir</button>`;
+  const on = (x, f) => { const b = d.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
+  on("reading", async () => { const r = await cmd("preview_reading"); if (r.ok) { ui.reading = r.lines; renderNotice(); } });
+  on("reading-no", () => { ui.reading = null; renderNotice(); });
+  on("reading-ok", async () => {
+    const r = await cmd("update_reading"); ui.reading = null;
+    if (r.ok) toast("Akış yeni okumaya geçti. Geri almak için ↶.", 6000);
+    refresh({ upto: null });
+  });
+  box.appendChild(d);
+}
+
 function buildNotice(box) {
   if (pendingError) {
     const d = document.createElement("div");
@@ -450,6 +471,7 @@ function buildNotice(box) {
     if (bs) bs.onclick = async () => { const r = await cmd("bind_sample"); if (r.ok) refresh({}); };
     box.appendChild(d);
   }
+  if (ui.st && ui.st.reading_note) readingNotice(box);
   if (!ui.st || !ui.st.steps) return;
   if (ui.suggest && ui.suggest.dataset === ui.focus && ui.st.steps.length === 1) return suggestNotice(box, ui.suggest);
   if (ui.st.total_rows) {

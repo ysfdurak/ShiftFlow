@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+from dosya_sec import dosya_sec
 from test_web_sayfa_cikis import adres, sync_api  # noqa: F401 - pytest fikstürü
 
 
@@ -71,9 +72,7 @@ def test_dosya_yukleme_klavyeyle_acilir(tarayici, adres, tmp_path):  # noqa: F81
     assert "Kendi dosyanı yükle" in _odak(pg)
     p = tmp_path / "k.csv"
     p.write_text("Ürün;Adet\nKalem;10\n", encoding="utf-8")
-    with pg.expect_file_chooser() as fc:
-        pg.keyboard.press("Enter")
-    fc.value.set_files(str(p))
+    dosya_sec(pg, lambda: pg.keyboard.press("Enter"), str(p))
     pg.wait_for_selector("#ds-list .ds-pick:has-text('k')")
 
 
@@ -90,9 +89,7 @@ def test_indirilen_akis_geri_yuklenir(tarayici, adres, tmp_path):  # noqa: F811
     pg.on("dialog", lambda d: d.accept())
     pg.click("[data-act=sample]")  # akışı silen başka bir iş
     pg.wait_for_function("() => document.querySelectorAll('#ds-list li').length === 2")
-    with pg.expect_file_chooser() as fc:
-        pg.click("#work [data-act=flow-load]")
-    fc.value.set_files(str(js))
+    dosya_sec(pg, lambda: pg.click("#work [data-act=flow-load]"), str(js))
     pg.wait_for_selector("text=Akış yüklendi; kaynak verisi bekleniyor.")
     assert pg.locator("#ds-list li").count() == 4
     pg.click("[data-x=bind-sample]")

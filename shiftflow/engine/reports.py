@@ -24,7 +24,7 @@ from datetime import datetime
 
 import pandas as pd
 
-from .values import tr_lower, type_kind
+from .values import tr_lower, type_kind, was_number
 
 HEADER_SCAN_ROWS = 30
 AMBIGUITY_MARGIN = 0.05
@@ -235,7 +235,8 @@ def compare_columns(expected: list[dict], df: pd.DataFrame, column_map: dict | N
     type_changes = []
     for c in df.columns:
         tgt = cmap.get(c, c)
-        if tgt in exp_types and exp_types[tgt] and exp_types[tgt] != type_kind(df[c]):
+        if tgt in exp_types and exp_types[tgt] and exp_types[tgt] != type_kind(df[c]) \
+                and not (exp_types[tgt] == "number" and was_number(df[c])):   # baştaki sıfır korunuyor: veri değişmedi
             type_changes.append((tgt, exp_types[tgt], type_kind(df[c])))
     present = [c for c in incoming if c in exp_names]
     order_changed = present != [c for c in exp_names if c in present]

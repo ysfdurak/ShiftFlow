@@ -45,6 +45,7 @@ from . import dialogs as dlg
 from .common import DataTable, ask, busy, fmt_n, info, show_error
 from ..engine import mailer
 from ..engine.recovery import Recovery
+from ..engine.session import READING_SWITCH, reading_lines
 from ..engine.archive import Archive
 from ..engine.autorun import ReportBuilder, mail_draft
 from ..engine.excel_live import default_provider
@@ -166,6 +167,8 @@ class MainWindow(QMainWindow):
         self.update_bar = guncelleme.Serit()
         self.updates = guncelleme.Guncelleme(self.update_bar, self.settings)  # açılışta app.py başlatır
         v.addWidget(self.update_bar)
+        self.reading_bar = guncelleme.Serit()  # eski okumalı akış (Session.dropped_zeros)
+        v.addWidget(self.reading_bar)
         self.title = QLabel()
         self.title.setObjectName("datasetTitle")
         v.addWidget(self.title)
@@ -620,6 +623,25 @@ class MainWindow(QMainWindow):
         self.refresh_steps()
         self.refresh_view()
         self._update_actions()
+        self._reading_notice()
+
+    def _reading_notice(self):
+        note = self.session.reading_note()
+        if note:
+            self.reading_bar.goster(note, (READING_SWITCH, self.switch_reading))
+        else:
+            self.reading_bar.hide()
+
+    def switch_reading(self):
+        """Eski okumalı akışı yeni okumaya geçirir: önce ne değişeceği gösterilir; Geri al ile döner."""
+        with busy():
+            lines = reading_lines(self.session.preview_reading())
+        text = "Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.\n\n" + "\n".join(lines[:20]) \
+            + ("\n…" if len(lines) > 20 else "") + "\n\nAkış geçirilsin mi? Geri al ile dönülür."
+        if ask(self, text, READING_SWITCH):
+            self._apply(self.session.update_reading)
+        else:
+            self._reading_notice()
 
     def refresh_steps(self):
         self.step_list.blockSignals(True)
@@ -1718,7 +1740,7 @@ class MainWindow(QMainWindow):
             self._apply(lambda: self.session.link_report(source, d.id))
 
     def define_from_source(self, source):
-        df = self.session.data.get(source)
+        df = self.session.read_frame(source) if source in self.session.data else None
         if df is None:
             info(self, "Bu kaynağın verisi yüklü değil; önce veriyi yükleyin.")
             return
@@ -1795,7 +1817,7 @@ class MainWindow(QMainWindow):
             self.refresh_all()
 
     def save_as_reference(self, source):
-        df = self.session.data.get(source)
+        df = self.session.read_frame(source) if source in self.session.data else None
         if df is None or self.library is None:
             return
         name = ask_text(self, "Referans tablo olarak kaydet", "Referans tablonun adı:", source)

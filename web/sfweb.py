@@ -32,6 +32,7 @@ from shiftflow.ui import dil
 from shiftflow.engine import io as sio
 from shiftflow.engine.io import screen_date
 from shiftflow.engine.session import data_period
+from shiftflow.engine.session import reading_lines  # noqa: E402
 from shiftflow.engine.values import en_number, type_kind
 
 WORK_DIR = os.environ.get("SFWEB_DIR", "/tmp/sfweb")
@@ -261,17 +262,17 @@ def _text_row_count(path):
     return sum(1 for line in data.split(b"\n") if line.strip()) - 1   # başlık
 
 
-def _read_upload(path, sheet):
+def _read_upload(path, sheet, expected=None):
     """Yüklenen dosyayı okur. Excel'de üstteki rapor başlığı satırları atlanır (M7)."""
     if os.path.splitext(path)[1].lower() in sio.EXCEL_EXT:
         n = sio.excel_row_count(path, sheet) - 1     # başlık
         if n > MAX_UPLOAD_ROWS + 50:                 # üstteki rapor başlığı satırları (M7) da sayılır; sınıra yakını aşağıdaki denetim bilir
             _check_rows(n)
-        df = sio.read_source(path, sheet)     # masaüstüyle aynı yol: başlık satırı kendiliğinden bulunur
+        df = sio.read_source(path, sheet, expected=expected)     # masaüstüyle aynı yol: başlık satırı kendiliğinden bulunur
     else:
         # Sınır çözümlemeden ÖNCE: 25 MB'lık CSV reddedilene kadar sayfayı 10-13 sn donduruyordu (22 Aralık 2026)
         _check_rows(_text_row_count(path))
-        df = sio.read_source(path, sheet)
+        df = sio.read_source(path, sheet, expected=expected)
     if len(df) == 0:
         # Yalnız başlık satırı olan dosya sessizce "0 satır ✓" yükleniyordu (M5): kaynak adımı uyarır.
         df.attrs["read_warnings"] = list(df.attrs.get("read_warnings", [])) + [
@@ -315,7 +316,7 @@ _SAMPLE_SOURCES = ("Vardiya verisi", "Personel listesi")
 
 def bind_file(a):
     """Yüklenen akıştaki bir kaynağa dosya bağlar."""
-    df = _read_upload(a["path"], a.get("sheet"))
+    df = _read_upload(a["path"], a.get("sheet"), _session.workflow.sources[a["source"]].incoming_columns() if a["source"] in _session.workflow.sources else None)
     _session.bind_source(a["source"], df)
     _sample_bound.discard(a["source"])
     return {"notes": _read_notes(df)}
@@ -410,6 +411,8 @@ def state(a):
     names = list(s.workflow.datasets)
     out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None,
            "unbound": s.unbound_sources(),
+           # Eski okumalı akış: yeni okumayla farkı söyleyen satır (masaüstündeki şeridin aynısı)
+           "reading_note": s.reading_note(),
            # Örnek verinin vardiya günü baştan yazılır (önceden ilk tıklamaya kadar boştu: M52).
            "sample_day": _day_label(_day) if _sample_main() in _sample_bound else None,
            "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources],
@@ -603,6 +606,15 @@ def ignore_variants(a):
     return {}
 
 
+def preview_reading(_=None):
+    return {"lines": reading_lines(_session.preview_reading())}
+
+
+def update_reading(_=None):
+    _session.update_reading()
+    return {}
+
+
 def undo(_=None):
     _session.undo()
     return {}
@@ -697,7 +709,7 @@ COMMANDS = {f.__name__: f for f in (
     meta, reset, load_sample, load_file, load_workflow, bind_file, bind_sample, sheets, build_demo_flow, next_day,
     state, columns, add_step,
     edit_step, excel_template, set_period, add_derived, delete_step, move_step, toggle_step, delete_dataset, fix_variants,
-    ignore_variants, drop_totals, fill_merged, suggest, apply_suggestion, undo, redo, step_params, export, workflow_json)}
+    ignore_variants, drop_totals, fill_merged, suggest, apply_suggestion, preview_reading, update_reading, undo, redo, step_params, export, workflow_json)}
 
 
 def dispatch(name: str, args_json: str = "null") -> str:

@@ -23,9 +23,10 @@ from datetime import datetime
 
 from . import operations
 from .errors import WorkflowError
+from .values import READING
 
 FORMAT_ID = "shiftflow-workflow"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def new_id() -> str:
@@ -86,6 +87,8 @@ class Workflow:
     # Kullanılan rapor tanımlarının kopyası: iş akışı başka bilgisayara
     # taşındığında tanımlar da gelsin diye. {rapor_id: tanım sözlüğü}
     reports: dict = field(default_factory=dict)
+    # Okuma sürümü (values.READING): dosyada yazmıyorsa akış eskidir ve 1 ile koşar
+    reading: int = READING
 
     # ------------------------------------------------------------ sorgular
     def dataset(self, name: str) -> Dataset:
@@ -149,10 +152,16 @@ class Workflow:
         return name
 
     # ------------------------------------------------------------ JSON
+    def schema_version(self) -> int:
+        """Baştaki sıfırı koruyan sütunu olan akış 4 yazar: 3.16.0 ve öncesi açarsa sıfırları atıp farklı sonuç vereceğine "daha yeni bir
+        sürümle kaydedilmiş" der. Ötekiler 3 yazar ve eski programda da aynı sonucu verir."""
+        return SCHEMA_VERSION if self.reading >= 2 and any(c.get("zero") for s in self.sources.values() for c in s.expected_columns) else 3
+
     def to_dict(self) -> dict:
         return {
             "format": FORMAT_ID,
-            "schema_version": SCHEMA_VERSION,
+            "schema_version": self.schema_version(),
+            "reading": self.reading,
             "name": self.name,
             "saved_at": datetime.now().isoformat(timespec="seconds"),
             "sources": [asdict(s) for s in self.sources.values()],
@@ -183,7 +192,7 @@ class Workflow:
             )
         data = migrate(data)
         try:
-            wf = cls(name=data.get("name", "İş akışı"))
+            wf = cls(name=data.get("name", "İş akışı"), reading=int(data.get("reading") or 1))
             for s in data.get("sources", []):
                 wf.sources[s["name"]] = SourceSpec(**s)
             for d in data.get("datasets", []):
@@ -197,7 +206,7 @@ class Workflow:
             wf.outputs = list(data.get("outputs", []))
             wf.run_settings = dict(data.get("run_settings", {}))
             wf.reports = dict(data.get("reports", {}))
-        except (KeyError, TypeError) as exc:
+        except (KeyError, TypeError, ValueError) as exc:
             raise WorkflowError("İş akışı dosyası eksik veya bozuk.", detail=str(exc)) from exc
         wf.validate()
         return wf
@@ -254,7 +263,15 @@ def _v2_to_v3(data: dict) -> dict:
     return data
 
 
-MIGRATIONS: dict[int, callable] = {1: _v1_to_v2, 2: _v2_to_v3}
+def _v3_to_v4(data: dict) -> dict:
+    """Sürüm 4: okuma sürümü. Yazmayan akış birinci okumayla kaydedilmiştir."""
+    data = copy.deepcopy(data)
+    data.setdefault("reading", 1)
+    data["schema_version"] = 4
+    return data
+
+
+MIGRATIONS: dict[int, callable] = {1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4}
 
 
 def migrate(data: dict) -> dict:
