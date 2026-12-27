@@ -261,17 +261,17 @@ def _text_row_count(path):
     return sum(1 for line in data.split(b"\n") if line.strip()) - 1   # başlık
 
 
-def _read_upload(path, sheet):
+def _read_upload(path, sheet, expected=None):
     """Yüklenen dosyayı okur. Excel'de üstteki rapor başlığı satırları atlanır (M7)."""
     if os.path.splitext(path)[1].lower() in sio.EXCEL_EXT:
         n = sio.excel_row_count(path, sheet) - 1     # başlık
         if n > MAX_UPLOAD_ROWS + 50:                 # üstteki rapor başlığı satırları (M7) da sayılır; sınıra yakını aşağıdaki denetim bilir
             _check_rows(n)
-        df = sio.read_source(path, sheet)     # masaüstüyle aynı yol: başlık satırı kendiliğinden bulunur
+        df = sio.read_source(path, sheet, expected=expected)     # masaüstüyle aynı yol: başlık satırı kendiliğinden bulunur
     else:
         # Sınır çözümlemeden ÖNCE: 25 MB'lık CSV reddedilene kadar sayfayı 10-13 sn donduruyordu (22 Aralık 2026)
         _check_rows(_text_row_count(path))
-        df = sio.read_source(path, sheet)
+        df = sio.read_source(path, sheet, expected=expected)
     if len(df) == 0:
         # Yalnız başlık satırı olan dosya sessizce "0 satır ✓" yükleniyordu (M5): kaynak adımı uyarır.
         df.attrs["read_warnings"] = list(df.attrs.get("read_warnings", [])) + [
@@ -315,7 +315,7 @@ _SAMPLE_SOURCES = ("Vardiya verisi", "Personel listesi")
 
 def bind_file(a):
     """Yüklenen akıştaki bir kaynağa dosya bağlar."""
-    df = _read_upload(a["path"], a.get("sheet"))
+    df = _read_upload(a["path"], a.get("sheet"), _session.workflow.sources[a["source"]].incoming_columns() if a["source"] in _session.workflow.sources else None)
     _session.bind_source(a["source"], df)
     _sample_bound.discard(a["source"])
     return {"notes": _read_notes(df)}

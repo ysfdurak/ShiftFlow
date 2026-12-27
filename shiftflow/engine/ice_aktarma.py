@@ -17,6 +17,9 @@
 #   (q) başlık yapılan satır baslik_hucreleri'nde döner; baslik_var=False: ilk satır veridir
 # 2.1.0 (27 Aralık 2026, ikinci denetim sonrası): (r) listede olmayanı kapatan akış okuyucuya güvenmez: kapanacaklar() önce gösterilir,
 #   onaysız hiçbiri kapanmaz  (s) tırnağın yuttuğu dar ve kısa satır, boş hücreye denk gelen fazla ayraç söylenir
+# 2.2.0 (27 Aralık 2026, yarış sonrası): (t) tırnağın yuttuğu satır sayısı söylenir (yutulan)  (u) satır sonunda açılan tırnak da
+#   yakalanır (ham hücreye bakılır)  (v) ayraç, seçilen tablonun tam başlığında hiç geçmeyen adayla belirsiz sayılmaz
+#   (y) dar tablonun üstündeki bilgi satırı ("Şirket;1000") başlık yapılmaz
 import csv
 import io
 import itertools
@@ -25,7 +28,7 @@ import re
 import unicodedata
 from decimal import Decimal
 
-SURUM = '2.1.0'
+SURUM = '2.2.0'
 SINIRLAR = {'bayt': 50 * 1024 * 1024, 'satir': 100000, 'hucre': 32767}
 
 # Metinler kipsizdir (okuyana seslenmez): her projede aynen gösterilebilir, kopyada elle değişiklik gerekmez.
@@ -285,7 +288,14 @@ def _ayrac_iyi(x, y):
 
 
 def _ayrac_yakin(o, en):
-    return not (en['tam'] and not o['tam']) and 2 * _ayrac_puan(o, en) >= _ayrac_puan(en, o)
+    return not (en['tam'] and not o['tam']) and 2 * _ayrac_puan(o, en) >= _ayrac_puan(en, o) and not _baslikta_yok(o, en)
+
+
+def _baslikta_yok(o, en):
+    # Öteki ayraç yalnız veri hücrelerinin içinde ("No: 5, Kat 2, Kadıköy") geçiyorsa rakip değildir (açıklaması ice-aktarma.mjs'te)
+    b = en['dolu'][en['ust']]
+    return (en['genislik'] >= 3 and en['uyan'] * 5 >= en['govde'] * 4 and _son_dolu(b) == en['genislik']
+            and all(not _bos_mu(h) and o['ayrac'] not in h and sayi_coz(h)['durum'] == 'gecersiz' for h in b[:en['genislik']]))
 
 
 def ayrac_sec(metin):
@@ -439,8 +449,9 @@ def _ilk_sutun_izi(satirlar, veri):
 
 
 def _satir_yuttu_mu(r, genislik, ayrac, turler, iz):
-    """Çok satırlı hücre sonraki tablo satırını yutmuş mu (kural ve gerekçe ice-aktarma.mjs satirYuttuMu)."""
+    """Çok satırlı hücrenin yuttuğu tablo satırı sayısı, yoksa 0 (kural ve gerekçe ice-aktarma.mjs satirYuttuMu)."""
     degerler, kalip = iz
+    say = 0
     for j, h in enumerate(r):
         if not _COK_SATIR.search(h):
             continue
@@ -458,8 +469,24 @@ def _satir_yuttu_mu(r, genislik, ayrac, turler, iz):
             sayili = uyan and any(s and s[0] != 'metin' and _hucre_turu(x) == s[0] for x, s in zip(hucre, turler))
             kanit = (tam_ilk and genislik >= 3 and len(oz) == genislik) or (uyan and j < genislik - 1 and (genislik >= 3 or sayili)) or (ilk != '' and ((uyan and ilk in degerler) or ((tam_ilk or len(oz) > 1) and _kalip(ilk) == kalip)))
             if kanit and not any(s and (t := _hucre_turu(x)) and s[0] != t for x, s in zip(hucre[:genislik], turler)):
-                return True
-    return False
+                say += 1
+    return say
+
+
+def _yutulan_say(r, genislik, ayrac):
+    """Alınmayan satırın çok satırlı hücrelerinde kalan dosya satırı sayısı (kural ice-aktarma.mjs yutulanSay)."""
+    say = 0
+    for j, h in enumerate(r):
+        if ayrac is None or not _COK_SATIR.search(h):
+            continue
+        parca = _SATIR_SONU.split(h)
+        tam_ilk = j + len(parca[0].split(ayrac)) >= genislik
+        for n, p in enumerate(parca[1:], 1):
+            oz = p.split(ayrac)
+            hucre = oz + r[j + 1:] if n == len(parca) - 1 else oz
+            if any(not _bos_mu(x) for x in hucre) and (tam_ilk and (len(hucre) > 1 or genislik == 1) or len(oz) > 1 and len(oz) * 2 >= genislik):
+                say += 1
+    return say
 
 
 def _satir_yutmus(r, genislik, ayrac):
@@ -467,11 +494,13 @@ def _satir_yutmus(r, genislik, ayrac):
     return ayrac is not None and any(_COK_SATIR.search(h) and len(r) + len(h.split(ayrac)) - 1 >= genislik for h in r)
 
 
-def alan_sayisi_denetle(satirlar, baslik_indeksi=0, ayrac=None):
+def alan_sayisi_denetle(satirlar, baslik_indeksi=0, ayrac=None, ham=None):
     """Alan sayısı denetimi (K4) → {'genislik', 'atlananlar': [{'satir', 'neden', 'alan', 'beklenen', 'hucreler'}],
     'doldurulanlar': [satir], 'onay_gerekir', 'uyarilar'}. Fazla alanlı ve ortadan alanı düşmüş satır atlanır; sonda eksik alan
     boş hücredir (çağıran doldurur); çoğu kısaysa onay_gerekir; çoğu fazla alanlıysa IceAktarmaHatasi('baslik-uyusmuyor').
-    baslik_indeksi -1: başlık yok. Kurallar ve gerekçe ice-aktarma.mjs alanSayisiDenetle'de."""
+    baslik_indeksi -1: başlık yok. ham: hücreleri kırpılmış satirlar'ın kırpılmamış hali (hücre başındaki satır sonu orada görünür).
+    Kurallar ve gerekçe ice-aktarma.mjs alanSayisiDenetle'de."""
+    ham = satirlar if ham is None else ham
     bas = satirlar[baslik_indeksi] if 0 <= baslik_indeksi < len(satirlar) else []
     b_son, h_son = _son_dolu(bas), len(bas)
     veri = [(i, _son_dolu(satirlar[i]), len(satirlar[i])) for i in range(baslik_indeksi + 1, len(satirlar))]
@@ -484,7 +513,7 @@ def alan_sayisi_denetle(satirlar, baslik_indeksi=0, ayrac=None):
             if sum(1 for v in veri if v[2] >= g) * 2 > len(veri) and any(g <= v[1] <= h_son for v in veri):
                 genislik = g
                 break
-    atlananlar, doldurulanlar, kayma, yutan, fazla, eksik, turler, iz = [], [], [], [], 0, 0, None, None
+    atlananlar, doldurulanlar, kayma, yutan, yutulanlar, fazla, eksik, turler, iz = [], [], [], [], [], 0, 0, None, None
     # Olağan uzunluk: başlık kadar; satırların çoğu daha uzunsa (her satırın sonunda ayraç) o uzunluk
     olagan = max(genislik, h_son)
     uzun = [v[2] for v in veri if v[2] > olagan]
@@ -512,14 +541,18 @@ def alan_sayisi_denetle(satirlar, baslik_indeksi=0, ayrac=None):
                 kayma.append(i + 1)
     if ayrac is not None:
         atla = {a['satir'] - 1 for a in atlananlar}
+        for a in atlananlar:
+            if n := _yutulan_say(ham[a['satir'] - 1], genislik, ayrac):
+                a['yutulan'] = n
         for i, _, _ in veri:
-            if i in atla or not any('\n' in h or '\r' in h for h in satirlar[i]):
+            if i in atla or not any('\n' in h or '\r' in h for h in ham[i]):
                 continue
             if turler is None:
                 turler = _sutun_turleri(satirlar, veri, genislik)
             iz = iz or _ilk_sutun_izi(satirlar, veri)
-            if _satir_yuttu_mu(satirlar[i], genislik, ayrac, turler, iz):
+            if n := _satir_yuttu_mu(ham[i], genislik, ayrac, turler, iz):
                 yutan.append(i + 1)
+                yutulanlar.append(n)
     uyarilar, kisa = [], eksik + len(doldurulanlar)
     onay = kisa * 2 > len(veri)
     ek = {'beklenen': genislik, 'veri': len(veri)}
@@ -527,7 +560,8 @@ def alan_sayisi_denetle(satirlar, baslik_indeksi=0, ayrac=None):
         bulunan = _en_sik(x['alan'] for x in atlananlar if x['neden'] == 'alan-fazla')
         raise IceAktarmaHatasi('baslik-uyusmuyor', {**ek, 'bulunan': bulunan, 'sayi': fazla, 'yon': 'fazla'})
     if atlananlar:
-        uyarilar.append({'kod': 'alan-sayisi', 'sayi': len(atlananlar), 'fazla': fazla, 'eksik': eksik, 'ilk': atlananlar[0]['satir'], **ek})
+        uyarilar.append({'kod': 'alan-sayisi', 'sayi': len(atlananlar), 'fazla': fazla, 'eksik': eksik, 'ilk': atlananlar[0]['satir'], **ek,
+                         **({'yutulan': y} if (y := sum(a.get('yutulan', 0) for a in atlananlar)) else {})})
     if doldurulanlar:
         uyarilar.append({'kod': 'alan-dolduruldu', 'sayi': len(doldurulanlar), 'ilk': doldurulanlar[0], **ek})
     if onay:
@@ -535,7 +569,7 @@ def alan_sayisi_denetle(satirlar, baslik_indeksi=0, ayrac=None):
     if kayma:
         uyarilar.append({'kod': 'kayma-supheli', 'sayi': len(kayma), 'ilk': kayma[0], **ek, 'satirlar': kayma})
     if yutan:
-        uyarilar.append({'kod': 'cok-satirli-hucre', 'sayi': len(yutan), 'ilk': yutan[0], 'satirlar': yutan})
+        uyarilar.append({'kod': 'cok-satirli-hucre', 'sayi': len(yutan), 'ilk': yutan[0], 'satirlar': yutan, 'yutulan': sum(yutulanlar), 'yutulanlar': yutulanlar})
     return {'genislik': genislik, 'atlananlar': atlananlar, 'doldurulanlar': doldurulanlar, 'onay_gerekir': onay, 'uyarilar': uyarilar}
 
 
@@ -661,8 +695,42 @@ def baslik_satiri_bul(satirlar, alanlar=None):
     for i, r in enumerate(bak):
         d = dolu(r)
         if d and len(d) * 5 >= en_genis * 3 and any(sayi_coz(h)['durum'] == 'gecersiz' for h in d):
-            return _ustte_baslik(bak, i)
+            return _dar_baslik(bak, _altta_baslik(bak, _ustte_baslik(bak, i)))
     return next((i for i, r in enumerate(bak) if dolu(r)), -1)
+
+
+def _sutun_kaniti(tur, i, c):
+    # c sütunu: i. satırda metin, altında hep aynı türde (sayı, tarih, saat) en az iki hücre
+    t = [r[c] for r in tur[i + 1:] if len(r) > c and r[c]]
+    return len(tur[i]) > c and tur[i][c] == 'metin' and len(t) > 1 and t[0] != 'metin' and all(x == t[0] for x in t)
+
+
+def _dar_baslik(bak, i):
+    # Adsız sütunlu başlığın ("Kod;" altında "C;1") yerine ilk veri satırı başlık yapılmasın (kural ve gerekçe ice-aktarma.mjs darBaslik)
+    ust = [k for k in range(i) if _son_dolu(bak[k])]
+    if not ust or all(len(bak[k]) < len(bak[i]) for k in ust) or len(ust) < i - ust[0]:
+        return i
+    tur = [[_hucre_turu(h) for h in r] for r in bak]
+    return i if any(_sutun_kaniti(tur, i, c) for c in range(len(bak[i]))) else ust[0]
+
+
+def _altta_baslik(bak, i):
+    # Dar tabloda üstteki "Şirket;1000" bilgi satırı başlık sanılmasın (kural ve gerekçe ice-aktarma.mjs alttaBaslik)
+    dolu = [_son_dolu(r) for r in bak]
+    en = _en_sik([w for w in dolu if w])
+    if en < 2:
+        return i
+    tur = [[_hucre_turu(h) for h in r[:en]] for r in bak]
+
+    def metin(j):
+        return dolu[j] >= en and all(t == 'metin' for t in tur[j])
+    k = i if metin(i) else next((j for j in range(i + 1, len(bak)) if metin(j)), i)
+    for c in range(en) if k > i else ():
+        if _sutun_kaniti(tur, k, c):
+            t = next(r[c] for r in tur[k + 1:] if len(r) > c and r[c])
+            if not any(len(r) > c and r[c] == t for r in tur[i:k]):
+                return k
+    return i
 
 
 def _ustte_baslik(bak, i):
@@ -868,7 +936,7 @@ def uyari_metni(u, dil='tr'):
 
     def ad(a):
         return ('tab' if en else 'sekme') if a == '\t' else f'"{a}"'
-    kod = u['kod']
+    kod, y = u['kod'], u.get('yutulan', 0)
     if kod == 'ayrac-belirsiz':
         return (f"The delimiter {ad(u['ayrac'])} was chosen, but {ad(u['diger'])} also splits the file consistently; if "
                 "the columns look wrong, the delimiter must be chosen by hand."
@@ -878,11 +946,13 @@ def uyari_metni(u, dil='tr'):
     if kod == 'alan-sayisi':
         return (f"{u['sayi']} row(s) were not imported because their number of fields does not match the header (header: "
                 f"{u['beklenen']} fields; too many in {u['fazla']}, missing in {u['eksik']}); first one: row {u['ilk']}. "
-                "Totals may be incomplete."
+                + (f"A misplaced quotation mark left {y} more row(s) inside these cells; {u['sayi'] + y} rows are missing in total. " if y else '')
+                + "Totals may be incomplete."
                 if en else
                 f"{u['sayi']} satırın alan sayısı başlıkla tutmuyor (başlıkta {u['beklenen']} alan; {u['fazla']} satırda "
-                f"fazla, {u['eksik']} satırda eksik); ilk örnek: satır {u['ilk']}. Bu satırlar alınmadı: toplamlar eksik "
-                "olabilir.")
+                f"fazla, {u['eksik']} satırda eksik); ilk örnek: satır {u['ilk']}. "
+                + (f"Yanlış yerdeki tırnak yüzünden {y} satır daha bu hücrelerin içinde kaldı; alınmayan toplam {u['sayi'] + y} satır. " if y else '')
+                + "Bu satırlar alınmadı: toplamlar eksik olabilir.")
     if kod == 'alan-dolduruldu':
         return (f"Fields were missing at the end of {u['sayi']} row(s); they were read as empty cells (header: "
                 f"{u['beklenen']} fields; first one: row {u['ilk']}). These rows must be checked in the preview."
@@ -915,10 +985,10 @@ def uyari_metni(u, dil='tr'):
                 f"{u['sayi']} yerde ters bölüyle yazılmış ayraç hücrenin içinde sayıldı.")
     if kod == 'cok-satirli-hucre':
         return (f"In {u['sayi']} row(s) a cell spans several lines that look like table rows (first one: row {u['ilk']}); a "
-                "misplaced quotation mark may have swallowed rows. The number of rows must be compared with the source."
+                f"misplaced quotation mark may have swallowed {y} row(s). The number of rows must be compared with the source."
                 if en else
                 f"{u['sayi']} satırda bir hücre birden çok satıra yayılıyor ve içindekiler tablo satırına benziyor (ilk örnek: "
-                f"satır {u['ilk']}); yanlış yerdeki bir tırnak satırları yutmuş olabilir, satır sayısı kaynakla "
+                f"satır {u['ilk']}); yanlış yerdeki bir tırnak {y} satırı yutmuş olabilir, satır sayısı kaynakla "
                 "karşılaştırılmalı.")
     if kod == 'kayma-supheli':
         return (f"{u['sayi']} row(s) may contain an extra field, so their columns may have shifted (header: {u['beklenen']} "
@@ -1038,7 +1108,7 @@ def tablo_oku(girdi, ayrac=None, alanlar=None, baslik_satiri=None, en_cok_satir=
         govde.pop()
     if len(govde) > en_cok_satir:
         raise IceAktarmaHatasi('satir-siniri', {'sinir': en_cok_satir, 'bulunan': len(govde)})
-    denetim = alan_sayisi_denetle(govde, -1, ayrac) if basliksiz else alan_sayisi_denetle([bas, *govde], 0, ayrac)
+    denetim = alan_sayisi_denetle(govde, -1, ayrac, ham[ilk_veri:]) if basliksiz else alan_sayisi_denetle([bas, *govde], 0, ayrac, ham[bi:])
     genislik = denetim['genislik']
     kaydir = ilk_veri + (0 if basliksiz else -1)   # denetimin satır numarası + kaydir = Excel satırı
     tutmayan = {a['satir'] + kaydir: a for a in denetim['atlananlar']}
@@ -1068,7 +1138,8 @@ def tablo_oku(girdi, ayrac=None, alanlar=None, baslik_satiri=None, en_cok_satir=
             continue
         t = tutmayan.get(satir)
         if t:
-            sonuc['atlananlar'].append({'satir': satir, 'neden': t['neden'], 'alan': t['alan'], 'beklenen': t['beklenen'], 'hucreler': r})
+            sonuc['atlananlar'].append({'satir': satir, 'neden': t['neden'], 'alan': t['alan'], 'beklenen': t['beklenen'], 'hucreler': r,
+                                        **({'yutulan': t['yutulan']} if 'yutulan' in t else {})})
             continue
         uzun = next((i for i, h in enumerate(hucreler) if len(h) > en_uzun_hucre), -1)
         if uzun >= 0:
@@ -1083,11 +1154,21 @@ def tablo_oku(girdi, ayrac=None, alanlar=None, baslik_satiri=None, en_cok_satir=
         sonuc['satirlar'].append({'satir': satir, 'hucreler': hucreler, 'kayit': kayit} if esle else {'satir': satir, 'hucreler': hucreler})
     if any('satirlar' in u for u in uyarilar):   # başka nedenle atlanan satır yalnız o nedenle sayılır
         atlanan = {a['satir'] for a in sonuc['atlananlar']}
-        yeni = [{**u, 'satirlar': [n for n in u['satirlar'] if n not in atlanan]} if 'satirlar' in u else u for u in uyarilar]
+
+        def suz(u):
+            kal = [i for i, n in enumerate(u['satirlar']) if n not in atlanan]
+            u = {**u, 'satirlar': [u['satirlar'][i] for i in kal]}
+            if 'yutulanlar' in u:
+                y = [u['yutulanlar'][i] for i in kal]
+                u.update(yutulan=sum(y), yutulanlar=y)
+            return u
+        yeni = [suz(u) if 'satirlar' in u else u for u in uyarilar]
         uyarilar = [{**u, 'sayi': len(u['satirlar']), 'ilk': u['satirlar'][0]} if 'satirlar' in u else u for u in yeni if u.get('satirlar', 1)]
     dolan = sonuc['doldurulanlar']   # başka nedenle atlanan (örnek satır, uzun hücre) dolduruldu sayılmaz
     sonuc['uyarilar'] = [{**u, 'sayi': len(dolan), 'ilk': dolan[0]} if u['kod'] == 'alan-dolduruldu' else u
                          for u in uyarilar if u['kod'] != 'alan-dolduruldu' or dolan]
     sonuc['ozet'] = {'veri': len(govde), 'okunan': len(sonuc['satirlar']), 'atlanan': len(sonuc['atlananlar']),
                      'doldurulan': len(dolan)}
+    if y := sum(u.get('yutulan', 0) for u in sonuc['uyarilar']):   # hücrelerin içinde kalan dosya satırı: 'veri' bunları içermez
+        sonuc['ozet']['yutulan'] = y
     return sonuc

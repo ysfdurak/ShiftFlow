@@ -384,6 +384,28 @@ def fold_pair(s: str) -> tuple[str, str]:
     return tr_lower(s), plain_lower(s)
 
 
+def fold_pairs(texts: list[str]) -> list[tuple[str, str]]:
+    """Metin listesinin fold_pair'leri. Metinler birleştirilip bir kez çevrilir: 100.000 kodda tek tek çevirmenin onda biri sürer."""
+    joined = "\x00".join(texts)
+    if "\ue003" not in joined:
+        tr = tr_lower(joined).split("\x00")
+        pl = joined.replace("İ", "\ue003").lower().replace("\ue003", "İ").split("\x00")
+        if len(tr) == len(pl) == len(texts):
+            return list(zip(tr, pl))
+    return [fold_pair(t) for t in texts]
+
+
+def _same_skeleton(texts: list[str], value: str) -> list[str]:
+    """`value` ile herhangi bir okumada eşit olabilecek metinler: I, İ, ı, i farkı ve büyüklük silinince aynı kalanlar."""
+    def bare(s):
+        return s.replace("I", "i").replace("İ", "i").replace("ı", "i").lower()
+    texts = [t for t in texts if len(t) == len(value)]
+    keys, v = bare("\x00".join(texts)).split("\x00"), bare(value)
+    if len(keys) != len(texts):
+        keys = [bare(t) for t in texts]
+    return [t for t, k in zip(texts, keys) if k == v]
+
+
 class FoldKeys:
     """Büyük/küçük harf duyarsız eşitlik (ortak kural K3 "Harf"): iki yazım Türkçe küçültmeyle YA DA düz küçültmeyle eşitse aynıdır.
     IST-01 = ist-01, ISI = ısı; KIL ile KİL ayrıdır. Harfler tek harfe indirilmez: indirilince 40 farklı kod çifti birleşmişti
@@ -396,20 +418,32 @@ class FoldKeys:
         self.pl: dict[str, list] = {}
         texts = [t for t in dict.fromkeys(texts) if isinstance(t, str)]
         self.exact = set(texts)
-        for t in texts:
-            if isinstance(t, str):
-                k = fold_pair(t)
-                if k[1] not in self.tr.setdefault(k[0], []):
-                    self.tr[k[0]].append(k[1])
-                    self.pl.setdefault(k[1], []).append(k[0])
+        self.simple = set()   # içinde I, İ, ı, i olmayanlar: iki okuma aynıdır, başka yazımla karışmaz
+        for k in fold_pairs(texts):
+            if "i" not in k[0] and "ı" not in k[0]:
+                self.simple.add(k[0])
+            elif k[1] not in self.tr.setdefault(k[0], []):
+                self.tr[k[0]].append(k[1])
+                self.pl.setdefault(k[1], []).append(k[0])
 
     def _turkish(self, k) -> bool:
         """Sütunda bu değerin yalnız Türkçe okumayla eşit olduğu başka bir yazım var mı (KIL için kıl)?"""
         return any(p != k[1] for p in self.tr.get(k[0], ()))
 
-    def matches(self, text: str) -> tuple[list, list]:
-        """(eşit yazımlar, belirsiz kaldığı için eşlenmeyenler); öğeler fold_pair, önce Türkçe okuma."""
-        k = fold_pair(text)
+    def certain(self, pair: tuple) -> bool | None:
+        """Hızlı yol: True yalnız kendi yazımı var, False hiç eşi yok, None ayrıntılı bakılmalı."""
+        if "i" not in pair[0] and "ı" not in pair[0]:
+            return pair[0] in self.simple
+        tr, pl = self.tr.get(pair[0]), self.pl.get(pair[1])
+        if tr is None and pl is None:
+            return False
+        return True if tr == [pair[1]] and pl == [pair[0]] else None
+
+    def matches(self, text: str, pair: tuple | None = None) -> tuple[list, list]:
+        """(eşit yazımlar, belirsiz kaldığı için eşlenmeyenler); öğeler fold_pair, önce Türkçe okuma. pair: hesaplanmış fold_pair."""
+        k = pair or fold_pair(text)
+        if "i" not in k[0] and "ı" not in k[0]:
+            return ([k] if k[0] in self.simple else []), []
         same, plain = [(k[0], p) for p in self.tr.get(k[0], ())], [(t, k[1]) for t in self.pl.get(k[1], ()) if t != k[0]]
         if self._turkish(k):
             return same, plain
@@ -419,8 +453,9 @@ class FoldKeys:
 
 def fold_equal(texts: pd.Series, value: str) -> pd.Series:
     """Metin serisinde `value` ile harf farkı gözetmeden eşit olanlar."""
-    hit = set(FoldKeys(texts).matches(value)[0])
-    ok = {t for t in texts.unique() if isinstance(t, str) and fold_pair(t) in hit}
+    near = _same_skeleton([t for t in texts.unique() if isinstance(t, str)], value)
+    hit = set(FoldKeys(near).matches(value)[0])
+    ok = {t for t in near if fold_pair(t) in hit}
     return texts.isin(ok).astype(bool)
 
 
@@ -429,8 +464,8 @@ def fold_test(texts: pd.Series, value: str, test) -> pd.Series:
     göremediği bir değeri buluyorsa ("sinir" → SİNİR) sütun Türkçe yazılmıştır; düz okuma (SINIR) eklenmez."""
     v = fold_pair(value)
     tr, pl = set(), set()
-    for t in texts.unique():
-        x = fold_pair(t)
+    seen = texts.unique().tolist()
+    for t, x in zip(seen, fold_pairs(seen)):
         if test(x[0], v[0]):
             tr.add(t)
         if test(x[1], v[1]):
@@ -443,6 +478,25 @@ def fold_test(texts: pd.Series, value: str, test) -> pd.Series:
 
 def tr_title(s: str) -> str:
     return " ".join(tr_upper(w[:1]) + tr_lower(w[1:]) for w in s.split(" "))
+
+
+# Sayı gibi görünen kod: telefon ("0532 676 39 86"), barkod, stok kodu ("00123"), ülke kodlu telefon. Sayıya çevrilirse baştaki sıfır ya da
+# "+" sessizce gider; böyle tek değer varsa sütun metindir (ortak kural K3). "0", "0,5", "0.75" ve "+15" sayıdır.
+ZERO_CODE = re.compile(r"0[\d\s]*\d|\+(?:\s*\d){11,}")
+
+
+def _has_zero_code(txt: pd.Series) -> bool:
+    # Python re: pandas'ın hızlı eşleyicisi (pyarrow) \s ile bölünmez boşluğu tanımıyor, masaüstü ile tarayıcı ayrışırdı
+    return any(v[:1] in ("0", "+") and ZERO_CODE.fullmatch(v) for v in txt.tolist())
+
+
+def was_number(series: pd.Series) -> bool:
+    """Metin okunan sütun eskiden sayı mı okunuyordu: bütün dolu değerleri sayı yazımında, içlerinde boşluklu ya da "+"lı kod var."""
+    if pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series):
+        return False
+    vals = [v.strip() for v in series.dropna().unique() if isinstance(v, str) and v.strip()]
+    return any(ZERO_CODE.fullmatch(v) and not v.isdigit() for v in vals) and not any(re.fullmatch(r"0\d+", v) for v in vals) \
+        and all(_parse_number_text(v) is not None for v in vals)
 
 
 MOSTLY_DATES = 0.8  # dolu hücrelerin en az bu kadarı tarihse sütun tarih kalır, kalanlar bildirilir
@@ -526,7 +580,7 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
             if parsed is not None:
                 out[col] = parsed
                 continue
-        if sample.astype(str).str.strip().str.match(r"^0\d+$").any():
+        if _has_zero_code(stxt):
             continue
         # 16+ haneli tam sayılar (barkod, seri no, IBAN parçası) sayıya çevrilince
         # son haneleri yuvarlanır ve farklı kodlar aynı değere düşer: metin kalır.
@@ -537,7 +591,7 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
         if bad_sample and not sample.astype(str).str.strip().str.match(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}").all():
             continue  # açıkça metin sütunu; tamamını taramaya gerek yok
         txt = filled.astype(str).str.strip()
-        if txt.str.match(r"^0\d+$").any():
+        if _has_zero_code(txt):
             continue
         num, bad = to_number(filled, style) if not bad_sample else (None, 1)
         if bad == 0:
@@ -586,7 +640,9 @@ def normalize_key(series: pd.Series) -> pd.Series:
     vals = series.to_numpy(dtype=object)
     out = []
     for v in vals:
-        if v is None or v is pd.NA or (isinstance(v, float) and np.isnan(v)):
+        if type(v) is str:
+            out.append(v.strip() or None)
+        elif v is None or v is pd.NA or (isinstance(v, float) and np.isnan(v)):
             out.append(None)
         elif isinstance(v, (float, np.floating)) and float(v).is_integer():
             out.append(str(int(v)))
@@ -596,3 +652,21 @@ def normalize_key(series: pd.Series) -> pd.Series:
             s = str(v).strip()
             out.append(s if s else None)
     return pd.Series(out, index=series.index, dtype=object)
+
+
+def match_keys(left: pd.Series, right: pd.Series) -> tuple[pd.Series, pd.Series, bool]:
+    """İki tablonun anahtar sütunları, birbiriyle karşılaştırılacak hâlde: (sol, sağ, baştaki sıfır gözetilmedi mi).
+
+    Aynı telefonun boşlukları farklı yazılmış olabilir: "0532 676 39 86" = "0532 6763986" = "05326763986". Öteki sütun sayıysa
+    (baştaki sıfır orada zaten yok) boşluklu ya da "+"lı kod sıfırsız karşılaştırılır; çağıran bunu kullanıcıya söyler."""
+    out, zero = [], False
+    for s, other in ((left, right), (right, left)):
+        k = normalize_key(s)
+        if not pd.api.types.is_numeric_dtype(s):
+            codes = {v: re.sub(r"\s", "", v) for v in k.dropna().unique() if v[:1] in "0+" and not v.isdigit() and ZERO_CODE.fullmatch(v)}
+            if codes and pd.api.types.is_numeric_dtype(other):
+                codes, zero = {v: str(int(c)) for v, c in codes.items()}, True
+            if codes:
+                k = pd.Series([codes.get(v, v) for v in k], index=k.index, dtype=object)
+        out.append(k)
+    return out[0], out[1], zero

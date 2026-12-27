@@ -28,7 +28,8 @@ from .values import (
     parse_dates,
     FoldKeys,
     fold_equal,
-    fold_pair,
+    fold_pairs,
+    match_keys,
     fold_test,
     normalize_key,
     to_number,
@@ -116,6 +117,8 @@ NO_VALUE_OPS = {"empty", "not_empty"}
 
 def _text(series: pd.Series) -> pd.Series:
     def f(v):
+        if type(v) is str:
+            return v
         if v is None or v is pd.NA or (isinstance(v, float) and np.isnan(v)):
             return ""
         if isinstance(v, float) and v.is_integer():
@@ -151,7 +154,8 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
     if op == "in_list":
         wanted = {str(v) for v in (value or [])}
         keys = normalize_key(s).map(lambda k: EMPTY_LABEL if k is None else k)
-        return keys.isin(wanted)
+        m = keys.isin(wanted)
+        return m | normalize_key(to_number(s)[0]).isin(wanted) if col in df.attrs.get("was_number", ()) else m
     if value is None:
         value = ""
     sval = str(value)
@@ -190,6 +194,8 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
             # boşluk fark etmez ('A Blok ' = 'A Blok' = 'a blok'); çok gözlü tarama M21.
             t = _text(s).str.strip()
             m = fold_equal(t, sval.strip())
+            if num_val is not None and col in df.attrs.get("was_number", ()):   # eski akıştaki değer sıfırsız kaydedilmiş
+                m = m | to_number(s)[0].eq(num_val)
             return m if op == "eq" else ~m
         if num_val is None:
             raise TypeMismatchError(f"'{sval}' sayı değil; '{CONDITION_OPS[op]}' karşılaştırması için sayı girin.")
@@ -965,11 +971,14 @@ JOIN_TYPES = {
 MATCH_COL = "Eşleşme Durumu"
 
 
-def _key_frame(df, keys, side):
+ZERO_NOTE = "Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden karşılaştırıldı."
+
+
+def _key_frame(df, keys, side, other, other_keys):
     k = pd.DataFrame(index=df.index)
     empty = pd.Series(False, index=df.index)
-    for i, c in enumerate(keys):
-        nk = normalize_key(df[c])
+    for i, (c, o) in enumerate(zip(keys, other_keys)):
+        nk = match_keys(df[c], other[o])[0]
         empty |= nk.isna()
         k[f"__k{i}"] = nk
     # Boş anahtarlar hiçbir satırla eşleşmesin diye benzersiz değer verilir.
@@ -985,8 +994,8 @@ def join_diagnostics(left: pd.DataFrame, right: pd.DataFrame, p: dict, label: st
         raise ShiftFlowError("Her iki taraf için aynı sayıda anahtar sütun seçin.")
     _need(left, lk, label + " / sol")
     _need(right, rk, label + " / sağ")
-    lkf, l_empty = _key_frame(left, lk, "L")
-    rkf, r_empty = _key_frame(right, rk, "R")
+    lkf, l_empty = _key_frame(left, lk, "L", right, rk)
+    rkf, r_empty = _key_frame(right, rk, "R", left, lk)
     kcols = list(lkf.columns)
     l_tuple = lkf.apply(tuple, axis=1) if len(kcols) > 1 else lkf[kcols[0]]
     r_tuple = rkf.apply(tuple, axis=1) if len(kcols) > 1 else rkf[kcols[0]]
@@ -1055,8 +1064,8 @@ def _run_join(inputs, p, label):
     how = p.get("how", "left")
     rname = p.get("right_label") or "sağ"
     suffix = f" ({rname})"
-    lkf, _ = _key_frame(left, lk, "L")
-    rkf, _ = _key_frame(right, rk, "R")
+    lkf, _ = _key_frame(left, lk, "L", right, rk)
+    rkf, _ = _key_frame(right, rk, "R", left, lk)
     L = pd.concat([left.reset_index(drop=True), lkf.reset_index(drop=True)], axis=1)
     R = right.reset_index(drop=True).copy()
     same = [(a, b) for a, b in zip(lk, rk) if a == b]
@@ -1075,6 +1084,8 @@ def _run_join(inputs, p, label):
     r = OpResult(merged.reset_index(drop=True), stats={"join": d})
     r.messages.extend(diagnostics_text(d))
     r.messages.append(f"Sonuç: {_fmt_n(len(merged))} satır")
+    if any(match_keys(left[a], right[b])[2] for a, b in zip(lk, rk)):
+        r.messages.append(ZERO_NOTE)
     collided = [c for c in right.columns if c in left.columns and c not in rk]
     if collided:
         r.messages.append(f"Aynı isimli sütunlar sağ taraf için '{suffix.strip()}' ekiyle adlandırıldı: {', '.join(collided)}")
@@ -1460,9 +1471,9 @@ def _run_lookup(inputs, p, label):
         if n in df.columns and not p.get("replace", False):
             raise ShiftFlowError(f"'{n}' adlı sütun zaten var. Farklı bir ad verin veya 'üzerine yaz'ı seçin.")
     # Excel'deki DÜŞEYARA gibi büyük/küçük harf duyarsız, boşluklar kırpılmış; harf kuralı FoldKeys (K3)
-    lraw, rraw = [normalize_key(df[a]) for a, _ in keys], [normalize_key(table[b]) for _, b in keys]
-    rk = pd.Series([None if any(k is None for k in row) else tuple(tr_lower(k) for k in row) for row in zip(*rraw)],
-                   index=table.index, dtype=object)
+    lraw, rraw, zero = zip(*[match_keys(df[a], table[b]) for a, b in keys])
+    rtr = [[None if v is None else k[0] for v, k in zip(c, fold_pairs([v or "" for v in c]))] for c in rraw]
+    rk = pd.Series([None if None in row else row for row in zip(*rtr)], index=table.index, dtype=object)
     r = OpResult(df.copy())
     empty_r = rk.map(lambda k: k is None).astype(bool)
     rk2, tab = rk[~empty_r], table[~empty_r]
@@ -1482,20 +1493,42 @@ def _run_lookup(inputs, p, label):
                           "Excel'deki gibi ilk bulunan kullanıldı.")
     first = (~rk2.duplicated(keep="first")).astype(bool)
     pos_map = {k: i for i, k in enumerate(rk2[first])}
-    folds, memo, unclear = [FoldKeys(c[~empty_r]) for c in rraw], {}, []
+    folds, memo, unclear, folded = [FoldKeys(c[~empty_r]) for c in rraw], {}, [], {}
+    pairs, owned = [], []
+    for c in lraw:
+        vals = [v for v in c.unique() if v is not None]
+        pairs.append(dict(zip(vals, fold_pairs(vals))))
+        owned.append({k[0] for k in pairs[-1].values()})
 
     def place(row):
-        if any(k is None for k in row):
+        if None in row:
             return -1
-        parts = [f.matches(k) for f, k in zip(folds, row)]
+        own = [p[k] for p, k in zip(pairs, row)]
+        trs = tuple(k[0] for k in own)
+        sure = [f.certain(k) for f, k in zip(folds, own)]
+        if False in sure:
+            return -1
+        if None not in sure:   # karışabilecek başka yazım yok (kodların neredeyse hepsi)
+            return pos_map.get(trs, -1)
+        parts = [f.matches(k, p) for f, k, p in zip(folds, row, own)]
         hits = [pos_map[c] for c in product(*[dict.fromkeys(h[0] for h in same) for same, _ in parts]) if c in pos_map]
-        if hits and not all(k in f.exact for f, k in zip(folds, row)) and (len(hits) > 1 or any(no for _, no in parts)):
-            unclear.append(row)
+        if hits and trs not in pos_map:   # yalnız düz okumayla eşit: "ist-01" = "IST-01", "kil" = "KIL"
+            folded[row] = hits[0]
+        rival = {x[0] for same, no in parts for x in [*same[1:], *no]}
+        if hits and rival and not all(k in f.exact for f, k in zip(folds, row)) and not all(any(t in o for o in owned) for t in rival):
+            unclear.append(row)   # öteki anahtarın kendi yazımı da veride varsa (KIL ve KİL ikisi de) karışan bir şey yok
         return hits[0] if hits else -1
-    lrows = list(zip(*lraw))
-    for row in dict.fromkeys(lrows):
-        memo[row] = place(row)
-    pos = np.array([memo[row] for row in lrows], dtype=int)
+    if len(keys) == 1:   # tek anahtar: satır başına demet kurulmaz
+        sure, single = folds[0].certain, pos_map.get
+        for v, k in pairs[0].items():
+            c = sure(k)
+            memo[v] = single((k[0],), -1) if c else place((v,)) if c is None else -1
+        pos = np.array([memo.get(v, -1) for v in lraw[0]], dtype=int)
+    else:
+        lrows = list(zip(*lraw))
+        for row in dict.fromkeys(lrows):
+            memo[row] = place(row)
+        pos = np.array([memo[row] for row in lrows], dtype=int)
     found = pos >= 0
     missing_val = p.get("if_missing", "")
     for c, name in zip(cols, out_names):
@@ -1509,15 +1542,25 @@ def _run_lookup(inputs, p, label):
         elif pd.api.types.is_datetime64_any_dtype(tab[c["column"]]):
             res = pd.to_datetime(res, errors="coerce")
         r.df[name] = res.to_numpy()
+    # Türkçe eşi listede olan yazım kurala göre çözülmüştür (kil → KİL): not yeter. Aynı veride I'yı i yazan başka anahtar da varsa
+    # (ist-01 → IST-01) "kil" KIL'in küçüğü de olabilir: uyarı.
+    late = []
     if unclear:
         ex = ", ".join(" + ".join(row) for row in unclear[:3])
-        r.warnings.append(f"{_fmt_n(len(unclear))} anahtar arama tablosunda I/İ harfiyle ayrılan iki ayrı anahtara da uyuyor (örn. {ex}); "
+        (r.warnings if folded else late).append(f"{_fmt_n(len(unclear))} anahtar arama tablosunda I/İ harfiyle ayrılan iki ayrı anahtara da uyuyor (örn. {ex}); "
                           "Türkçe yazımla eşit olan kullanıldı.")
     n_miss = int((~found).sum())
     r.messages.append(f"{_fmt_n(int(found.sum()))} satır eşleşti, {_fmt_n(n_miss)} satır bulunamadı.")
+    r.messages += late
+    if folded:
+        names = tab.loc[first, [b for _, b in keys]].astype(str)
+        ex = ", ".join(f"{' + '.join(row)} = {' + '.join(x.strip() for x in names.iloc[i])}" for row, i in list(folded.items())[:3])
+        r.messages.append(f"{_fmt_n(len(folded))} anahtar yalnız I/i harf farkıyla eşleşti (örn. {ex}).")
+    if any(zero):
+        r.messages.append(ZERO_NOTE)
     if n_miss:
-        orig = df.loc[~found, keys[0][0]].dropna().astype(str).str.strip()
-        ex = ", ".join(list(dict.fromkeys(orig))[:5])
+        orig = pd.Series(df.loc[~found, keys[0][0]].dropna().unique()[:200]).astype(str).str.strip()
+        ex = ", ".join(list(dict.fromkeys(orig.tolist()))[:5])
         r.warnings.append(f"{_fmt_n(n_miss)} satırın karşılığı arama tablosunda yok" + (f" (örn. {ex})" if ex else "") + ".")
     if n_miss == len(df) and len(df):
         r.warnings.append("Hiçbir satır eşleşmedi; anahtar sütunları ve değer biçimlerini kontrol edin.")

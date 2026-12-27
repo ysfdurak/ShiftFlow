@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import FoldKeys, fold_equal, fold_pair, fold_test, parse_dates, plain_lower, to_number, tr_lower, tr_title, tr_upper
+from .values import FoldKeys, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, parse_dates, plain_lower, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -677,28 +677,23 @@ def _col(table, ref, tname, fname):
     return ref
 
 
-def _keys(series: pd.Series) -> pd.Series:
-    from .values import normalize_key
-    return normalize_key(series)
-
-
 def _hits(values, fold: FoldKeys) -> dict:
     """Aranan her değer → tabloda ona eşit yazımlar (K3); Türkçe okuma önce gelir."""
-    return {v: fold.matches(v)[0] for v in dict.fromkeys(values) if v is not None}
+    vals = [v for v in dict.fromkeys(values) if v is not None]
+    return {v: fold.matches(v, k)[0] for v, k in zip(vals, fold_pairs(vals))}
 
 
 def _lookup(ctx, value, table, tname, key_col, ret_col, fname, missing=None):
-    raw = _keys(table[key_col])
-    rk = raw.map(lambda k: fold_pair(k) if isinstance(k, str) else None)
+    raw, lk, zero = match_keys(table[key_col], ctx.series(value))
     valid = raw.notna().to_numpy()
-    rk = pd.Series(rk.to_numpy(dtype=object), index=raw.index, dtype=object)
-    tr = rk.map(lambda k: k[0] if k else None)
+    tr = pd.Series([None if v is None else k[0] for v, k in zip(raw, fold_pairs([v or "" for v in raw]))], index=raw.index, dtype=object)
+    if zero:
+        ctx.note(f"{fname}: "+"Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden karşılaştırıldı.")
     dup = int(tr[valid].duplicated().sum())
     if dup:
         ctx.note(f"{fname}: '{tname}' tablosunda '{key_col}' değerlerinden {dup} tanesi tekrar ediyor; ilk bulunan kullanıldı.")
     first = valid & ~tr.duplicated().to_numpy()
     mapping = dict(zip(tr[first].tolist(), table[ret_col].to_numpy()[first]))
-    lk = _keys(ctx.series(value))
     hits = {v: h[0][0] for v, h in _hits(lk, FoldKeys(raw[valid])).items() if h}
     vals = [mapping[hits[k]] if k in hits else None for k in lk]
     found = np.array([k in hits for k in lk], dtype=bool)
@@ -792,7 +787,8 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
         return pd.Series(out, index=ctx.index, dtype=float)
     key_cols = [c for c, _ in row_pairs]
     # Tablo yazıma göre gruplanır (Türkçe ve düz okuma); satırdaki değer ona eşit bütün yazımların sonucunu alır (K3)
-    raws = [_keys(t[c]) for c in key_cols]
+    matched = [match_keys(t[c], ctx.series(v)) for c, v in row_pairs]
+    raws, wanted = [m[0] for m in matched], [m[1] for m in matched]
     g = pd.DataFrame({f"k{i}": r.map(lambda k: "\u0001".join(fold_pair(k)) if isinstance(k, str) else None).to_numpy()
                       for i, r in enumerate(raws)})
     if vals is not None:
@@ -808,7 +804,6 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
         agg = g.groupby(kcols, dropna=True)["v"].mean()
         size = g.groupby(kcols, dropna=True)["v"].count().to_dict()
     mapping = agg.to_dict()
-    wanted = [_keys(ctx.series(v)) for _, v in row_pairs]
     hits = [_hits(w, FoldKeys(r)) for w, r in zip(wanted, raws)]
     default, memo = np.nan if how in ("mean", "max", "min") else 0.0, {}
 

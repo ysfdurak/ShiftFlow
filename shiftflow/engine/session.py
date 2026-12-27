@@ -27,7 +27,7 @@ from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
 from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
-from .values import to_number, type_kind
+from .values import to_number, type_kind, was_number
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
 CACHE_SIZE = 48
@@ -226,7 +226,17 @@ class Session:
         return sio.alias_headers(df, [c.get("name") for c in spec.expected_columns]) if spec is not None and df is not None else df
 
     def _set_data(self, name, df):
-        self.data[name] = self._aliased(name, df)
+        df = self._aliased(name, df)
+        spec = self.workflow.sources.get(name)
+        if spec is not None and df is not None:
+            # Akış kaydedilirken sayı okunan, şimdi baştaki sıfırı korunan sütunlar: kayıtlı filtre değeri ("5326763986") çalışmaya devam etsin
+            old = {c.get("name") for c in spec.expected_columns if c.get("type") == "number"}
+            cols = [c for c in df.columns if str(spec.column_map.get(c, c)) in old and was_number(df[c])]
+            if cols:
+                attrs = dict(df.attrs)
+                df = df.copy()
+                df.attrs = {**attrs, "was_number": [spec.column_map.get(c, c) for c in cols]}
+        self.data[name] = df
         self._token_seq += 1
         self._tokens[name] = self._token_seq
 

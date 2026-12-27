@@ -109,7 +109,15 @@ def test_eslestir_iki_anahtara_da_uyan_deger_soylenir():
     r = ops.get("lookup").run([pd.DataFrame({"Depo": ["kil", "KIL", "KİL", "raf"]}), tablo],
                               {"table": "t", "keys": [["Depo", "Depo"]], "columns": [{"column": "Sehir"}]}, "t")
     assert r.df["Sehir"].tolist() == ["b", "a", "b", "c"]
-    assert [w for w in r.warnings if "iki ayrı anahtara" in w] and "(örn. kil)" in r.warnings[0]
+    # Veride KIL'in kendi yazımı da var: "kil" ancak KİL'dir, uyarı gereksiz (yarışta sağlam dosyada 8 kez çıkmıştı)
+    assert r.warnings == [] and not [m for m in r.messages if "iki ayrı anahtara" in m]
+    # KIL veride yok: sonuç kuralla belli (kil = KİL) ama söylenir, not olarak
+    r = ops.get("lookup").run([pd.DataFrame({"Depo": ["kil", "raf"]}), tablo], {"table": "t", "keys": [["Depo", "Depo"]], "columns": [{"column": "Sehir"}]}, "t")
+    assert r.df["Sehir"].tolist() == ["b", "c"] and r.warnings == [] and [m for m in r.messages if "iki ayrı anahtara" in m and "(örn. kil)" in m]
+    # Aynı veride I'yı i yazan başka kod (ist-01) varsa "kil" KIL'in küçüğü de olabilir: uyarı
+    tablo.loc[3] = ["IST-01", "d"]
+    r = ops.get("lookup").run([pd.DataFrame({"Depo": ["kil", "ist-01"]}), tablo], {"table": "t", "keys": [["Depo", "Depo"]], "columns": [{"column": "Sehir"}]}, "t")
+    assert r.df["Sehir"].tolist() == ["b", "d"] and "(örn. kil)" in r.warnings[0]
 
 
 # ---------------------------------------------------------------- ikinci tur (K4): yarıdan çoğu bozuk, saklanan satırlar
@@ -142,3 +150,114 @@ def test_formul_ve_filtre_esitligi_ayni_kural():
     assert expression.evaluate('=[Kod]="IST-01"', df)[0].tolist() == [True, True, False]
     r = ops.get("filter").run([df], {"conditions": [{"column": "Kod", "op": "eq", "value": "ist-01"}]}, "f")
     assert len(r.df) == 2
+
+
+# ---------------------------------------------------------------- yarış sonrası: baştaki sıfır, başlık yeri, yutulan satır, uyarı azaltma
+
+@pytest.mark.parametrize("ham,metin", [
+    (["0532 6763986", "0212 555 12 34"], True), (["05326763986", "0"], True), (["00123", "45"], True), (["0 532 676 39 86"], True),
+    (["0532\u00a06763986"], True), (["+90 532 676 39 86"], True), (["+905326763986"], True), (["00"], True),
+    (["0", "5"], False), (["0,5", "12"], False), (["0.75", "0.5"], False), (["0,00", "1.250,00"], False), (["1 250", "980"], False), (["+15", "-3"], False), (["-0,5"], False)])
+def test_bastaki_sifir_korunur(ham, metin):
+    df = io.parse_text_table("Kod;Ad\n" + "".join(f"{v};x\n" for v in ham))
+    if metin:
+        assert df["Kod"].tolist() == ham
+    else:
+        assert pd.api.types.is_numeric_dtype(df["Kod"])
+
+
+def test_telefon_excelde_csvde_ve_ciktida_aynidir(tmp_path):
+    tel = ["0532 676 39 86", "0216 555 10 20"]
+    pd.DataFrame({"Tel": tel, "Tutar": [1, 2]}).to_excel(tmp_path / "a.xlsx", index=False)
+    df = io.read_source(str(tmp_path / "a.xlsx"))
+    assert df["Tel"].tolist() == tel and df["Tutar"].tolist() == [1, 2]
+    io.write_excel(str(tmp_path / "b.xlsx"), [("S", df)])
+    assert pd.read_excel(tmp_path / "b.xlsx", dtype=object)["Tel"].tolist() == tel
+
+
+def test_telefon_bosluk_farkiyla_ve_sayi_sutunuyla_eslesir():
+    sol = pd.DataFrame({"Tel": ["0532 676 39 86", "0216 5551020", "0312 111 22 33"]})
+    metin = pd.DataFrame({"Tel": ["05326763986", "0216 555 10 20"], "Ad": ["a", "b"]})
+    sayi = pd.DataFrame({"Tel": [5326763986, 2165551020], "Ad": ["a", "b"]})
+    p = {"table": "t", "keys": [["Tel", "Tel"]], "columns": [{"column": "Ad"}]}
+    for tablo, not_var in ((metin, False), (sayi, True)):
+        r = ops.get("lookup").run([sol, tablo], p, "t")
+        assert r.df["Ad"].tolist() [:2] == ["a", "b"] and pd.isna(r.df["Ad"].iloc[2]) and (ops.ZERO_NOTE in r.messages) == not_var
+        j = ops.get("join").run([sol, tablo], {"left_keys": ["Tel"], "right_keys": ["Tel"], "how": "inner"}, "j")
+        assert sorted(j.df["Ad"]) == ["a", "b"]
+    # K3: boşluksuz kodda baştaki sıfır ayırt eder, sayı sütunuyla da eşleşmez
+    r = ops.get("lookup").run([pd.DataFrame({"Tel": ["00123"]}), pd.DataFrame({"Tel": [123], "Ad": ["x"]})], p, "t")
+    assert r.df["Ad"].tolist() == [None]
+
+
+def test_sayi_okunurken_kaydedilmis_akis_calismaya_devam_eder(tmp_path):
+    from shiftflow.engine import Session
+    p = tmp_path / "m.csv"
+    p.write_text("Tel;Ad\n0532 6763986;Ali\n0216 5551020;Eda\n", encoding="utf-8")
+    eski, akis = pd.DataFrame({"Tel": [5326763986, 2165551020], "Ad": ["Ali", "Eda"]}), str(tmp_path / "a.json")
+    for kosul in ({"op": "eq", "value": "5326763986"}, {"op": "in_list", "value": ["5326763986"]}):
+        s = Session()
+        s.add_source("M", eski, path=str(p))
+        s.add_step("M", "filter", {"conditions": [{"column": "Tel", **kosul}]})
+        s.save_workflow(akis)
+        y = Session()
+        y.load_workflow(akis)
+        df = io.read_source(str(p), expected=y.workflow.sources["M"].incoming_columns())
+        assert y.check_source("M", df)["type_changes"] == []
+        y.bind_source("M", df)
+        assert y.result("M")[["Tel", "Ad"]].values.tolist() == [["0532 6763986", "Ali"]]
+
+
+def test_csvde_rapor_adi_ve_bilgi_satirlari_atlanir(tmp_path):
+    ust = "MB52 Depo Stokları\nŞirket;1000\nTarih;27.12.2026\n\n"
+    govde = "Kod;Ad;Adet\n" + "".join(f"K{i};Ürün {i};{i}\n" for i in range(1, 7))
+    df = io.parse_text_table(ust + govde)
+    assert list(df.columns) == ["Kod", "Ad", "Adet"] and df["Adet"].tolist() == [1, 2, 3, 4, 5, 6] and _warn(df) == []
+    assert df.attrs["read_messages"] == ["Başlık 5. satırda bulundu; üstteki 4 satır atlandı ('MB52 Depo Stokları', 'Şirket', '1000')."]
+    # ilk satır başlık sayılırken kaydedilmiş akış beklediği sütunları görür
+    p = tmp_path / "r.csv"
+    p.write_text("MB52 Depo Stokları\n" + govde, encoding="utf-8")
+    assert list(io.read_source(str(p)).columns) == ["Kod", "Ad", "Adet"]
+    eski = ["MB52 Depo Stokları", "Sütun 2", "Sütun 3"]
+    assert list(io.read_source(str(p), expected=eski).columns) == eski
+    # üstte tablo kadar dolu sayı satırı veridir: atlanmaz
+    assert len(io.parse_text_table("1;2;3\n4;5;6\na;b;c\nd;e;f\n")) >= 3
+
+
+def test_yutulan_satir_sayisi_dogru_soylenir():
+    satir = [f'0{i}.12.2026;A{i};{ad};{i}' for i, ad in ((1, "Ali"), (2, "Can"), (3, "Eda"), (4, '"Deniz ""Mavi"" Ltd"'), (5, "Ece"), (6, "Nil"), (7, "Su"))]
+    satir[0] = satir[0].replace(";", ';"', 1)
+    df = io.parse_text_table("Tarih;No;Ad;Adet\n" + "\n".join(satir) + "\n")
+    assert df["No"].tolist() == ["A5", "A6", "A7"]                      # 7 satırın 4'ü yok
+    assert "okunan 3, atlanan 4" in _warn(df)[0] and _warn(df)[1].startswith("Yanlış yerdeki bir tırnak 3 satırı")
+
+
+def test_yazilmamis_son_hucreler_uyari_degil_nottur():
+    satir = [f"K{i};Ürün {i};{i}" + ("" if i % 4 else ";acil") for i in range(1, 21)]
+    df = io.parse_text_table("Kod;Ad;Adet;Not\n" + "\n".join(s if i % 4 else s for i, s in enumerate(satir)) + "\n")
+    assert len(df) == 20 and _warn(df)                                   # çoğu kısa: uyarı kalır
+    satir = [f"K{i};Ürün {i};{i}" + (";acil" if i % 4 else "") for i in range(1, 21)]
+    df = io.parse_text_table("Kod;Ad;Adet;Not\n" + "\n".join(satir) + "\n")
+    assert _warn(df) == [] and df.attrs["read_messages"] == ["5 satırın sonundaki boş hücreler dosyada yazılmamış; boş okundu."]
+    # boş son hücresinin ayracını yazan dosyada kısa satır olağan değildir: uyarı
+    df = io.parse_text_table("Kod;Ad;Adet;Not\n" + "\n".join(satir + ["K21;Ürün 21;21;"]) + "\n")
+    assert _warn(df)
+
+
+def test_yalniz_duz_okumayla_eslesen_kod_not_dusulur():
+    r = ops.get("lookup").run([pd.DataFrame({"Depo": ["kil", "KIL"]}), pd.DataFrame({"Depo": ["KIL"], "Sehir": ["a"]})],
+                              {"table": "t", "keys": [["Depo", "Depo"]], "columns": [{"column": "Sehir"}]}, "t")
+    assert r.df["Sehir"].tolist() == ["a", "a"] and r.warnings == []
+    assert "1 anahtar yalnız I/i harf farkıyla eşleşti (örn. kil = KIL)." in r.messages
+
+
+def test_hizli_harf_yolu_tek_tek_yolla_aynidir():
+    import random
+    from shiftflow.engine import values as v
+    r = random.Random(3)
+    metin = list(dict.fromkeys("".join(r.choice("IİıiKLklŞş0-Σσ ") for _ in range(r.randint(0, 5))) for _ in range(4000)))
+    assert v.fold_pairs(metin) == [v.fold_pair(t) for t in metin]
+    s = pd.Series(metin, dtype=object)
+    for deger in metin[:150]:
+        hit = set(v.FoldKeys(metin).matches(deger)[0])
+        assert v.fold_equal(s, deger).tolist() == [v.fold_pair(t) in hit for t in metin]

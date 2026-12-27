@@ -16,7 +16,7 @@ from xml.etree import ElementTree
 import pandas as pd
 
 from .errors import DataImportError, ExportError
-from .ice_aktarma import IceAktarmaHatasi, alan_sayisi_denetle, kod_metni, kodlama_suphesi, metin_coz, satirlari_oku, uyari_metni
+from .ice_aktarma import IceAktarmaHatasi, alan_sayisi_denetle, baslik_satiri_bul, kod_metni, kodlama_suphesi, metin_coz, satirlari_oku, uyari_metni
 from .values import infer_types, is_total_cell, number_style, sum_rows, table_hints, total_rows
 
 try:  # Hızlı okuma motoru; yoksa openpyxl kullanılır.
@@ -587,7 +587,7 @@ def read_excel_find_header(path: str, sheet: str | None = None) -> pd.DataFrame:
     return df
 
 
-def read_csv(path: str, header: bool = True, delimiter: str | None = None) -> pd.DataFrame:
+def read_csv(path: str, header: bool = True, delimiter: str | None = None, find: bool = True) -> pd.DataFrame:
     """Kodlama ve ayraç ortak paketten (ice_aktarma.py; kaynağı ysfdurak.com/sablonlar/ice-aktarma)."""
     with open(path, "rb") as fh:
         bayt = fh.read()
@@ -602,14 +602,27 @@ def read_csv(path: str, header: bool = True, delimiter: str | None = None) -> pd
         raise DataImportError(f"Dosya okunamadı: '{ad}'. Metin dosyası değil ya da bozuk.") from exc
     if not data.strip():  # "Yapıştırılan içerik boş" dosya için yanlış iletiydi (M5)
         raise DataImportError(f"Dosya boş: '{ad}'. İçinde okunacak satır yok.")
-    df, suphe = parse_text_table(data, header=header, delimiter=delimiter), kodlama_suphesi(bayt)
+    df, suphe = parse_text_table(data, header=header, delimiter=delimiter, find=find), kodlama_suphesi(bayt)
     if suphe:
         df.attrs["read_warnings"] = [uyari_metni({"kod": "kodlama-supheli", "neden": suphe})] + list(df.attrs.get("read_warnings", []))
     return df
 
 
-def parse_text_table(text: str, header: bool = True, delimiter: str | None = None) -> pd.DataFrame:
-    """CSV veya Excel'den kopyalanan (sekmeyle ayrılmış) metni tabloya çevirir."""
+def _text_header(rows: list[list]) -> int:
+    """Başlık satırının sırası: üstteki rapor adı, tarih ve "Şirket;1000" gibi bilgi satırları atlanır (ortak paketin kuralı).
+    Üstte tablo kadar dolu, hep sayı ya da tarih bir satır varsa o veridir ve atlanmaz."""
+    at = baslik_satiri_bul(rows)   # boş satırlar da kanıttır; dönüş boş satırlar atılmış listedeki sıradır
+    hr, rows = sum(1 for r in rows[:max(at, 0)] if any(h.strip() for h in r)), [r for r in rows if any(h.strip() for h in r)]
+    usual = max(sum(1 for h in r if h.strip()) for r in rows[hr:hr + 20]) if hr else 0
+    for r in rows[:hr]:
+        kinds = [k for k in map(_cell_kind, r) if k]
+        if len(kinds) * 5 >= usual * 3 and "text" not in kinds:
+            return 0
+    return hr
+
+
+def parse_text_table(text: str, header: bool = True, delimiter: str | None = None, find: bool = True) -> pd.DataFrame:
+    """CSV veya Excel'den kopyalanan (sekmeyle ayrılmış) metni tabloya çevirir. find: başlık ilk satırda değilse aranır."""
     if not text or not text.strip():
         raise DataImportError("Yapıştırılan içerik boş.")
     if delimiter is None and "\t" in text.splitlines()[0]:
@@ -618,15 +631,22 @@ def parse_text_table(text: str, header: bool = True, delimiter: str | None = Non
         read = satirlari_oku(text, delimiter)
         rows, delimiter = read["satirlar"], read["ayrac"]
         numbered = _numbered(rows)
+        hr = _text_header(rows) if header and find else 0
         rows = [r for _, r in numbered]
-        bare = not header or _no_header(rows, 0)
-        skipped, warns = _field_check(numbered, bare, delimiter)
+        bare = not header or _no_header(rows, hr)
+        skipped, warns, notes = _field_check(numbered[hr:], bare, delimiter)
     except IceAktarmaHatasi as exc:
         raise DataImportError(_read_error(exc)) from exc
     lost = {id(r) for _, r, _ in skipped}
-    df = frame_from_rows([r for r in rows if id(r) not in lost], header=not bare, delimiter=delimiter)
+    df = frame_from_rows([r for r in rows if id(r) not in lost], hr, header=not bare, delimiter=delimiter)
+    if hr:
+        line = numbered[hr][0]
+        above = ["'" + h.strip().replace("'", "’")[:40] + "'" for r in rows[:hr] for h in r if h.strip()][:3]
+        notes.insert(0, f"Başlık {line}. satırda bulundu; üstteki {line - 1} satır atlandı ({', '.join(above)}).")
     if bare and header:
-        df.attrs["read_messages"] = [NO_HEADER]
+        notes = [NO_HEADER] + notes[bool(hr):]
+    if notes:
+        df.attrs["read_messages"] = notes
     for u in read["uyarilar"]:
         warns.append(uyari_metni(u))
     if warns:
@@ -666,15 +686,15 @@ def _read_error(exc: IceAktarmaHatasi) -> str:
     return kod_metni(exc.kod)
 
 
-def _field_check(numbered: list, bare: bool, delimiter: str) -> tuple[list, list[str]]:
-    """Alan sayısı başlıkla tutmayan satırlar → (alınmayan satırlar [(satır no, hücreler, neden)], uyarılar).
+def _field_check(numbered: list, bare: bool, delimiter: str) -> tuple[list, list[str], list[str]]:
+    """Alan sayısı başlıkla tutmayan satırlar → (alınmayan satırlar [(satır no, hücreler, neden)], uyarılar, bilgi notları).
 
     Tablonun üstündeki rapor adı satırları, toplam satırları ve tek yazılık dip notlar denetlenmez: okunuşları öteden beri aynıdır."""
     def filled(r):
         return [h for h in r if h.strip()]
 
     if not numbered:
-        return [], []
+        return [], [], []
     start = 0
     if not bare:
         usual = pd.Series([len(r) for _, r in numbered[:500]]).mode().max()   # tek bir bozuk uzun satır ölçü olmaz
@@ -686,15 +706,21 @@ def _field_check(numbered: list, bare: bool, delimiter: str) -> tuple[list, list
     def line(k):
         return part[k - 1][0]
     skipped = [(line(a["satir"]), part[a["satir"] - 1][1], a["neden"]) for a in d["atlananlar"]]
-    warns = []
+    warns, notes = [], []
+    trimmed = not d["atlananlar"] and _trims_ends([r for _, r in part[0 if bare else 1:]], d["genislik"])
     for u in d["uyarilar"]:
-        n = u.get("sayi")
+        n, lost = u.get("sayi"), u.get("yutulan", 0)
         if u["kod"] == "alan-sayisi":
             warns.append(f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {line(u['ilk'])}. Başlıkta {u['beklenen']} alan var "
                          f"({count(u['fazla'])} satırda fazla, {count(u['eksik'])} satırda eksik). Sütunlar kaymasın diye bu satırlar alınmadı: "
-                         f"okunan {count(u['veri'] - n)}, atlanan {count(n)}. Bütün sütunların toplamı bu satırlar kadar eksiktir.")
+                         f"okunan {count(u['veri'] - n)}, atlanan {count(n + lost)}. Bütün sütunların toplamı bu satırlar kadar eksiktir.")
+            if lost:
+                warns.append(f"Yanlış yerdeki bir tırnak {count(lost)} satırı başka bir satırın hücresine katmış; atlanan sayısına bunlar da girdi. "
+                             "Dosyada o satırın tırnağını düzeltip yeniden yükleyin.")
             warns.append("Alınmayan satırlar: " + " · ".join(f"{k}: {_short(r, delimiter)}" for k, r, _ in skipped[:10])
                          + (" · …" if len(skipped) > 10 else ""))
+        elif u["kod"] == "alan-dolduruldu" and trimmed and not d["onay_gerekir"]:
+            notes.append(f"{count(n)} satırın sonundaki boş hücreler dosyada yazılmamış; boş okundu.")
         elif u["kod"] == "alan-dolduruldu":
             warns.append(f"{count(n)} satırın alan sayısı başlıkla tutmuyor; ilk örnek: satır {line(u['ilk'])}. Başlıkta {u['beklenen']} alan var, "
                          f"bu satırlarda daha az. Bu satırlar alındı, eksik alanlar satır sonunda boş bırakıldı.")
@@ -702,7 +728,26 @@ def _field_check(numbered: list, bare: bool, delimiter: str) -> tuple[list, list
             warns.append("Satırların çoğunda başlıktakinden az alan var; ortadan bir sütun düşmüş olabilir. Sütunları önizlemede kontrol edin.")
         else:
             warns.append(uyari_metni({**u, "ilk": line(u["ilk"])}))
-    return skipped, warns
+    return skipped, warns, notes
+
+
+def _trims_ends(body: list[list], width: int) -> bool:
+    """Dosyayı yazan program boş son hücrelerin ayracını yazmıyor mu (birçok ERP çıktısı)? Öyleyse kısa satır bozukluk değildir.
+
+    Kısa satır tek tük değil, hiçbir tam satır boş hücreyle bitmiyor ve kısa satırların son hücresi kendi sütununa ait: sütunun türünde ya da
+    o sütunda başka satırda da geçiyor. Sağdaki sütunun değerini taşıyan tek satır bile varsa ortadan alan düşmüş olabilir."""
+    short, full = [r for r in body if len(r) < width], [r for r in body if len(r) >= width]
+    if len(short) < 3 or len(short) * 20 < len(body) or not full or any(not r[width - 1].strip() for r in full):
+        return False
+    seen = [{r[j].strip() for r in full} for j in range(width)]
+    kinds = [{_cell_kind(r[j]) for r in full} - {None} for j in range(width)]
+    own = 0
+    for r in short:
+        j, v = len(r) - 1, r[-1].strip()
+        if len(r) * 2 < width or (v and v in seen[j + 1] and v not in seen[j]):
+            return False
+        own += v in seen[j] or (kinds[j] == {_cell_kind(v)} and kinds[j] != {"text"} and kinds[j] != kinds[j + 1])
+    return own * 5 >= len(short) * 4
 
 
 def _short(r: list, delimiter: str) -> str:
@@ -800,7 +845,15 @@ def read_source(path: str, sheet: str | None = None, header: bool = True, expect
                 return plain
         return df
     if ext in CSV_EXT:
-        return read_csv(path, header)
+        df = read_csv(path, header)
+        if header and expected and not set(expected) <= set(df.columns):   # akış, ilk satır başlık sayılırken kaydedilmiş olabilir
+            try:
+                plain = read_csv(path, header, find=False)
+            except DataImportError:
+                return df
+            if set(expected) <= set(plain.columns):
+                return plain
+        return df
     raise DataImportError(f"Desteklenmeyen dosya türü: {ext}. Excel (.xlsx) veya CSV seçin.")
 
 

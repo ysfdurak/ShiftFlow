@@ -40,7 +40,7 @@ Kaynak dosya hiçbir zaman değiştirilmez. Bir adım hata verirse uygulanmaz ve
 
 | Yöntem | Nasıl |
 |---|---|
-| Excel / CSV | **Dosya aç** (Ctrl+O) veya dosyayı pencereye sürükleyin. Excel'de çalışma sayfasını seçin. CSV'de alan sayısı başlıkla tutmayan satırlar uyarıyla bildirilir: fazla alanlı satır alınmaz (uyarıda satırın kendisi yazar, toplamlar o satırlar kadar eksiktir), eksik alanlı satırın sonu boş kalır; satırların çoğu bozuksa ya da kapanmayan tırnakta dosya okunmaz, satır numarası yazar. |
+| Excel / CSV | **Dosya aç** (Ctrl+O) veya dosyayı pencereye sürükleyin. Excel'de çalışma sayfasını seçin. CSV'de alan sayısı başlıkla tutmayan satırlar uyarıyla bildirilir: fazla alanlı satır alınmaz (uyarıda satırın kendisi yazar, toplamlar o satırlar kadar eksiktir), eksik alanlı satırın sonu boş kalır; satırların çoğu bozuksa ya da kapanmayan tırnakta dosya okunmaz, satır numarası yazar. Üstteki rapor adı ve bilgi satırları atlanır. Baştan sıfırlı numara taşıyan sütun (telefon, barkod, stok kodu) metin kalır. |
 | Kopyala-yapıştır | Excel'de hücreleri seçip Ctrl+C, ShiftFlow'da **Yapıştır** (Ctrl+V). |
 | Klasördeki tüm dosyalar | Giriş → **Klasörden…**: klasör ve desen seçin (`toplama_*.xlsx`). Uyan dosyalar alt alta tek kaynak olur, her satıra **Kaynak dosya** sütunu yazılır. Desen kaydedilir: sonraki çalıştırmalarda klasör yeniden taranır, yeni günün dosyası kendiliğinden gelir. Sütunları farklı dosyalar uyarıyla birleştirilir. |
 | Birden fazla kaynak | Yukarıdakileri tekrarlayın; her kaynak ayrı veri kümesi olur. |
@@ -198,7 +198,7 @@ Bir tabloya başka bir tablodan bilgi getirir. Örnek: toplama raporuna personel
 
 Excel'deki DÜŞEYARA'dan farkları:
 - Satır sayısı **asla değişmez**.
-- Büyük/küçük harf ve baştaki/sondaki boşluk fark etmez; `1` ile `1,0` aynı sayılır. `IST-01` ile `ist-01`, `ISI` ile `ısı` eşleşir; `KIL` ile `KİL` ayrı değerlerdir. `kil` ikisine de uyuyorsa Türkçe olan (`KİL`) alınır ve söylenir.
+- Büyük/küçük harf ve baştaki/sondaki boşluk fark etmez; `1` ile `1,0` aynı sayılır. `IST-01` ile `ist-01`, `ISI` ile `ısı` eşleşir; `KIL` ile `KİL` ayrı değerlerdir. `kil` ikisine de uyuyorsa Türkçe olan (`KİL`) alınır; veride `KIL` hiç yoksa söylenir. Listede yalnız `KIL` varsa `kil` onunla eşleşir ve notta yazar. Telefonun boşlukları farklı yazılmış olabilir.
 - Bulunamayan satırların sayısı ve örnekleri adım listesinde uyarı olarak görünür.
 - Arama tablosu değişince sonuç kendiliğinden güncellenir.
 - Arama tablosu kullanıldığı sürece silinemez.
