@@ -440,6 +440,16 @@ class _Ctx:
         if text not in self.notes:
             self.notes.append(text)
 
+    def table_numbers(self, col: pd.Series, fname, name):
+        """Tablo sütununu sayıya çevirir; yok sayılan ve yeni okunan eksi yazımların sayısını nota yazar."""
+        minus: list = []
+        vals, bad = to_number(col, minus=minus)
+        if minus:
+            self.note(f"{fname}: '{name}' sütununda {len(minus)} değer eksi okunup hesaba katıldı ('{minus[0]}' gibi, eski sürümler atlıyordu).")
+        if bad:
+            self.note(f"{fname}: '{name}' sütununda sayı olmayan {bad} değer yok sayıldı.")
+        return vals
+
     @property
     def index(self):
         return self.df.index
@@ -468,7 +478,7 @@ class _Ctx:
                 return v.astype(float)
             if pd.api.types.is_numeric_dtype(v):
                 return v.astype(float)
-            conv, bad = to_number(v)
+            conv, bad = to_number(v, minus=[])  # önceden bu yazımlarda hata veriyordu; sonuç değişmez
             if bad:
                 examples = [x for x in v.dropna().astype(str) if x.strip()][:3]
                 name = v.name if v.name is not None else what
@@ -771,9 +781,7 @@ def _agg_if(ctx, table, tname, pairs, value_col, how, fname):
             t = t[_crit_scalar_mask(t[col], crit).to_numpy()]
     vals = None
     if value_col is not None:
-        vals, bad = to_number(t[value_col])
-        if bad:
-            ctx.note(f"{fname}: '{value_col}' sütununda sayı olmayan {bad} değer yok sayıldı.")
+        vals = ctx.table_numbers(t[value_col], fname, value_col)
     if not row_pairs:
         if how == "count":
             out = float(len(t))
@@ -868,13 +876,16 @@ def _f_averageif(ctx, a):
     return _agg_if(ctx, table, tname, [(crit_col, a[2])], avg_col, "mean", "ORTALAMAEĞER")
 
 
+TABLE_AGG_NAMES = {"sum": "TABLOTOPLA", "mean": "TABLOORT", "max": "TABLOMAK", "min": "TABLOMİN"}
+
+
 def _f_table_agg(how):
     def run(ctx, a):
         table, tname = _table(ctx, a[0], "TABLO")
         col = _col(table, a[1], tname, "TABLO")
         if how == "count":
             return pd.Series(float(table[col].notna().sum()), index=ctx.index)
-        v, _ = to_number(table[col])
+        v = ctx.table_numbers(table[col], TABLE_AGG_NAMES[how], col)
         val = {"sum": v.sum(), "mean": v.mean(), "max": v.max(), "min": v.min()}[how]
         return pd.Series(float(val) if pd.notna(val) else np.nan, index=ctx.index)
     return run

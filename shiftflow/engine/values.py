@@ -332,8 +332,30 @@ def sum_rows(df: pd.DataFrame, styles: dict | None = None) -> tuple[list[int], l
     return totals, sorted(parents)
 
 
-def to_number(series: pd.Series, style: str | None = None) -> tuple[pd.Series, int]:
-    """Seriyi sayıya çevirir. (sonuç, çevrilemeyen dolu hücre sayısı) döner. Yazım (1.234,56 / 1,234.56) sütundan belirlenir."""
+_MINUS = "-\u2010\u2011\u2212\ufe63\uff0d"
+_CUR = r"(?:₺|TL|TRY|\$|€|USD|EUR)"
+_MINUS_FORMS = re.compile(rf"(\()?\s*{_CUR}?\s*([{_MINUS}]|[\u2012\u2013](?=\S))?\s*{_CUR}?\s*(%?(?:\d[\d.,]*(?:e[-+]?\d+)?|[.,]\d+)%?)\s*{_CUR}?"
+                          rf"(\s*[{_MINUS}]|(?<!\s)[\u2012\u2013])?\s*{_CUR}?\s*(\))?", re.I)
+
+
+def minus_text(text: str) -> str | None:
+    """Eksi yazımları (ortak kural K3 eki): '−250' (U+2212), '–250', '250-', '(-250)', '1.250,50- TL' -> '-250' ailesi.
+
+    Hücrenin tamamı sayı değilse ('10-20', '250-A', '0212-250', '-250-') None."""
+    m = _MINUS_FORMS.fullmatch(text.strip())
+    if not m:
+        return None
+    opened, lead, digits, trail, closed = m.groups()
+    if bool(opened) != bool(closed) or (trail and (lead or opened)) or not (opened or lead or trail):
+        return None
+    return "-" + digits
+
+
+def to_number(series: pd.Series, style: str | None = None, minus: list | None = None) -> tuple[pd.Series, int]:
+    """Seriyi sayıya çevirir. (sonuç, çevrilemeyen dolu hücre sayısı) döner. Yazım (1.234,56 / 1,234.56) sütundan belirlenir.
+
+    `minus` verilirse '250-', '−250', '(-250)' da eksi okunur ve bu hücreler listeye eklenir. Çağıran sayısını ekranda söyler:
+    önceden bunlar atlanıyordu, kayıtlı akışın sonucu sessizce değişmesin. Sütun türü belirlenirken verilmez (tür değişmez)."""
     if pd.api.types.is_bool_dtype(series):
         return series.astype(float), 0
     if pd.api.types.is_numeric_dtype(series):
@@ -352,6 +374,10 @@ def to_number(series: pd.Series, style: str | None = None) -> tuple[pd.Series, i
         if not s.strip():
             continue
         p = _parse_number_text(s, style)
+        if p is None and minus is not None and (t := minus_text(s)):
+            p = _parse_number_text(t, style)
+            if p is not None:
+                minus.append(s.strip())
         if p is None:
             bad += 1
         else:
