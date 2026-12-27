@@ -492,7 +492,7 @@ class FoldKeys:
 
 def fold_equal(texts: pd.Series, value: str) -> pd.Series:
     """Metin serisinde `value` ile harf farkı gözetmeden eşit olanlar."""
-    near = _same_skeleton([t for t in texts.unique() if isinstance(t, str)], value)
+    near = list(dict.fromkeys(_same_skeleton([t for t in texts.tolist() if isinstance(t, str)], value)))
     hit = set(FoldKeys(near).matches(value)[0])
     ok = {t for t in near if fold_pair(t) in hit}
     return texts.isin(ok).astype(bool)
