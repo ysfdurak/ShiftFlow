@@ -854,10 +854,15 @@ def read_source(path: str, sheet: str | None = None, header: bool = True, expect
         if header and expected and not set(expected) <= set(df.columns):   # akış, ilk satır başlık sayılırken kaydedilmiş olabilir
             try:
                 plain = read_csv(path, header, find=False)
+                if set(expected) <= set(plain.columns):
+                    return plain
             except DataImportError:
-                return df
-            if set(expected) <= set(plain.columns):
-                return plain
+                pass
+            # Ayraç ya da başlık akış kaydedilirkenkinden farklı okunuyor olabilir: sonuç değişecekse sessiz kalmaz
+            gone = [c for c in expected if c not in alias_headers(df, expected).columns]
+            if gone:
+                df.attrs["read_warnings"] = list(df.attrs.get("read_warnings", [])) + [
+                    f"Akışın beklediği sütunlar bu dosyada yok: {', '.join(gone[:5])}."]
         return df
     raise DataImportError(f"Desteklenmeyen dosya türü: {ext}. Excel (.xlsx) veya CSV seçin.")
 

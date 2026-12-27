@@ -2106,7 +2106,9 @@ Yanlış yerdeki bir tırnak {n} satırı başka bir satırın hücresine katmı
 {n} anahtar yalnız I/i harf farkıyla eşleşti (örn. {s}).	{n} keys matched only by ignoring the I/i difference (e.g. {s}).
 Bu akış baştaki sıfırları atarak okuyor.	This flow drops leading zeros when it reads.
 Yeni okumaya geçir	Switch to the new reading
-Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur.	The new reading keeps leading zeros; these columns become text.
+Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir.	The new reading keeps leading zeros and also matches capital I with small i in codes.
+{q} ile {q} eşleşmiyor: {n} satır.	{q1} and {q2} do not match: {n} rows.
+Bu akış baştaki sıfırları atarak okuyor. {q} ile {q} eşleşmiyor: {n} satır.	This flow drops leading zeros when it reads. {q1} and {q2} do not match: {n} rows.
 Akış geçirilsin mi? Geri al ile dönülür.	Switch the flow? Undo brings it back.
 {q}: geçişten sonra hata verir ({s})	{q}: gives an error after the switch ({s})
 {q}: şimdi hata veriyor, geçişten sonra çalışır	{q}: has an error now, works after the switch
@@ -2114,3 +2116,4 @@ Akış geçirilsin mi? Geri al ile dönülür.	Switch the flow? Undo brings it b
 {q}: sütunları değişir	{q}: its columns change
 {q}: {n} hücre değişir	{q}: {n} cells change
 {q}: sonuç aynı kalır	{q}: the result stays the same
+Akışın beklediği sütunlar bu dosyada yok: {s}.	The columns the flow expects are not in this file: {s}.

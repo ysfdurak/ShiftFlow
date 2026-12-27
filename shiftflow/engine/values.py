@@ -381,6 +381,34 @@ def plain_lower(s: str) -> str:
     return "İ".join(p.lower() for p in s.split("İ"))
 
 
+# Harf kuralı: okuma sürümü 1'de (3.16.0 ve öncesi) yalnız Türkçe küçültme eşitlik sayılır ("kit-3" ile "KIT-3" ayrıdır). Eski akışın sonucu
+# değişmesin diye kural akışla birlikte seçilir; yeni kural başka sonuç verecekse farklı çıkan yazım _letters'a düşer, Session söyler.
+_new_letters: ContextVar[bool] = ContextVar("new_letters", default=False)
+_letters: ContextVar[list | None] = ContextVar("letters", default=None)
+
+
+@contextmanager
+def watch_letters(new: bool = False):
+    """Blok içinde eski ile yeni harf kuralının ayrıldığı yazımları toplar. new: hesap yeni harf kuralıyla yapılır (karşılaştırma için)."""
+    seen: list = []
+    a, b = _new_letters.set(new), _letters.set(None if new else seen)
+    try:
+        yield seen
+    finally:
+        _new_letters.reset(a)
+        _letters.reset(b)
+
+
+def old_letters() -> bool:
+    return _reading.get() < 2 and not _new_letters.get()
+
+
+def note_letters(a: str, b: str) -> None:
+    seen = _letters.get()
+    if seen is not None and len(seen) < 3:
+        seen.append((a.strip(), b.strip()))
+
+
 def fold_pair(s: str) -> tuple[str, str]:
     """Harf farkı gözetmeyen karşılaştırmanın iki okuması: (Türkçe, düz)."""
     return tr_lower(s), plain_lower(s)
@@ -461,6 +489,10 @@ class FoldKeys:
         if self._turkish(k):
             return same, plain
         ok = [x for x in plain if not self._turkish(x)]
+        if old_letters():
+            if ok:
+                note_letters(text, next(t for t in self.exact if fold_pair(t) == ok[0]))
+            return same, []
         return same + ok, [x for x in plain if x not in ok]
 
 
@@ -475,7 +507,7 @@ def fold_equal(texts: pd.Series, value: str) -> pd.Series:
 def fold_test(texts: pd.Series, value: str, test) -> pd.Series:
     """`test(metin, aranan)` (içerir, ile başlar, joker) iki okumanın birinde doğruysa doğru. Türkçe okuma düz okumanın
     göremediği bir değeri buluyorsa ("sinir" → SİNİR) sütun Türkçe yazılmıştır; düz okuma (SINIR) eklenmez."""
-    v = fold_pair(value)
+    v, old = fold_pair(value), old_letters()
     tr, pl = set(), set()
     seen = texts.unique().tolist()
     for t, x in zip(seen, fold_pairs(seen)):
@@ -486,7 +518,12 @@ def fold_test(texts: pd.Series, value: str, test) -> pd.Series:
     if tr - pl:
         return texts.isin(tr).astype(bool)
     keys = FoldKeys(texts) if pl - tr else None   # "istanbul" sütunda İSTANBUL olarak da yazılmışsa "IS*" onu bulmaz
-    return texts.isin(tr | {t for t in pl - tr if not keys._turkish(fold_pair(t))}).astype(bool)
+    extra = {t for t in pl - tr if not keys._turkish(fold_pair(t))}
+    if old:
+        if extra:
+            note_letters(value, min(extra))
+        extra = set()
+    return texts.isin(tr | extra).astype(bool)
 
 
 def tr_title(s: str) -> str:

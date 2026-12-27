@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import FoldKeys, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, parse_dates, plain_lower, to_number, tr_lower, tr_title, tr_upper
+from .values import FoldKeys, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, note_letters, old_letters, parse_dates, plain_lower, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -1037,6 +1037,9 @@ def _find(case_sensitive):
             k = -1 if at is None else h.find(n, at) if case_sensitive else tr_lower(h).find(tr_lower(n), at)
             if k < 0 and at is not None and not case_sensitive:   # Türkçe okumada yoksa düz okuma ("ist" → "IST-01")
                 k = plain_lower(h).find(plain_lower(n), at)
+                if k >= 0 and old_letters():
+                    note_letters(n, h)
+                    k = -1
             out.append(float(k + 1) if k >= 0 else np.nan)  # bulunamazsa boş (EĞERHATA ile yakalanır)
         return pd.Series(out, index=ctx.index, dtype=float)
     return run

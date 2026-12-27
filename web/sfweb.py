@@ -411,8 +411,8 @@ def state(a):
     names = list(s.workflow.datasets)
     out = {"datasets": [], "undo": s.can_undo(), "redo": s.can_redo(), "focus": None,
            "unbound": s.unbound_sources(),
-           # Eski okumalı akış: baştaki sıfırı atılan sütunlar (masaüstündeki şeridin aynısı)
-           "dropped_zeros": s.dropped_zeros(),
+           # Eski okumalı akış: yeni okumayla farkı söyleyen satır (masaüstündeki şeridin aynısı)
+           "reading_note": s.reading_note(),
            # Örnek verinin vardiya günü baştan yazılır (önceden ilk tıklamaya kadar boştu: M52).
            "sample_day": _day_label(_day) if _sample_main() in _sample_bound else None,
            "sample_sources": [n for n in _SAMPLE_SOURCES if n in s.workflow.sources],

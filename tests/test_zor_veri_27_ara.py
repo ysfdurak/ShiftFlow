@@ -254,6 +254,48 @@ def test_yeni_okumaya_gecis_onizlenir_ve_geri_alinir(tmp_path):
     assert _ac(akis, veri).workflow.reading == 2
 
 
+KOD_ADIMLARI = [
+    ("filter", {"conditions": [{"column": "Ad", "op": "eq", "value": "kit-3"}]}, ["kit-3"], 2),
+    ("filter", {"conditions": [{"column": "Ad", "op": "startswith", "value": "KI"}]}, ["KIT-3", "KIT-3"], 1),
+    ("replace", {"column": "Ad", "find": "KIT-3", "replace": "X", "whole_cell": True}, ["kit-3", "X", "X", "RAF-1"], 1),
+    ("calc", {"name": "Ad", "formula": 'EĞER([Ad] = "kit-3"; 1; 0)', "replace": True}, [1, 0, 0, 0], 2),
+    ("calc", {"name": "Ad", "formula": 'EĞERSAY("BU"; "Ad"; [Ad])', "replace": True}, [1, 2, 2, 1], 3),
+    ("calc", {"name": "Ad", "formula": 'EĞERHATA(MBUL("kit"; [Ad]); 0)', "replace": True}, [1, 0, 0, 0], 2)]
+
+
+def _kodlu(tmp_path, adimlar, kodlar):
+    akis, veri = _eski_akis(tmp_path, adimlar)
+    with open(veri, "w", encoding="utf-8") as fh:
+        fh.write("Tel;Ad\n" + "".join(f"{i};{k}\n" for i, k in enumerate(kodlar)))
+    s = __import__("shiftflow.engine", fromlist=["Session"]).Session()
+    s.load_workflow(akis)
+    s.bind_source("M", io.read_source(veri))
+    return s
+
+
+# Beklenen değerler 3.16.0'ın kuralıyla elle: Türkçe küçültmede KIT-3 → kıt-3, "kit-3" ile eşleşmez
+@pytest.mark.parametrize("op,prm,beklenen,fark", KOD_ADIMLARI)
+def test_eski_akista_harf_eslesmesi_eski_kuralla_kalir_ve_soylenir(tmp_path, op, prm, beklenen, fark):
+    s = _kodlu(tmp_path, [(op, prm)], ["kit-3", "KIT-3", "KIT-3", "RAF-1"])
+    assert s.result("M")["Ad"].tolist() == beklenen
+    assert s.old_matches()[0] == fark and s.reading_note().endswith(f"eşleşmiyor: {fark} satır.") and "sıfır" not in s.reading_note()
+    s.update_reading()
+    assert s.result("M")["Ad"].tolist() != beklenen and s.reading_note() == ""
+    s.undo()
+    assert s.result("M")["Ad"].tolist() == beklenen
+    # fark yaratmayan veride söz edilmez
+    assert _kodlu(tmp_path, [(op, prm)], ["RAF-1", "RAF-2"]).reading_note() == ""
+
+
+def test_ayraci_yanlis_okunurken_kaydedilmis_akista_fark_soylenir(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_text("Stok;Tutar\nA;1,5\nB;2,5\n", encoding="utf-8")            # 3.16.0 bunu virgülle bölüyordu
+    df = io.read_source(str(p), expected=["Stok;Tutar", "Sütun 2"])
+    assert list(df.columns) == ["Stok", "Tutar"]
+    assert _warn(df) == ["Akışın beklediği sütunlar bu dosyada yok: Stok;Tutar, Sütun 2."]
+    assert _warn(io.read_source(str(p), expected=["Stok", "Tutar"])) == []
+
+
 def test_yeni_akis_yeni_okumayi_kullanir_ve_gerekmedikce_eski_bicimi_yazar():
     import json
     from shiftflow.engine import Session

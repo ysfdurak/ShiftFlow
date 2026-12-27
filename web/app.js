@@ -432,10 +432,10 @@ function readingNotice(box) {
   const d = document.createElement("div"), lines = ui.reading;
   d.className = "notice info";
   d.innerHTML = lines
-    ? `<strong>Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur.</strong>
+    ? `<strong>Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir.</strong>
       <ul>${lines.slice(0, 20).map((x) => `<li>${esc(x)}</li>`).join("")}${lines.length > 20 ? "<li>…</li>" : ""}</ul>
       <div class="actions"><button class="btn small primary" data-x="reading-ok">Akışı geçir</button><button class="btn small" data-x="reading-no">Vazgeç</button></div>`
-    : `<span>Bu akış baştaki sıfırları atarak okuyor.</span> <button class="btn small" data-x="reading">Yeni okumaya geçir</button>`;
+    : `<span>${esc(ui.st.reading_note)}</span> <button class="btn small" data-x="reading">Yeni okumaya geçir</button>`;
   const on = (x, f) => { const b = d.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
   on("reading", async () => { const r = await cmd("preview_reading"); if (r.ok) { ui.reading = r.lines; renderNotice(); } });
   on("reading-no", () => { ui.reading = null; renderNotice(); });
@@ -471,7 +471,7 @@ function buildNotice(box) {
     if (bs) bs.onclick = async () => { const r = await cmd("bind_sample"); if (r.ok) refresh({}); };
     box.appendChild(d);
   }
-  if (ui.st && Object.keys(ui.st.dropped_zeros || {}).length) readingNotice(box);
+  if (ui.st && ui.st.reading_note) readingNotice(box);
   if (!ui.st || !ui.st.steps) return;
   if (ui.suggest && ui.suggest.dataset === ui.focus && ui.st.steps.length === 1) return suggestNotice(box, ui.suggest);
   if (ui.st.total_rows) {

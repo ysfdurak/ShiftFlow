@@ -45,7 +45,7 @@ from . import dialogs as dlg
 from .common import DataTable, ask, busy, fmt_n, info, show_error
 from ..engine import mailer
 from ..engine.recovery import Recovery
-from ..engine.session import READING_NOTE, READING_SWITCH, reading_lines
+from ..engine.session import READING_SWITCH, reading_lines
 from ..engine.archive import Archive
 from ..engine.autorun import ReportBuilder, mail_draft
 from ..engine.excel_live import default_provider
@@ -626,8 +626,9 @@ class MainWindow(QMainWindow):
         self._reading_notice()
 
     def _reading_notice(self):
-        if self.session.dropped_zeros():
-            self.reading_bar.goster(READING_NOTE, (READING_SWITCH, self.switch_reading))
+        note = self.session.reading_note()
+        if note:
+            self.reading_bar.goster(note, (READING_SWITCH, self.switch_reading))
         else:
             self.reading_bar.hide()
 
@@ -635,7 +636,7 @@ class MainWindow(QMainWindow):
         """Eski okumalı akışı yeni okumaya geçirir: önce ne değişeceği gösterilir; Geri al ile döner."""
         with busy():
             lines = reading_lines(self.session.preview_reading())
-        text = "Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur.\n\n" + "\n".join(lines[:20]) \
+        text = "Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir.\n\n" + "\n".join(lines[:20]) \
             + ("\n…" if len(lines) > 20 else "") + "\n\nAkış geçirilsin mi? Geri al ile dönülür."
         if ask(self, text, READING_SWITCH):
             self._apply(self.session.update_reading)

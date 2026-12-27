@@ -3,6 +3,7 @@ import pytest
 
 from shiftflow.engine import io as sio
 from shiftflow.engine.session import READING_NOTE
+from dosya_sec import dosya_sec
 from test_web_ciddiyet1 import _ac
 from test_web_klavye import tarayici  # noqa: F401 - pytest fikstürü
 from test_web_sayfa_cikis import adres, sync_api  # noqa: F401 - pytest fikstürü
@@ -19,9 +20,7 @@ def test_demoda_eski_akis_seridi_onizleme_ve_geri_alma(tarayici, adres, tmp_path
     pg = _ac(tarayici, adres, lang=dil)
     pg.set_input_files("#flowfile", akis)
     pg.wait_for_selector("[data-bind]")
-    with pg.expect_file_chooser() as fc:
-        pg.click("[data-bind]")
-    fc.value.set_files(veri)
+    dosya_sec(pg, lambda: pg.click("[data-bind]"), veri)
     pg.wait_for_function("() => document.querySelectorAll('#grid tbody tr').length === 2")
     kutu = pg.locator(".notice", has=pg.locator("[data-x=reading]"))
     assert not_ in kutu.inner_text() and gecir in kutu.inner_text()
