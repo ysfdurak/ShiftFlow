@@ -427,15 +427,15 @@ function renderNotice() {
   live.replaceChildren(...box.childNodes);
 }
 
-// Eski okumalı akış: sonuç değişmesin diye baştaki sıfırlar eskisi gibi atılır, 250- ve −250 eksi okunmaz. Geçiş önce önizlenir, ↶ ile geri alınır.
+// Eski okumalı akış: sonuç değişmesin diye baştaki sıfırlar eskisi gibi atılır. Geçiş önce önizlenir, ↶ ile geri alınır.
 function readingNotice(box) {
   const d = document.createElement("div"), lines = ui.reading;
   d.className = "notice info";
   d.innerHTML = lines
-    ? `<strong>${esc(ui.st.reading_notice.about)}</strong>
+    ? `<strong>Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.</strong>
       <ul>${lines.slice(0, 20).map((x) => `<li>${esc(x)}</li>`).join("")}${lines.length > 20 ? "<li>…</li>" : ""}</ul>
       <div class="actions"><button class="btn small primary" data-x="reading-ok">Akışı geçir</button><button class="btn small" data-x="reading-no">Vazgeç</button></div>`
-    : `<span>${esc(ui.st.reading_notice.note)}</span> <button class="btn small" data-x="reading">Yeni okumaya geçir</button>`;
+    : `<span>${esc(ui.st.reading_note)}</span> <button class="btn small" data-x="reading">Yeni okumaya geçir</button>`;
   const on = (x, f) => { const b = d.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
   on("reading", async () => { const r = await cmd("preview_reading"); if (r.ok) { ui.reading = r.lines; renderNotice(); } });
   on("reading-no", () => { ui.reading = null; renderNotice(); });
@@ -471,7 +471,7 @@ function buildNotice(box) {
     if (bs) bs.onclick = async () => { const r = await cmd("bind_sample"); if (r.ok) refresh({}); };
     box.appendChild(d);
   }
-  if (ui.st && ui.st.reading_notice && ui.st.reading_notice.note) readingNotice(box);
+  if (ui.st && ui.st.reading_note) readingNotice(box);
   if (!ui.st || !ui.st.steps) return;
   if (ui.suggest && ui.suggest.dataset === ui.focus && ui.st.steps.length === 1) return suggestNotice(box, ui.suggest);
   if (ui.st.total_rows) {

@@ -167,7 +167,7 @@ class MainWindow(QMainWindow):
         self.update_bar = guncelleme.Serit()
         self.updates = guncelleme.Guncelleme(self.update_bar, self.settings)  # açılışta app.py başlatır
         v.addWidget(self.update_bar)
-        self.reading_bar = guncelleme.Serit()  # eski okumalı akış (Session.reading_notice)
+        self.reading_bar = guncelleme.Serit()  # eski okumalı akış (Session.dropped_zeros)
         v.addWidget(self.reading_bar)
         self.title = QLabel()
         self.title.setObjectName("datasetTitle")
@@ -626,8 +626,9 @@ class MainWindow(QMainWindow):
         self._reading_notice()
 
     def _reading_notice(self):
-        if notice := self.session.reading_notice():
-            self.reading_bar.goster(notice["note"], (READING_SWITCH, self.switch_reading))
+        note = self.session.reading_note()
+        if note:
+            self.reading_bar.goster(note, (READING_SWITCH, self.switch_reading))
         else:
             self.reading_bar.hide()
 
@@ -635,7 +636,7 @@ class MainWindow(QMainWindow):
         """Eski okumalı akışı yeni okumaya geçirir: önce ne değişeceği gösterilir; Geri al ile döner."""
         with busy():
             lines = reading_lines(self.session.preview_reading())
-        text = self.session.reading_notice()["about"] + "\n\n" + "\n".join(lines[:20]) \
+        text = "Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.\n\n" + "\n".join(lines[:20]) \
             + ("\n…" if len(lines) > 20 else "") + "\n\nAkış geçirilsin mi? Geri al ile dönülür."
         if ask(self, text, READING_SWITCH):
             self._apply(self.session.update_reading)

@@ -27,7 +27,7 @@ from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
 from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
-from .values import READING, first_reading, minus_cells, minus_text, to_number, type_kind, use_reading
+from .values import READING, first_reading, minus_cells, minus_text, to_number, type_kind, use_reading, watch_letters
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
 CACHE_SIZE = 48
@@ -46,6 +46,8 @@ class StepStatus:
     variants: dict = field(default_factory=dict)  # {sütun: {en_sık: [yazılışlar]}}
     # "Bu adım için sorma" ile gizlenen yazım uyarıları: adım temiz (✓) sayılmasın, çıktıya da gitsin.
     ignored: list[str] = field(default_factory=list)
+    # Eski okumalı akış: yeni harf kuralında başka çıkacak satır sayısı ve iki örnek yazım ("kit-3", "KIT-3"); fark yoksa None
+    letters: tuple[int, str, str] | None = None
 
 
 def total_row_warning(rows, inner: int = 0) -> str:
@@ -103,6 +105,31 @@ def _variant_status(df, op: str, params: dict):
     return found, variants.describe(found), ignored
 
 
+def _run_op(op, inputs, params, label):
+    """Adımı akışın okuma sürümüyle çalıştırır → (sonuç, StepStatus.letters). İkinci hesap yalnız harf kuralı gerçekten ayrıldıysa yapılır."""
+    with watch_letters() as seen:
+        res = op.run(inputs, params, label)
+    if not seen:
+        return res, None
+    try:
+        with watch_letters(new=True):
+            other = op.run(inputs, params, label).df
+    except ShiftFlowError:
+        return res, (len(res.df), *seen[0])
+    n = _changed_rows(res.df, other)
+    return res, (n, *seen[0]) if n else None
+
+
+def _changed_rows(a, b) -> int:
+    if a.shape != b.shape:
+        return abs(len(a) - len(b)) or len(a)
+    diff = pd.Series(False, index=range(len(a)))
+    for i in range(a.shape[1]):
+        x, y = a.iloc[:, i].astype(object).reset_index(drop=True), b.iloc[:, i].astype(object).reset_index(drop=True)
+        diff |= ~((x == y).fillna(False).astype(bool) | (x.isna() & y.isna()))
+    return int(diff.sum())
+
+
 def _expected(df: pd.DataFrame, reading: int) -> list[dict]:
     """Akışın beklediği sütunlar. "zero": baştaki sıfırı korunan sütun (Workflow.schema_version bakar)."""
     if reading < 2:
@@ -128,8 +155,6 @@ def _changed_cells(a, b) -> int | None:
 # Eski okumalı akışın şeridi ve geçiş önizlemesi: masaüstü ile tarayıcı aynı cümleleri gösterir
 READING_NOTE = "Bu akış baştaki sıfırları atarak okuyor."
 READING_NOTE_MINUS = "Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor."
-READING_ABOUT = "Yeni okumada baştaki sıfırlar korunur; bu sütunlar metin olur."
-READING_ABOUT_MINUS = "Yeni okumada sonda ya da uzun çizgiyle yazılmış eksiler de okunur."
 READING_SWITCH = "Yeni okumaya geçir"
 
 
@@ -417,13 +442,24 @@ class Session:
                     out[name] = self._minus[name][1]
         return out
 
-    def reading_notice(self) -> dict[str, str]:
-        """Eski okumalı akışın şeridi: {"note", "about"}; söylenecek fark yoksa boş. Masaüstü ile tarayıcı aynı metni gösterir."""
-        zeros, minus = bool(self.dropped_zeros()), bool(self.skipped_minus())
-        if not zeros and not minus:
-            return {}
-        return {"note": " ".join(t for on, t in ((zeros, READING_NOTE), (minus, READING_NOTE_MINUS)) if on),
-                "about": " ".join(t for on, t in ((zeros, READING_ABOUT), (minus, READING_ABOUT_MINUS)) if on)}
+    def old_matches(self) -> tuple[int, str, str] | None:
+        """Eski okumalı akışta yeni harf kuralının başka eşleştireceği satır sayısı ve örnek iki yazım; fark yoksa None."""
+        n, first = 0, None
+        if self.workflow.reading < 2:
+            for name in self.workflow.datasets:
+                for st in self.step_statuses(name):
+                    if st.letters:
+                        n, first = n + st.letters[0], first or st.letters[1:]
+        return (n, *first) if first else None
+
+    def reading_note(self) -> str:
+        """Eski okumalı akışın şeridi; yeni okumayla fark yoksa boş."""
+        out, diff = [READING_NOTE] if self.dropped_zeros() else [], self.old_matches()
+        if diff:
+            out.append(f"'{diff[1]}' ile '{diff[2]}' eşleşmiyor: {sio.count(diff[0])} satır.")
+        if self.skipped_minus():
+            out.append(READING_NOTE_MINUS)
+        return " ".join(out)
 
     def _switch_reading(self, wf: Workflow):
         wf.reading = READING
@@ -564,14 +600,14 @@ class Session:
                         raise UpstreamFailure(f"Girdi veri kümesi '{i}' hatalı: {exc.message}") from exc
                 op = operations.get(o.type)
                 try:
-                    res = op.run(inputs, o.params, label)
+                    res, letters = _run_op(op, inputs, o.params, label)
                 except JoinConfirmationRequired:
                     raise  # arayüz kullanıcıdan onay ister
                 except ShiftFlowError as exc:
                     raise StepFailure(name, -1, label, exc) from exc
                 df = res.df
                 st.rows_before = sum(len(x) for x in inputs) if o.type == "append" else len(inputs[0])
-                st.messages, st.warnings = res.messages, list(res.warnings)
+                st.messages, st.warnings, st.letters = res.messages, list(res.warnings), letters
                 if inputs:
                     st.variants, vwarn, st.ignored = _variant_status(inputs[0], o.type, o.params)
                     st.warnings += vwarn
@@ -620,13 +656,13 @@ class Session:
                 if strict:
                     params = dict(params, __strict__=True)
                 try:
-                    res = op.run([df] + extra, params, label)
+                    res, letters = _run_op(op, [df] + extra, params, label)
                 except ShiftFlowError as exc:
                     raise StepFailure(name, idx, label, exc) from exc
                 found, vwarn, ignored = _variant_status(df, step.op, step.params)
                 st = StepStatus(label=label, rows_before=len(df), rows_after=len(res.df),
                                 cols_after=res.df.shape[1], messages=list(res.messages) + ignored,
-                                warnings=list(res.warnings) + vwarn, variants=found, ignored=ignored)
+                                warnings=list(res.warnings) + vwarn, variants=found, ignored=ignored, letters=letters)
                 df = res.df
                 self._cache_put(sig, (df, st))
             statuses.append(st)

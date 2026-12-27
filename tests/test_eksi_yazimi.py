@@ -145,15 +145,15 @@ def _old_flow(tmp_path):
 def test_old_flow_strip_preview_switch_and_undo(tmp_path):
     s = _old_flow(tmp_path)
     assert s.workflow.reading == 1 and s.result("M")["Kod"].tolist() == ["D"]
-    assert s.reading_notice() == {"note": session.READING_NOTE_MINUS, "about": session.READING_ABOUT_MINUS}
+    assert s.reading_note() == session.READING_NOTE_MINUS
     lines = session.reading_lines(s.preview_reading())
     assert lines == ["M › Tutar: \u2212250 → -250", "'M': 1 satır yerine 3 satır"]
     dil.set_language("en")
     try:
-        assert "minus" in dil.T(s.reading_notice()["note"]) and "minus" in dil.T(s.reading_notice()["about"])
+        assert "minus" in dil.T(s.reading_note())
     finally:
         dil.set_language("tr")
     s.update_reading()
-    assert s.result("M")["Kod"].tolist() == ["B", "C", "D"] and s.reading_notice() == {}
+    assert s.result("M")["Kod"].tolist() == ["B", "C", "D"] and s.reading_note() == ""
     s.undo()
-    assert s.result("M")["Kod"].tolist() == ["D"] and s.reading_notice()
+    assert s.result("M")["Kod"].tolist() == ["D"] and s.reading_note()
