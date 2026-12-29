@@ -8,12 +8,14 @@ Kaynak: ysfdurak.com/sablonlar/ekran-testleri/ekran_testleri.py
   taslak    yazılan metin yenileyince, dil ya da ekran değişince duruyor mu
   rastgele  rastgele sırayla iş yapılırken "hep doğru olması gereken" kurallar her adımdan sonra tutuyor mu
   duzen     her ekran telefonda (360) ve bilgisayarda: taşan yazı, tekerlekle değişen sayı, yazısız ölçek, çek/seç
-            uyuşmazlığı, içeriği örten sabit düğme, ekranda kalmış artık; telefonda her yazı alanına boşluksuz uzun sözcük
+            uyuşmazlığı, içeriği örten sabit düğme, ekranda kalmış artık, açılışta görünen hata kutusu; telefonda her yazı alanına boşluksuz uzun sözcük
   iki_sekme aynı tarayıcıda iki sekme: birinin kaydettiği, öbürünün sonraki kaydıyla siliniyor mu
   bos       hiç dokunulmamış form kaydedilmiyor, sonuç üretmiyor ve nedenini söylüyor mu
   dosya     indirilen Excel/CSV'de sayı metin olarak yazılmamış, undefined/NaN sızmamış mı
   turkce    İngilizce kullanımda Türkçe kalan her şey: bütün ekranlar (duzen listesi), alan ipuçları, seçenekler ve indirilen
             her dosya (dosya listesi: sayfa adı, hücre, formül metni, grafik, not). Ayarı yoksa da koşar
+  (her bölüm) açılan sayfada yakalanmamış JS hatası (pageerror) "[sayfa-hatasi]" bulgusudur; kabul edilen hata ayarda
+            "sayfa_hatasi_yoksay": ["düzenli ifade"]
   kayma     açılış telefonda yavaş ağ ve işlemcide: düzen kayması (CLS) ve ilk büyük içerik (LCP) sınırda mı; ayarı
             yoksa varsayılan sınırlarla koşar (gece Lighthouse bütçesini aşacak site PR'da kırmızı olsun)
 
@@ -93,6 +95,24 @@ ARTIK = re.compile("(?-i:" + SIZINTI.pattern + r")|\[(doğrulanacak|yapılacak|t
 
 # Görünen öğelerden yazısı ekranın sağından taşan ya da kendi kutusunda kesilenler. Bilerek yana kayan kutular (overflow auto)
 # ve üç noktayla kısaltılanlar (text-overflow: ellipsis, title ile) sayılmaz.
+# Ekran açılır açılmaz görünen hata kutusu (24 Aralık 2026, AD-06: Arıza Defteri'nin Tanımlar ekranı "OrtakMetin is not defined"
+# kutusuyla boş açılırken test 0 bulgu veriyordu). Kutu: role="alert" ya da adı hata/error ile biten sınıf ve kimlik, yazısı
+# görünüyorsa. Tarayıcının kendi hata cümlesi hangi öğede yazarsa yazsın sayılır (kod örneği hariç).
+HATA_KUTUSU = r"""h => {
+  const gor = e => e.checkVisibility ? e.checkVisibility({visibilityProperty: true, opacityProperty: true}) : e.offsetParent, out = [];
+  const ad = /(^|[-_])(hata|error|err)([-_](kutusu|kutu|banner|note|box|msg|mesaji))?$/i, atla = e => h && e.closest(h);
+  const yer = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + [...e.classList].map(c => '.' + c).join(''));
+  const yaz = (e, t) => { t = t.replace(/\s+/g, ' ').trim(); if (t && !out.some(x => x[0].contains(e) || e.contains(x[0]))) out.push([e, yer(e) + ' ' + JSON.stringify(t.slice(0, 140))]) };
+  for (const e of document.querySelectorAll('[role=alert], [class], [id]'))
+    if ((e.getAttribute('role') === 'alert' || [e.id, ...e.classList].some(x => ad.test(x)) || e.matches('.alert.danger')) && !e.matches('input, select, textarea, button, label, svg, svg *') && !atla(e) && gor(e)) yaz(e, e.innerText || '');
+  const js = /(^|[\s:(])[A-Za-z_$][\w$.]* is not (defined|a function)\b|Cannot read propert(y|ies) of|(^|[\s:])(Failed to fetch|NetworkError when)|Unexpected token .{1,20}JSON/;
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement;
+    if (js.test(n.nodeValue) && !e.closest('pre, code, script, style, textarea, template, noscript') && !atla(e) && gor(e)) yaz(e, n.nodeValue) }
+  return out.map(x => x[1]) }"""
+# Öğenin yazısı. SVG öğesinde innerText yok: role=button taşıyan şema kutusunda (Ölçü Eleği) çek/seç denetimi "denetlenemedi"
+# yanlış alarmı veriyor, hoyrat testinin rastgele tıklaması da kutuyu sessizce atlıyordu (29 Aralık 2026).
+YAZI = "e => e.innerText ?? e.getAttribute('aria-label') ?? e.textContent ?? ''"
 TASMA = """h => {
   // Ekran okuyucuya ayrılmış (sr-only: clip ya da clip-path ile görünmez kırpılmış) öğe gözle görülmez, sayılmaz (19 Aralık 2026, Kesit Python)
   const kirpik = e => { const s = getComputedStyle(e); return /rect\\(0/.test(s.clip) || /inset\\(50%|circle\\(0/.test(s.clipPath) };
@@ -279,6 +299,37 @@ def dosya_metinleri(yol, ad):
     return []
 
 
+def dosya_secici(sayfa, eylem, sure=4000):
+    """Eylemi yapar, açılan dosya seçiciyi döndürür; `sure` ms içinde açılmazsa None (düğme seçici açmıyor). Yakalama kurulamazsa hata.
+
+    `with sayfa.expect_file_chooser(): tikla()` yarışa açıktır: Playwright yakalama isteğini yanıtını beklemeden yollar, yüklü makinede
+    tıklama ondan önce işlenir, düğme tıklanır ama olay gelmez (27 Aralık 2026: 80 denemede 23). Dinleyici önce kurulur, sayfaya
+    eklenmeyen bir deneme girdisiyle çalıştığı görülür, sonra eylem yapılır."""
+    gelen = []
+
+    def dinle(secici):
+        gelen.append(secici)
+    sayfa.on("filechooser", dinle)
+    try:
+        for _ in range(100):
+            sayfa.evaluate("() => { const i = document.createElement('input'); i.type = 'file'; i.click() }")
+            sayfa.wait_for_timeout(20)
+            if gelen:
+                break
+        else:
+            raise Error("dosya seçici yakalanamıyor (deneme girdisi olay üretmedi)")
+        sayfa.wait_for_timeout(50)   # deneme girdisinin geciken olayı eyleminki sanılmasın
+        gelen.clear()
+        eylem()
+        for _ in range(max(1, sure // 20)):
+            if gelen:
+                return gelen[0]
+            sayfa.wait_for_timeout(20)
+        return None
+    finally:
+        sayfa.remove_listener("filechooser", dinle)
+
+
 class Kosu:
     def __init__(self, tarayici, adres, ayar, tohum=None, adet=None):
         self.tohum, self.adet, self.gorulen, self.oturum = tohum, adet, set(), {}
@@ -286,6 +337,10 @@ class Kosu:
         self.dil_ek = ayar.get("diller", {"tr": "?lang=tr", "en": "?lang=en"})
         self.bekle = ayar.get("bekle_ms", 700)
         self.olcum = []   # kayma bölümünün her ölçümü (yeşilken de yazılır: sınıra ne kadar yakın olduğu görünsün)
+        # Açılan her sayfanın yakalanmamış JS hatası (pageerror). Neden (25 Aralık 2026): Kıvılcım'da açılış bazı günler
+        # "Cannot read properties of undefined" verdi; bu araç sayfayı on bir denetimde açtığı hâlde hatayı dinlemiyordu,
+        # canlıda görsel fark testi buldu. Bilinen ve kabul edilen hata "sayfa_hatasi_yoksay" (düzenli ifade) ile geçilir.
+        self.sayfa_hatalari = {}
 
     def ac(self, sayfa="", dil="tr", gorunum=None, salt_okuma=False):
         """Her deneme temiz tarayıcı bağlamında başlar."""
@@ -293,6 +348,7 @@ class Kosu:
         ortak = salt_okuma and self.ayar.get("ortak_oturum")   # yalnız bakan denetimler tek deneme alanını paylaşır (saatlik alan sınırı)
         b = self.t.new_context(storage_state=self.oturum.get(dil) if ortak else None, viewport={"width": g[0], "height": g[1]}, locale="tr-TR" if dil == "tr" else "en-US")
         s = b.new_page()
+        s.on("pageerror", lambda e, s=s: self.sayfa_hatasi(s, e))
         s.set_default_timeout(self.ayar.get("sure_asimi_ms", 8000))
         s.goto(self.adres + self.ayar.get("yol", "") + self.dil_ek.get(dil, "") + sayfa)
         s.wait_for_timeout(self.bekle)
@@ -333,6 +389,16 @@ class Kosu:
 
     def ekle(self, tur, ad, ileti):
         self.bulgu.append(f"[{tur}] {ad}: {ileti}")
+
+    def sayfa_hatasi(self, s, e):
+        ileti = (str(e).splitlines() or ["?"])[0][:200]
+        if not any(re.search(y, ileti) for y in self.ayar.get("sayfa_hatasi_yoksay", [])):
+            self.sayfa_hatalari.setdefault(ileti, s.url.replace(self.adres, "/"))
+
+    def sayfa_hatalarini_yaz(self):
+        for ileti, yer in self.sayfa_hatalari.items():
+            self.ekle("sayfa-hatasi", yer, ileti)
+        self.sayfa_hatalari = {}
 
     def esit(self, k):
         degerler = {}
@@ -455,7 +521,10 @@ class Kosu:
                 s = self.ac(k.get("sayfa", ""), d, (en, boy), True)
                 s.on("dialog", lambda p: p.accept())
                 self.adimlar(s, k.get("adimlar", []))
-                bulunan = [("taşma", x) for x in s.evaluate(TASMA, haric)] + [("kamera", x) for x in s.evaluate(KAMERA)]
+                # Hata kutusu en başta okunur: aşağıdaki denetimler (tekerlek, uzun sözcük) alanlara dokunur ve kendi hatasını doğurabilir.
+                hata_haric = ", ".join(x for x in (haric, k.get("hata_haric", self.ayar.get("hata_haric", ""))) if x)
+                bulunan = [("hata kutusu", x) for x in s.evaluate(HATA_KUTUSU, hata_haric)]
+                bulunan += [("taşma", x) for x in s.evaluate(TASMA, haric)] + [("kamera", x) for x in s.evaluate(KAMERA)]
                 izin = set(k.get("artik_izin", self.ayar.get("artik_izin", [])))   # içerikte bilerek geçen sözcük (Python dersinde NaN)
                 bulunan += [("ekranda kalmış artık", x) for x in sorted({m[0] for m in ARTIK.finditer(s.evaluate(METIN_HARIC, haric))} - izin)]
                 bulunan += [("yazısız ölçek değeri", x) for x in s.evaluate(OLCEK, k.get("olcek_haric", self.ayar.get("olcek_haric", "")))]
@@ -539,18 +608,22 @@ class Kosu:
     def cek_sec(self, s):
         sorun = []
         for d in s.locator("button:visible, label:visible, [role=button]:visible").all():
+            yazi = ""
             try:
-                yazi = " ".join(d.inner_text(timeout=1000).split())
+                if not d.is_visible() or not d.is_enabled():   # önceki tıklama ekranı değiştirmiş olabilir
+                    continue
+                yazi = " ".join(d.evaluate(YAZI, timeout=1000).split())
                 cek, sec = re.search(CEK, yazi, re.I), re.search(SEC, yazi, re.I)
                 if len(yazi) > 60 or bool(cek) == bool(sec):
                     continue
-                with s.expect_file_chooser(timeout=1200) as f:
-                    d.click(timeout=1000)
-                kamera = f.value.element.get_attribute("capture") is not None
+                f = dosya_secici(s, lambda: d.click(timeout=3000))
+                if f is None:   # dosya alanı açmayan düğme (ör. kendi kamera ekranı): bu kuralın konusu değil
+                    continue
+                kamera = f.element.get_attribute("capture") is not None
                 if kamera != bool(cek):
                     sorun.append(f"\"{yazi}\" {'kamerayı' if kamera else 'dosya seçiciyi'} açıyor")
-            except Error:   # dosya alanı açmayan düğme (ör. kendi kamera ekranı): bu kuralın konusu değil
-                continue
+            except Error as e:   # sessizce geçilirse denetim yapılmamışken yeşil görünür
+                sorun.append(f"\"{yazi or 'düğme'}\" denetlenemedi: {str(e).splitlines()[0][:80]}")
         return sorun
 
     def bos(self, k):
@@ -717,6 +790,7 @@ class Kosu:
                     getattr(self, tur)(k)
                 except Error as e:   # adım tamamlanamadı: ekran değişmiş ya da bozulmuş, sessiz geçilmez
                     self.ekle(tur, k if isinstance(k, str) else k.get("ad", k.get("sayfa", "?")), "adım tamamlanamadı: " + str(e).splitlines()[0])
+        self.sayfa_hatalarini_yaz()
 
 
 def main():
