@@ -1,6 +1,10 @@
 # Değişiklik günlüğü
 
-## Yayınlanmamış
+## 3.17.0 — 2026-12-29 (Excel'le aynı yuvarlama, korunan sıfırlar, bozuk CSV uyarısı)
+
+Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.17.0).
+
+**Güncelleyince bakın:** yuvarlama kullanan raporda kuruş farkı görülebilir (yenisi doğrudur). Excel'den daha önce çevrilmiş hafta formüllerini yeniden yapıştırın. Baştaki sıfırı korunan sütunu olan yeni akışlar 3.16.0'da açılmaz.
 
 - **Düzeltme (motor, iki arayüz): yuvarlama Excel'le aynı.** Kayan nokta yüzünden `AŞAĞIYUVARLA(2,30; 2)` 2,29, `YUKARIYUVARLA(1,10; 2)` 1,11, `YUVARLA(1,005; 2)` 1,00 veriyordu; artık 2,30, 1,10 ve 1,01. Eski akışlarda da düzelir: bu işlevleri kullanan raporda kuruş farkı görülebilir. Test: `tests/test_yuvarlama_excel.py` (32.001 tutar tam ondalık hesapla karşılaştırılır).
 - **Düzeltme (motor, iki arayüz): Excel'den yapıştırılan hafta numarası.** `=HAFTASAY(A2)` uyarısız ISO haftasına çevriliyordu (1 Ocak 2027: Excel 1, ShiftFlow 53), `=WEEKNUM(…)` tanınmıyordu. Artık türüyle çevrilir: `HAFTASAY([Tarih]; 1)`. Türü yazılmayan `HAFTASAY([Tarih])` eskisi gibi ISO haftasıdır; daha önce Excel'den çevrilmiş formüller değişmez, gerekiyorsa yeniden yapıştırın. `HAFTANINGÜNÜ` 3 ve 11–17 türlerini tanır; eskiden bunlar uyarısız 1 sayılıyordu. Test: `tests/test_hafta_excel.py`.
