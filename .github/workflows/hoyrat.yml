@@ -22,7 +22,7 @@ jobs:
           python-version: '3.13'
       - run: pip install -r requirements.txt
       - name: Playwright kur
-        run: pip install playwright==1.* && python3 -m playwright install --with-deps chromium
+        run: pip install playwright==1.* && python3 -m playwright install chromium
       - name: Ekranları hoyratça kullan
         env:
           PYTHONUNBUFFERED: '1'

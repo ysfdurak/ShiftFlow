@@ -221,8 +221,9 @@ class Hoyrat(Kosu):
                 if i >= s.locator(ALAN).count():   # aramaya yazınca liste kısaldı: silinen her alan 30 sn bekletiyordu (Kesit Python, 110 alan)
                     break
                 try:
-                    tur = a.evaluate("e => e.type || 'text'", timeout=1500)
-                    if tur in ("checkbox", "radio", "file", "range", "color", "button", "submit"):
+                    # Kapalı alana kullanıcı da yazamaz; fill() her birinde 4 sn bekliyordu (Termin: 13 alan × 7 metin × ekran, 22 dakika)
+                    tur = a.evaluate("e => e.disabled || e.readOnly || e.getAttribute('aria-disabled') === 'true' ? 'kapali' : e.type || 'text'", timeout=1500)
+                    if tur in ("kapali", "checkbox", "radio", "file", "range", "color", "button", "submit"):
                         continue
                     if tur in ("date", "datetime-local", "month", "time"):
                         if tur == "date":
