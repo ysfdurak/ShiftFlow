@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from ekran_testleri import METIN, SIZINTI, TASMA, Error, Kosu, sync_playwright
+from ekran_testleri import METIN, SIZINTI, TASMA, Error, Kosu, dosya_secici, sync_playwright
 
 BOLUMLER = ("yazi", "dosya", "seri", "sekme", "maymun")
 HTML = '"><img src=x onerror="window.__calisti=1"><b>kalin</b>'
@@ -270,9 +270,10 @@ class Hoyrat(Kosu):
         s.hareket = ad_d
         try:
             if "sec" in k:
-                with s.expect_file_chooser(timeout=4000) as f:
-                    s.locator(k["sec"]).first.click()
-                a, coklu = f.value.element, f.value.is_multiple()
+                f = dosya_secici(s, lambda: s.locator(k["sec"]).first.click())
+                if f is None:
+                    raise Error("düğmeye basıldı, dosya seçici açılmadı")
+                a, coklu = f.element, f.is_multiple()
             else:
                 a = s.locator("input[type=file]").nth(k["sira"]).element_handle()
                 coklu = a.evaluate("e => e.multiple")
