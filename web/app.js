@@ -189,7 +189,7 @@ function readFlow() { try { const v = JSON.parse(localStorage.getItem(FLOW_KEY))
 function dropFlow() { try { localStorage.removeItem(FLOW_KEY); } catch { /* depolama kapalı */ } }
 async function saveFlow() {
   if (!ui.st || !ui.st.datasets.some((d) => d.steps || d.origin !== "source")) return;
-  const r = await backend.call("workflow_json", {});
+  const r = await backend.call("workflow_json", {}).catch(() => ({ ok: false }));   // arkada kayıt: bağlantı koparsa sonraki değişiklikte yeniden denenir
   if (!r.ok) return;
   try { localStorage.setItem(FLOW_KEY, JSON.stringify({ json: r.json, at: new Date().toISOString(), names: ui.st.datasets.map((d) => d.name) })); } catch { /* dolu ya da kapalı */ }
 }

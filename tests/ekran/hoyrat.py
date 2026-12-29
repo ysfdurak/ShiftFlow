@@ -139,12 +139,14 @@ class Hoyrat(Kosu):
         """Her hareketten sonra: ekran canlı mı, dolu mu, yazılan HTML çalıştı mı?"""
         t = time.time()
         try:
-            v = s.evaluate("() => ({calisti: !!window.__calisti, metin: document.body.innerText, yana: document.documentElement.scrollWidth - innerWidth})")
+            v = s.evaluate("() => document.body && ({calisti: !!window.__calisti, metin: document.body.innerText, yana: document.documentElement.scrollWidth - innerWidth})")
         except Error as e:
             if "destroyed" in str(e) or "navigat" in str(e):
                 s.wait_for_load_state()
                 return
             return self.not_et(bolum, "ekran yanıt vermiyor", ad, f"{str(e).splitlines()[0][:80]} ({s.hareket})")
+        if v is None:   # dil düğmesi sayfayı yeniliyor, yeni belgenin gövdesi henüz yok: ekran bozuk değil (Emanet, Bütçe; 29 Aralık 2026)
+            return s.wait_for_load_state()
         if time.time() - t > 3:
             self.not_et(bolum, "donma", ad, f"{time.time() - t:.0f} sn yanıt yok ({s.hareket})")
         if v["calisti"]:
