@@ -415,6 +415,9 @@ class Translator:
             special = None
         if special is not None:
             return special
+        if name.upper() == "WEEKNUM" or tr_upper(name) == "HAFTASAY":
+            # Excel'de türü yazılmayan HAFTASAY 1'dir; ShiftFlow'da türsüz HAFTASAY ISO haftası olduğu için tür açıkça yazılır
+            return f"HAFTASAY({self.emit(args[0])}; {self.emit(args[1]) if len(args) > 1 else 1})" if args else "HAFTASAY()"
         if up in UNSUPPORTED:
             self.w(f"{up} fonksiyonunun ShiftFlow'da karşılığı yok.")
         from .expression import FUNCTIONS
@@ -635,7 +638,7 @@ _TR_EN_EXTRA = {
     "BUL": "FIND", "MBUL": "SEARCH", "DEĞİŞTİR": "REPLACE", "YİNELE": "REPT", "ÖZDEŞ": "EXACT",
     "KAREKÖK": "SQRT", "ÇARPIM": "PRODUCT", "ORTANCA": "MEDIAN", "ZAMAN": "TIME", "SERİTARİH": "EDATE",
     "SERİAY": "EOMONTH", "İŞGÜNÜ": "WORKDAY", "TAMİŞGÜNÜ": "NETWORKDAYS", "ETARİHLİ": "DATEDIF",
-    "TARİHSAYISI": "DATEVALUE", "ISOHAFTASAY": "ISOWEEKNUM",
+    "TARİHSAYISI": "DATEVALUE", "ISOHAFTASAY": "ISOWEEKNUM", "HAFTASAY": "WEEKNUM",
 }
 
 

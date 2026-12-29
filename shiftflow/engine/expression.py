@@ -139,7 +139,7 @@ SIGNATURES = {
     "PARÇAAL": ["metin", "başlangıç", "karakter sayısı"], "UZUNLUK": ["metin"], "KIRP": ["metin"],
     "BÜYÜKHARF": ["metin"], "KÜÇÜKHARF": ["metin"], "YAZIMDÜZENİ": ["metin"], "BİRLEŞTİR": ["metin1", "metin2", "…"],
     "YERİNEKOY": ["metin", "eski", "yeni"], "YIL": ["tarih"], "AY": ["tarih"], "GÜN": ["tarih"], "SAAT": ["tarih"],
-    "DAKİKA": ["tarih"], "HAFTANINGÜNÜ": ["tarih", "tür (2: pazartesi=1)"], "HAFTASAY": ["tarih"], "BUGÜN": [],
+    "DAKİKA": ["tarih"], "HAFTANINGÜNÜ": ["tarih", "tür (2: pazartesi=1)"], "HAFTASAY": ["tarih", "tür (yok: ISO haftası; 1, 2: Excel)"], "BUGÜN": [],
     "ŞİMDİ": [], "TARİH": ["yıl", "ay", "gün"], "METNEÇEVİR": ["değer", "biçim (\"0,0%\", \"gg.aa.yyyy\")"],
     "DÜŞEYARA": ["aranan", "\"tablo\"", "sütun (sıra no veya ad)", "0"],
     "ÇAPRAZARA": ["aranan", "\"tablo\"", "\"anahtar sütun\"", "\"getirilecek sütun\"", "bulunamazsa"],
@@ -213,7 +213,7 @@ ARG_EN = {
     'kaç satır önce (1)': 'rows_before (1)', 'koşul': 'condition', 'koşul1': 'condition1', 'koşul2': 'condition2',
     'metin': 'text', 'metin1': 'text1', 'metin2': 'text2', 'saat': 'hour', 'saniye': 'second', 'sayı': 'number',
     'sütun (sıra no veya ad)': 'column (index or name)', 'sıra': 'order', 'tarih': 'date',
-    'tür (2: pazartesi=1)': 'type (2: Monday=1)', 'yanlışsa': 'if_false', 'yeni': 'new', 'yeni metin': 'new_text',
+    'tür (2: pazartesi=1)': 'type (2: Monday=1)', 'tür (yok: ISO haftası; 1, 2: Excel)': 'type (none: ISO week; 1, 2: Excel)', 'yanlışsa': 'if_false', 'yeni': 'new', 'yeni metin': 'new_text',
     'yıl': 'year', 'ölçüt': 'criterion', 'ölçüt1': 'criterion1', 'ölçüt2': 'criterion2',
 }
 
@@ -599,9 +599,21 @@ def _arith(a, b, op, ctx):
 
 
 # ---------------------------------------------------------------------- fonksiyonlar
-def _round_half_away(x, n):
-    f = 10.0 ** n
-    return np.sign(x) * np.floor(np.abs(x) * f + 0.5) / f
+def _olcekle(x, n):
+    """|x| · 10ⁿ, 15 anlamlı basamağa indirilmiş (Excel'in taşıdığı basamak sayısı).
+
+    2,30 · 100 kayan noktada 229,99999999999997 eder; olduğu gibi taban alınınca AŞAĞIYUVARLA(2,30; 2) 2,29 veriyordu."""
+    y = np.abs(x) * 10.0 ** n if n >= 0 else np.abs(x) / 10.0 ** -n
+    basamak = 14 - np.floor(np.log10(y.where(y > 0, 1.0)))
+    kat = 10.0 ** basamak.clip(-300, 300)
+    return (np.round(y * kat) / kat).where(np.isfinite(y), y)
+
+
+def _yuvarla(x, n, yon):
+    """yon: 0 en yakına (yarım sıfırdan uzağa), 1 sıfırdan uzağa, -1 sıfıra doğru; Excel'in YUVARLA ailesi."""
+    y = _olcekle(x, n)
+    t = np.floor(y + 0.5) if yon == 0 else np.ceil(y) if yon > 0 else np.floor(y)
+    return np.sign(x) * (t / 10.0 ** n if n >= 0 else t * 10.0 ** -n)
 
 
 def _dt(v, ctx, fname):
@@ -659,7 +671,27 @@ def _weekday(ctx, args):
     d = _dt(args[0], ctx, "HAFTANINGÜNÜ")
     typ = _int_arg(ctx, args, 1, 1)
     wd = d.dt.day_of_week  # pazartesi=0
-    return (wd + 1) if typ == 2 else ((wd + 1) % 7 + 1)
+    if typ == 3:
+        return wd
+    return (wd - _hafta_basi(typ, "HAFTANINGÜNÜ")) % 7 + 1
+
+
+def _hafta_basi(typ, ad):
+    """Excel'in tür numarası → haftanın ilk günü (pazartesi=0): 1 ve 17 pazar, 2 ve 11 pazartesi, 12 salı … 16 cumartesi."""
+    if typ in (1, 2) or 11 <= typ <= 17:
+        return {1: 6, 2: 0}.get(typ, typ - 11)
+    izinli = "1, 2, 11–17, 21" if ad == "HAFTASAY" else "1, 2, 3, 11–17"
+    raise ShiftFlowError(f"Bu tür Excel'de yok: {typ} ({ad}). Kullanılabilir türler: {izinli}.")
+
+
+def _f_weeknum(ctx, args):
+    """Tür yazılmazsa ya da 21 ise ISO haftası; 1, 2, 11–17 Excel'in HAFTASAY'ı (1 Ocak her zaman 1. haftadadır)."""
+    d = _dt(args[0], ctx, "HAFTASAY")
+    typ = _int_arg(ctx, args, 1, 21)
+    if typ == 21:
+        return d.dt.isocalendar().week.astype(float)
+    ilk = (d.dt.day_of_week - (d.dt.day_of_year - 1)) % 7  # 1 Ocak'ın günü
+    return ((d.dt.day_of_year - 1 + (ilk - _hafta_basi(typ, "HAFTASAY")) % 7) // 7 + 1).astype(float)
 
 
 # ---------------------------------------------------------------------- tablo fonksiyonları
@@ -973,13 +1005,11 @@ FUNCTIONS = {
     "EBOŞSA": lambda c, a: c.series(a[0]).map(lambda x: _is_na(x) or (isinstance(x, str) and not x.strip())).astype(bool),
     "ISBLANK": lambda c, a: c.series(a[0]).map(lambda x: _is_na(x) or (isinstance(x, str) and not x.strip())).astype(bool),
     # sayı
-    "YUVARLA": lambda c, a: _round_half_away(c.series(c.num(a[0])).astype(float), _int_arg(c, a, 1, 0)),
-    "ROUND": lambda c, a: _round_half_away(c.series(c.num(a[0])).astype(float), _int_arg(c, a, 1, 0)),
-    "YUKARIYUVARLA": lambda c, a: np.sign(c.series(c.num(a[0])).astype(float)) * np.ceil(
-        np.abs(c.series(c.num(a[0])).astype(float)) * 10.0 ** _int_arg(c, a, 1, 0)) / 10.0 ** _int_arg(c, a, 1, 0),
+    "YUVARLA": lambda c, a: _yuvarla(c.series(c.num(a[0])).astype(float), _int_arg(c, a, 1, 0), 0),
+    "ROUND": lambda c, a: _yuvarla(c.series(c.num(a[0])).astype(float), _int_arg(c, a, 1, 0), 0),
+    "YUKARIYUVARLA": lambda c, a: _yuvarla(c.series(c.num(a[0])).astype(float), _int_arg(c, a, 1, 0), 1),
     "ROUNDUP": None,
-    "AŞAĞIYUVARLA": lambda c, a: np.sign(c.series(c.num(a[0])).astype(float)) * np.floor(
-        np.abs(c.series(c.num(a[0])).astype(float)) * 10.0 ** _int_arg(c, a, 1, 0)) / 10.0 ** _int_arg(c, a, 1, 0),
+    "AŞAĞIYUVARLA": lambda c, a: _yuvarla(c.series(c.num(a[0])).astype(float), _int_arg(c, a, 1, 0), -1),
     "ROUNDDOWN": None,
     "MUTLAK": lambda c, a: np.abs(c.series(c.num(a[0])).astype(float)), "ABS": None,
     "TAMSAYI": lambda c, a: np.floor(c.series(c.num(a[0])).astype(float)), "INT": None,
@@ -1011,7 +1041,7 @@ FUNCTIONS = {
     "SAAT": lambda c, a: _dt(a[0], c, "SAAT").dt.hour, "HOUR": None,
     "DAKİKA": lambda c, a: _dt(a[0], c, "DAKİKA").dt.minute, "MINUTE": None,
     "HAFTANINGÜNÜ": _weekday, "WEEKDAY": None,
-    "HAFTASAY": lambda c, a: _dt(a[0], c, "HAFTASAY").dt.isocalendar().week.astype(float), "ISOWEEKNUM": None,
+    "HAFTASAY": _f_weeknum, "ISOWEEKNUM": None,
     "BUGÜN": lambda c, a: pd.Timestamp.now().normalize(), "TODAY": None,
     "ŞİMDİ": lambda c, a: pd.Timestamp.now().floor("s"), "NOW": None,
     "TARİH": lambda c, a: pd.to_datetime(pd.DataFrame({

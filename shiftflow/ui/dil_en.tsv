@@ -1377,6 +1377,7 @@ METİNBİRLEŞTİR: ayraç	METİNBİRLEŞTİR (TEXTJOIN): separator
 SEÇ(sıra; değer1; değer2; …) en az iki bağımsız değişken alır.	SEÇ(index; value1; value2; …) (CHOOSE) takes at least two arguments.
 ETARİHLİ(başlangıç; bitiş; "Y"/"M"/"D") üç bağımsız değişken alır.	ETARİHLİ(start; end; "Y"/"M"/"D") (DATEDIF) takes three arguments.
 ETARİHLİ: birim "Y" (yıl), "M" (ay) veya "D" (gün) olmalı.	ETARİHLİ (DATEDIF): the unit must be "Y" (year), "M" (month) or "D" (day).
+Bu tür Excel'de yok: {s} ({s}). Kullanılabilir türler: {s}.	Excel has no such type: {s} ({s}). Available types: {s}.
 KÜMÜLATİF([Sütun]; [grup sütunu]) en az bir bağımsız değişken alır.	KÜMÜLATİF([Column]; [group column]) takes at least one argument.
 SIRA([Sütun]; [0: büyükten küçüğe, 1: küçükten büyüğe]; [grup sütunu]) en az bir bağımsız değişken alır.	SIRA([Column]; [0: largest first, 1: smallest first]; [group column]) (RANK) takes at least one argument.
 Formülde beklenmeyen işaret	Unexpected character in the formula
