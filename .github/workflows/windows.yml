@@ -40,7 +40,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
           pip install playwright==1.65.2
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
           sudo apt-get install -y -qq libegl1 libxkbcommon-x11-0 libxcb-cursor0
       - name: Windows'ta atlanan testler (atlama yasak)
         env:
