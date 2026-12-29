@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from ekran_testleri import METIN, SIZINTI, TASMA, Error, Kosu, dosya_secici, sync_playwright
+from ekran_testleri import METIN, SIZINTI, TASMA, YAZI, Error, Kosu, dosya_secici, sync_playwright
 
 BOLUMLER = ("yazi", "dosya", "seri", "sekme", "maymun")
 HTML = '"><img src=x onerror="window.__calisti=1"><b>kalin</b>'
@@ -412,7 +412,7 @@ class Hoyrat(Kosu):
                     if not n:
                         continue
                     d = h.nth(r.randrange(n))
-                    s.hareket = f"tohum {tohum}, adım {adim}: tıkla \"{' '.join(d.inner_text(timeout=800).split())[:25]}\""
+                    s.hareket = f"tohum {tohum}, adım {adim}: tıkla \"{' '.join(d.evaluate(YAZI, timeout=800).split())[:25]}\""
                     if self.haric and d.evaluate("(e, h) => !!e.closest(h)", self.haric):
                         continue
                     d.click(timeout=800, no_wait_after=True)

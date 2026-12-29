@@ -110,6 +110,9 @@ HATA_KUTUSU = r"""h => {
   for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement;
     if (js.test(n.nodeValue) && !e.closest('pre, code, script, style, textarea, template, noscript') && !atla(e) && gor(e)) yaz(e, n.nodeValue) }
   return out.map(x => x[1]) }"""
+# Öğenin yazısı. SVG öğesinde innerText yok: role=button taşıyan şema kutusunda (Ölçü Eleği) çek/seç denetimi "denetlenemedi"
+# yanlış alarmı veriyor, hoyrat testinin rastgele tıklaması da kutuyu sessizce atlıyordu (29 Aralık 2026).
+YAZI = "e => e.innerText ?? e.getAttribute('aria-label') ?? e.textContent ?? ''"
 TASMA = """h => {
   // Ekran okuyucuya ayrılmış (sr-only: clip ya da clip-path ile görünmez kırpılmış) öğe gözle görülmez, sayılmaz (19 Aralık 2026, Kesit Python)
   const kirpik = e => { const s = getComputedStyle(e); return /rect\\(0/.test(s.clip) || /inset\\(50%|circle\\(0/.test(s.clipPath) };
@@ -609,7 +612,7 @@ class Kosu:
             try:
                 if not d.is_visible() or not d.is_enabled():   # önceki tıklama ekranı değiştirmiş olabilir
                     continue
-                yazi = " ".join(d.inner_text(timeout=1000).split())
+                yazi = " ".join(d.evaluate(YAZI, timeout=1000).split())
                 cek, sec = re.search(CEK, yazi, re.I), re.search(SEC, yazi, re.I)
                 if len(yazi) > 60 or bool(cek) == bool(sec):
                     continue
