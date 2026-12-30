@@ -344,6 +344,7 @@ class Hoyrat(Kosu):
             s, ad = self.ekran(k, "seri")
             s.hareket = f"\"{yazi[:40]}\" 10 kez"
             s.evaluate(MAKUL, self.haric)
+            self.durulsun(s)
             try:
                 yeni, _ = self.bas(s, self.dugme(s, yazi), 10)
                 s.wait_for_timeout(500)
@@ -352,6 +353,16 @@ class Hoyrat(Kosu):
                 pass
             self.saglam(s, ad, "seri")
             s.context.close()
+
+    @staticmethod
+    def durulsun(s):
+        """Kendiliğinden kaydeden ekranda alanları doldurmanın kayıtları biter; düğmenin çift kaydı sanılıyordu (İvme Tanımlar, 29 Aralık 2026)."""
+        for _ in range(8):
+            n = len(s.istek)
+            s.wait_for_timeout(900)
+            if len(s.istek) == n:
+                break
+        s.istek.clear()
 
     @staticmethod
     def govde(r):
