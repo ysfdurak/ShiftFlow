@@ -1,5 +1,10 @@
 # Değişiklik günlüğü
 
+## Yayınlanmadı
+
+- **Düzeltme (motor, iki arayüz): bul ve değiştir öteki hücrelere dokunmuyor.** Kg sütununda 12,345 / 1,125 / 500 varken 500'ü 600 yapmak 12,345'i 12.345'e çıkarıyordu; aranan bulunamayınca da sütun metne dönüyordu. Artık yalnız eşleşen hücre değişir, sayı sütunu sayı, tarih sütunu tarih kalır. Test: `tests/test_bul_degistir_sayi.py`.
+- **Düzeltme (motor, iki arayüz): doğru toplam "fark" çıkmıyor.** `[Net]+[Kdv]=[Brüt]` kayan nokta yüzünden doğru satırların dörtte birinde tutmuyordu. Sayılar artık Excel gibi 15 anlamlı haneye göre karşılaştırılır (formül, süzgeç, ölçüt, aralık kontrolü); 15 hanede aynı iki sayının farkı 0'dır. Bir kuruşluk gerçek fark yine görünür. Kayıtlı akışlarda da düzelir: "fark" sayısı azalabilir. Test: `tests/test_karsilastirma_15_hane.py`.
+
 ## 3.17.0 — 2026-12-29 (Excel'le aynı yuvarlama, korunan sıfırlar, bozuk CSV uyarısı)
 
 Windows paketi: [Releases](https://github.com/ysfdurak/ShiftFlow/releases/tag/v3.17.0).

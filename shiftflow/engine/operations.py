@@ -20,6 +20,7 @@ from . import expression, io
 from .errors import JoinConfirmationRequired, MissingColumnError, ShiftFlowError, TypeMismatchError
 from .values import (
     _parse_number_text,
+    compare15,
     infer_types,
     relative_date,
     sum_rows,
@@ -216,7 +217,7 @@ def condition_mask(df: pd.DataFrame, cond: dict, label: str) -> pd.Series:
                 raise TypeMismatchError(
                     f"'{col}' sütunu sayı içermiyor; '{CONDITION_OPS[op]}' karşılaştırması yapılamaz."
                 )
-        target = num_val
+        return compare15(left, num_val, {"eq": "=", "ne": "<>", "gt": ">", "ge": ">=", "lt": "<", "le": "<="}[op])
     ops = {
         "eq": lambda a: a == target, "ne": lambda a: a != target,
         "gt": lambda a: a > target, "ge": lambda a: a >= target,
@@ -731,9 +732,9 @@ def _check_one(df, c, tables, params, label):
                                  "Değerleri yer değiştirin.")
         bad = pd.Series(False, index=df.index)
         if lo is not None:
-            bad |= x < lo
+            bad |= compare15(x, lo, "<")
         if hi is not None:
-            bad |= x > hi
+            bad |= compare15(x, hi, ">")
         n = int(bad.sum())
         rng = f"{'' if lo is None else _num_txt(lo)} – {'' if hi is None else _num_txt(hi)}"
         return n == 0, f"'{col}' {rng} aralığında: {_fmt_n(n)} satır dışında" + _rows_hint(bad)
@@ -983,6 +984,37 @@ register(Operation("unpivot", "Sütunları satırlara çevir", _run_unpivot,
                    f"{p.get('name_column') or 'Öznitelik'} / {p.get('value_column') or 'Değer'}"))
 
 
+def _replaced(v, text, find, repl):
+    """Eşleşen tek hücrenin yeni değeri. Sayı sayı, tarih tarih kalır; yeni yazım sayı ya da tarih değilse metin olur."""
+    new = text.replace(find, repl)
+    if isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, (bool, np.bool_)):
+        if not new.strip():
+            return None
+        # Hücrenin kendi noktası ondalıktır (12.345 → 12.346); yalnız noktasız hücreye yazılan 1.234 binlik okunur.
+        num = float(new) if "." in text and re.fullmatch(r"[+-]?\d+(\.\d*)?(e[+-]?\d+)?", new) else _parse_number_text(new)
+        return new if num is None else num
+    if isinstance(v, pd.Timestamp) and re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", new):
+        day = parse_dates(pd.Series([new]), "dmy").iloc[0]
+        return new if pd.isna(day) else day + (v - v.normalize())  # yazıda görünmeyen saat korunur
+    return new
+
+
+def _put_cells(s, m, values):
+    """Yalnız `m` hücrelerine yazar. Yeni değerler sütunun türüne uyuyorsa tür korunur; uymuyorsa öteki hücreler yine kendi değeriyle kalır."""
+    res = s.astype(object).copy()
+    res[m] = pd.Series(values, index=s.index[m], dtype=object)
+    if pd.api.types.is_bool_dtype(s):
+        return res
+    if pd.api.types.is_numeric_dtype(s):
+        if any(isinstance(v, str) for v in values):
+            return res
+        whole = pd.api.types.is_integer_dtype(s) and all(v is not None and float(v).is_integer() for v in values)
+        return res.map(int).astype(s.dtype) if whole and s.notna().all() else pd.to_numeric(res, errors="coerce").astype(float)
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return res if any(isinstance(v, str) for v in values) else pd.to_datetime(res)
+    return res
+
+
 def _run_replace(inputs, p, label):
     df = inputs[0]
     col = p.get("column")
@@ -999,13 +1031,10 @@ def _run_replace(inputs, p, label):
         n = int(m.sum())
     else:
         txt = _text_keep_case(s)
-        m = txt.fillna("").str.contains(find, regex=False)
+        m = txt.fillna("").str.contains(find, regex=False).astype(bool)
         n = int(m.sum())
-        out[col] = txt.where(~m, txt.str.replace(find, str(repl), regex=False)).where(txt.notna(), s)
-        if n and pd.api.types.is_numeric_dtype(s):
-            conv, bad = to_number(out[col])
-            if bad == 0:
-                out[col] = conv
+        if n:
+            out[col] = _put_cells(s, m, [_replaced(v, t, find, str(repl)) for v, t in zip(s[m], txt[m])])
     r = OpResult(out)
     r.messages.append(f"{_fmt_n(n)} hücrede değişiklik yapıldı.")
     if p.get("whole_cell", False) and (note := phone_note(s, [find])):
