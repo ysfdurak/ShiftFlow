@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from itertools import product
 from typing import Callable
 
@@ -326,6 +326,26 @@ register(Operation(
 
 # ---------------------------------------------------------------- sıralama
 
+def _sort_ranks(s):
+    """Aynı sütunda sayı, metin ve tarih varsa Excel sırası: önce sayı ve tarih (tarih gün sayısıyla), sonra metin, sonra mantıksal.
+
+    Tek türlü sütunda None döner. Karışık sütunda metinle sayı karşılaştırılamadığı için sıralama duruyordu (1 Ocak 2027)."""
+    def rank(v):
+        if isinstance(v, (bool, np.bool_)):
+            return 2, v
+        if isinstance(v, str):
+            return 1, tr_lower(v)
+        if isinstance(v, date):
+            return 0, (pd.Timestamp(v).tz_localize(None) - pd.Timestamp(1899, 12, 30)) / pd.Timedelta(days=1)
+        return 0, v
+    full = s[s.notna()]
+    if full.map(lambda v: "s" if isinstance(v, str) else "d" if isinstance(v, date) else "n").nunique() < 2:
+        return None
+    ranks = full.map(rank)
+    order = {k: i for i, k in enumerate(sorted(set(ranks)))}
+    return ranks.map(order).reindex(s.index).astype(float)
+
+
 def _run_sort(inputs, p, label):
     df = inputs[0]
     keys = p.get("keys", [])
@@ -335,7 +355,8 @@ def _run_sort(inputs, p, label):
 
     def keyfunc(s):
         if not (pd.api.types.is_numeric_dtype(s) or pd.api.types.is_datetime64_any_dtype(s)):
-            return s.map(lambda v: tr_lower(str(v)) if isinstance(v, str) else v)
+            ranks = _sort_ranks(s)
+            return ranks if ranks is not None else s.map(lambda v: tr_lower(str(v)) if isinstance(v, str) else v)
         return s
     out = df.sort_values(
         [k["column"] for k in keys], ascending=[k.get("ascending", True) for k in keys],
@@ -992,7 +1013,10 @@ def _replaced(v, text, find, repl):
             return None
         # Hücrenin kendi noktası ondalıktır (12.345 → 12.346); yalnız noktasız hücreye yazılan 1.234 binlik okunur.
         num = float(new) if "." in text and re.fullmatch(r"[+-]?\d+(\.\d*)?(e[+-]?\d+)?", new) else _parse_number_text(new)
-        return new if num is None else num
+        # 15 haneden uzun tam sayı bir koddur; sayıya çevrilirse son haneleri kaybolur, metin kalır.
+        return new if num is None or (abs(num) >= 1e15 and re.fullmatch(r"[+-]?\d+", new.strip())) else num
+    if isinstance(v, pd.Timestamp) and not new.strip():
+        return pd.NaT  # silinen tarih boş hücredir, sütun tarih kalır
     if isinstance(v, pd.Timestamp) and re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", new):
         day = parse_dates(pd.Series([new]), "dmy").iloc[0]
         return new if pd.isna(day) else day + (v - v.normalize())  # yazıda görünmeyen saat korunur
@@ -1009,7 +1033,11 @@ def _put_cells(s, m, values):
         if any(isinstance(v, str) for v in values):
             return res
         whole = pd.api.types.is_integer_dtype(s) and all(v is not None and float(v).is_integer() for v in values)
-        return res.map(int).astype(s.dtype) if whole and s.notna().all() else pd.to_numeric(res, errors="coerce").astype(float)
+        if not whole or s.isna().any():
+            return pd.to_numeric(res, errors="coerce").astype(float)
+        res = res.map(int)
+        room = np.iinfo(getattr(s.dtype, "numpy_dtype", s.dtype))  # dar türe (YIL() → int32) sığmayan sayı başa sarmasın
+        return res.astype(s.dtype if room.min <= res.min() and res.max() <= room.max else "int64")
     if pd.api.types.is_datetime64_any_dtype(s):
         return res if any(isinstance(v, str) for v in values) else pd.to_datetime(res)
     return res

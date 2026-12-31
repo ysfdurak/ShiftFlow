@@ -81,3 +81,40 @@ def test_rastgele_sutunda_dokunulmayan_hucre_ayni():
         k, _ = degistir(pd.Series(v), "25", "99")
         ayni = ~ops._text_keep_case(pd.Series(v)).str.contains("25", regex=False)
         assert (k[ayni] == v[ayni]).all() and k.dtype == float
+
+
+def _sirala(s, artan=True):
+    return ops.get("sort").run([pd.DataFrame({"Kg": s})], {"keys": [{"column": "Kg", "ascending": artan}]}, "t").df["Kg"]
+
+
+def test_karisik_sutun_excel_gibi_siralanir():
+    """Tek hücresi metne dönen sütunda Sırala '<' not supported hatasıyla duruyordu: önce sayı, sonra metin, boş en sonda."""
+    k, _ = degistir([12, 7, 30, 5], "12", "yok")
+    assert _sirala(k).tolist() == [5, 7, 30, "yok"] and _sirala(k, False).tolist() == ["yok", 30, 7, 5]
+    k, _ = degistir([1.5, None, 0.25, 8.0], "1.5", "Ağır")
+    assert _sirala(k).tolist()[:3] == [0.25, 8.0, "Ağır"] and pd.isna(_sirala(k).iloc[3])
+    t = pd.to_datetime(pd.Series(["2026-01-03", "2026-01-02", "2026-01-01"]))
+    k, _ = degistir(t, "02.01.2026", "iptal")
+    assert _sirala(k).tolist() == [t[2], t[0], "iptal"]
+    assert _sirala(pd.Series(["b", 2, True, dt.datetime(1900, 1, 1), "A"], dtype=object)).tolist() == [2, dt.datetime(1900, 1, 1), "A", "b", True]
+
+
+def test_karisik_sutun_ikinci_anahtar_olarak_da_siralanir():
+    df = pd.DataFrame({"Raf": ["A", "B", "A", "B"], "Kg": pd.Series([3, "yok", 1, 2], dtype=object)})
+    r = ops.get("sort").run([df], {"keys": [{"column": "Raf"}, {"column": "Kg", "ascending": False}]}, "t").df
+    assert r["Kg"].tolist() == [3, 1, "yok", 2]
+
+
+def test_silinen_tarih_bos_kalir():
+    k, _ = degistir(pd.to_datetime(pd.Series(["2026-01-02", "2026-01-01"])), "02.01.2026", "")
+    assert pd.api.types.is_datetime64_any_dtype(k) and pd.isna(k[0]) and _sirala(k).iloc[0] == pd.Timestamp("2026-01-01")
+
+
+def test_dar_ture_sigmayan_sayi_basa_sarmaz():
+    k, _ = degistir(pd.Series([2026, 2025], dtype="int32"), "2026", "20260101001")   # YIL() int32 verir
+    assert k.tolist() == [20260101001, 2025]
+
+
+def test_uzun_kodun_haneleri_kaybolmaz():
+    k, _ = degistir([5, 7], "5", "86900000000000012345")
+    assert k.tolist() == ["86900000000000012345", 7]
