@@ -68,7 +68,7 @@ Araç çubuğundaki işlemler:
 | Ad değiştir | Sütun adlarını değiştirir. |
 | Tip | Metin → sayı / tarih / metin dönüştürür; çevrilemeyen değerleri sayar. |
 | Metin temizle | Boşluk temizler; BÜYÜK, küçük veya Baş Harf (Türkçe i/İ kurallarıyla). |
-| Bul/Değiştir | Bir sütunda değer değiştirir (Ctrl+H). |
+| Bul/Değiştir | Bir sütunda değer değiştirir (Ctrl+H). Eşleşmeyen hücreler olduğu gibi kalır. |
 | Tekrarlar | Tekrarlı satırları kaldırır. |
 
 **İşlemler → Biçim dönüştür** menüsünde (sütun başlığına sağ tıklayınca da var):
@@ -171,7 +171,7 @@ Bu sütunlar artık ShiftFlow'da hesaplandığı için ertesi gün WMS'ten gelen
 
 **Parametreler** (Excel'deki `$H$1` gibi sabit hücreler): **Dosya → Parametreler** penceresinde ad ve değer tanımlayın (`Hedef Oran = 0,95`). Formülde süslü parantezle kullanın: `EĞER([Toplanan] / [Hedef] >= {Hedef Oran}; "Hedefte"; "Altı")`. Değeri değiştirince tüm formüller yeniden hesaplanır. Pencerede her parametrenin hangi adımlarda kullanıldığı görünür; kullanılan parametre silinemez.
 
-Karşılaştırmalar `= <> < > <= >=` ile yapılır; metinlerde büyük/küçük harf fark etmez. Sıfıra bölme hücreyi boş bırakır ve uyarı verir; `EĞER` veya `EĞERHATA` ile korunmuş bölmeler için uyarı çıkmaz. Hesapla penceresindeki fonksiyon listesine çift tıklayarak fonksiyon ekleyebilirsiniz.
+Karşılaştırmalar `= <> < > <= >=` ile yapılır; metinlerde büyük/küçük harf fark etmez; sayılar Excel gibi 15 anlamlı haneye göre karşılaştırılır. Sıfıra bölme hücreyi boş bırakır ve uyarı verir; `EĞER` veya `EĞERHATA` ile korunmuş bölmeler için uyarı çıkmaz. Hesapla penceresindeki fonksiyon listesine çift tıklayarak fonksiyon ekleyebilirsiniz.
 
 **Formül düzenleyici (Hesapla penceresi):**
 - Formül kutusu çok satırlıdır; uzun formüller okunaklı yazılabilir. Satır sonları ve girintiler sonucu etkilemez.

@@ -393,6 +393,30 @@ def to_number(series: pd.Series, style: str | None = None, minus: list | None = 
     return pd.Series(out, index=series.index, name=series.name), bad
 
 
+def near15(x, y) -> np.ndarray:
+    """Farklı saklandığı hâlde 15 anlamlı hanede aynı olan sayı çiftleri (Excel'in karşılaştırma kuralı).
+
+    4116,48 + 270,54 kayan noktada 4387,0199999999995 eder; hücredeki 4387,02 ile aynı tutardır. Yalnız çok yakın çiftler hane hane
+    yazılıp bakılır. İki yanı da tam sayı olan çift olduğu gibi kalır: 16 haneli iki barkod birbirine eşit sayılmaz."""
+    x, y = np.broadcast_arrays(np.asarray(x, dtype=float), np.asarray(y, dtype=float))
+    with np.errstate(invalid="ignore", over="ignore"):
+        d = np.abs(x - y)
+        near = (d > 0) & (d <= 1e-14 * np.maximum(np.abs(x), np.abs(y))) & ~((x == np.floor(x)) & (y == np.floor(y)))
+    out = np.zeros(x.shape, dtype=bool)
+    for i in np.flatnonzero(near):
+        out[i] = f"{x[i]:.14e}" == f"{y[i]:.14e}"
+    return out
+
+
+def compare15(x: pd.Series, y, op: str) -> pd.Series:
+    """Sayı sütununu sayıyla ya da sütunla karşılaştırır: = <> < > <= >=, 15 anlamlı haneyle. Boş hücre yalnız "<>" koşulunu sağlar."""
+    a, b = x.to_numpy(dtype=float), y.to_numpy(dtype=float) if isinstance(y, pd.Series) else float(y)
+    same = (a == b) | near15(a, b)
+    res = {"=": lambda: same, "<>": lambda: ~same, "<": lambda: (a < b) & ~same, ">": lambda: (a > b) & ~same,
+           "<=": lambda: (a < b) | same, ">=": lambda: (a > b) | same}[op]()
+    return pd.Series(res, index=x.index, dtype=bool)
+
+
 def minus_cells(series: pd.Series) -> list[str]:
     """Sayı yazılı metin sütununda eksi olduğu eski okumada anlaşılmayan hücreler ('250-', '−250'). Dolu hücrelerin çoğu sayı değilse
     (kod, not, telefon) boş liste. Eski akışın şeridi ve süzgecin notu bununla karar verir."""

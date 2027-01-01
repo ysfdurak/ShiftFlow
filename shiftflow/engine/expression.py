@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import MissingColumnError, ShiftFlowError, TypeMismatchError
-from .values import FoldKeys, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, match_note, note_letters, old_letters, parse_dates, phone_note, phone_pair, plain_lower, space_note, text_codes, to_number, tr_lower, tr_title, tr_upper
+from .values import FoldKeys, compare15, equal_text, fold_equal, fold_pair, fold_pairs, fold_test, match_keys, match_note, near15, note_letters, old_letters, parse_dates, phone_note, phone_pair, plain_lower, space_note, text_codes, to_number, tr_lower, tr_title, tr_upper
 
 _TOKEN = re.compile(
     r"\s*(?:"
@@ -556,7 +556,7 @@ def _compare(a, b, op, ctx):
             y = parse_dates(y)
         x, y = ctx.series(x), ctx.series(y)
     elif not (op in ("=", "<>") and _code_texts(a, b)) and _is_numberlike(a, ctx) and _is_numberlike(b, ctx):
-        x, y = ctx.series(ctx.num(a)), ctx.series(ctx.num(b))
+        return compare15(ctx.series(ctx.num(a)), ctx.series(ctx.num(b)), op)
     else:
         x, y = _text_series(a, ctx.index), _text_series(b, ctx.index)
         if op in ("=", "<>"):  # eşitlikte Türkçe ya da düz küçültme (K3); sıralama Türkçe küçük harfle kalır
@@ -572,6 +572,15 @@ def _compare(a, b, op, ctx):
     return pd.Series(res, index=ctx.index).fillna(op == "<>").astype(bool)
 
 
+def _zero15(res, a, b):
+    """15 anlamlı hanede aynı iki sayının farkı Excel'deki gibi 0'dır: [Net]+[Kdv]-[Brüt] 9E-13 kalıp "≠ 0" süzgecinden geçmesin."""
+    if not isinstance(res, pd.Series):
+        return 0.0 if near15([a], [b])[0] else res
+    a, b = (v.to_numpy(dtype=float) if isinstance(v, pd.Series) else float(v) for v in (a, b))
+    same = near15(a, b)
+    return res.mask(same, 0.0) if same.any() else res
+
+
 def _arith(a, b, op, ctx):
     a, b = ctx.num(a), ctx.num(b)
     da, db = _is_datelike(a), _is_datelike(b)
@@ -584,10 +593,8 @@ def _arith(a, b, op, ctx):
         if op == "+" and db and not da:
             return ctx.series(b) + pd.to_timedelta(ctx.series(a).astype(float), unit="D").dt.round("ms")
         raise TypeMismatchError("Tarihlerle yalnızca toplama/çıkarma yapılabilir (tarih - tarih = gün sayısı).")
-    if op == "+":
-        return a + b
-    if op == "-":
-        return a - b
+    if op in "+-":
+        return _zero15(a + b, a, -b) if op == "+" else _zero15(a - b, a, b)
     if op == "*":
         return a * b
     if op == "^":
@@ -801,8 +808,7 @@ def _crit_scalar_mask(series: pd.Series, crit, minus: list | None = None) -> pd.
     num = val if isinstance(val, (int, float)) else _parse_number_text(str(val)) if str(val).strip() else None
     if num is not None and (pd.api.types.is_numeric_dtype(series) or op not in ("=", "<>")):
         x, _ = to_number(series, minus=[] if minus is None else minus)
-        res = {"=": x == num, "<>": x != num, ">": x > num, "<": x < num, ">=": x >= num, "<=": x <= num}[op]
-        return pd.Series(res, index=series.index).fillna(op == "<>").astype(bool)
+        return compare15(x, num, op)
     t, v = _text_series(series, series.index), str(val)
     m = fold_test(t, v, fnmatch.fnmatchcase) if any(ch in v for ch in "*?") else equal_text(series, t, v)
     if op == "<>":
