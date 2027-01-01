@@ -633,6 +633,35 @@ def _dt(v, ctx, fname):
     return conv
 
 
+def _f_date(ctx, args):
+    """TARİH(yıl; ay; gün), Excel gibi: sınırı aşan ay ve gün taşınır (ay 13 = sonraki yılın ocağı, gün 0 = önceki ayın son günü), küsur atılır.
+
+    Yıl olduğu gibi kullanılır; Excel'in 1900'den küçük yıla 1900 eklemesi uygulanmaz."""
+    parts = [pd.to_numeric(ctx.series(ctx.num(a)), errors="coerce").to_numpy(dtype=float) for a in (args[0], args[1], args[2])]
+    y, m, d = (np.trunc(p) for p in parts)
+    ok = ~np.isnan(y + m + d)
+    fits = ok & (np.abs(y) <= 9999) & (np.abs(m) <= 120_000) & (np.abs(d) <= 4_000_000)
+    yi, mi, di = (np.where(fits, p, 1).astype("int64") for p in (y, m, d))
+    month = ((yi - 1970) * 12 + mi - 1).astype("datetime64[M]")
+    first = month.astype("datetime64[D]")
+    day = first + (di - 1)
+    real = day.astype("datetime64[M]")
+    year = real.astype("datetime64[Y]").astype("int64") + 1970
+    out = pd.to_datetime(pd.DataFrame({
+        "year": np.where(fits & (year >= 1) & (year <= 9999), year, np.nan), "month": real.astype("int64") % 12 + 1,
+        "day": (day - real.astype("datetime64[D]")).astype("int64") + 1}, index=ctx.index), errors="coerce")
+    lost = ok & out.isna().to_numpy()
+    if lost.any():
+        i = int(np.argmax(lost))
+        ctx.note(f"TARİH: {int(lost.sum())} satırda yıl, ay ve günden tarih çıkmadı, sonuç boş. İlk örnek: yıl {y[i]:.0f}, ay {m[i]:.0f}, gün {d[i]:.0f}.")
+    # 31 Şubat gibi yazılmış gün: Excel de sessizce taşır, ama yazım hatası olabilir. [Gün]+30 ya da 0. gün bilerek yazılmıştır, söylenmez.
+    over = fits & (di >= 29) & (di <= 31) & (real != month) & out.notna().to_numpy()
+    if over.any():
+        i = int(np.argmax(over))
+        ctx.note(f"TARİH: {int(over.sum())} satırda ayın o günü yok, Excel gibi sonraki aya taşındı. İlk örnek: {di[i]:02d}.{month[i].astype(object):%m.%Y} → {out.iloc[i]:%d.%m.%Y}.")
+    return out
+
+
 def _f_if(ctx, args):
     if len(args) not in (2, 3):
         raise ShiftFlowError("EĞER(koşul; doğruysa; yanlışsa) üç bağımsız değişken alır.")
@@ -1050,8 +1079,7 @@ FUNCTIONS = {
     "HAFTASAY": _f_weeknum, "ISOWEEKNUM": None,
     "BUGÜN": lambda c, a: pd.Timestamp.now().normalize(), "TODAY": None,
     "ŞİMDİ": lambda c, a: pd.Timestamp.now().floor("s"), "NOW": None,
-    "TARİH": lambda c, a: pd.to_datetime(pd.DataFrame({
-        "year": c.series(c.num(a[0])), "month": c.series(c.num(a[1])), "day": c.series(c.num(a[2]))}), errors="coerce"),
+    "TARİH": _f_date,
     "DATE": None,
 }
 

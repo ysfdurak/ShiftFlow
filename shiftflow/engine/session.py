@@ -27,7 +27,7 @@ from . import variants
 from . import io as sio
 from . import expression, operations, periods, reports
 from .errors import Cancelled, JoinConfirmationRequired, MissingColumnError, ShiftFlowError, WorkflowError
-from .values import READING, first_reading, minus_cells, minus_text, to_number, type_kind, use_reading, watch_letters
+from .values import READING, exp_codes, first_reading, minus_cells, minus_text, to_number, type_kind, use_reading, watch_letters
 from .workflow import Dataset, Origin, SourceSpec, Step, Workflow
 
 CACHE_SIZE = 48
@@ -164,6 +164,7 @@ _KEEPS = {"filter", "sort", "dedupe", "select", "remove", "calc", "conditional",
 
 # Eski okumalı akışın şeridi ve geçiş önizlemesi: masaüstü ile tarayıcı aynı cümleleri gösterir
 READING_NOTE = "Bu akış baştaki sıfırları atarak okuyor."
+READING_NOTE_EXP = "Bu akış 10E5 gibi kodları sayıya çevirerek okuyor."
 READING_NOTE_MINUS = "Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor."
 READING_SWITCH = "Yeni okumaya geçir"
 
@@ -328,7 +329,8 @@ class Session:
             if d:
                 cmap = {**d.column_map, **cmap}
         cmap.update(column_map or {})
-        return reports.compare_columns(spec.expected_columns, self._aliased(name, df), cmap)
+        df = self._aliased(name, df)
+        return reports.compare_columns(spec.expected_columns, df if self.workflow.reading >= 2 else first_reading(df), cmap)
 
     def bind_source(self, name: str, df: pd.DataFrame, path: str | None = None, sheet=None,
                     header: bool | None = None, column_map: dict | None = None):
@@ -520,7 +522,8 @@ class Session:
         dropped, diff, minus = self.dropped_zeros(), self.old_matches(), self.skipped_minus()
         if (dropped or diff or minus) and not self._keeps_dropped(dropped) and not self._switch_changes():
             return ""
-        out = [READING_NOTE] if dropped else []
+        exp = {(n, c): exp_codes(self.data[n].iloc[:, list(map(str, self.data[n].columns)).index(c)]) for n, cols in dropped.items() for c in cols}
+        out = [note for note, on in ((READING_NOTE, not all(exp.values())), (READING_NOTE_EXP, any(exp.values()))) if on]
         if diff:
             out.append(f"'{diff[1]}' ile '{diff[2]}' eşleşmiyor: {sio.count(diff[0])} satır.")
         if minus:

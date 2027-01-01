@@ -2110,6 +2110,7 @@ Anahtar öteki tabloda sayı olarak yazılmış; baştaki sıfır gözetilmeden 
 Yanlış yerdeki bir tırnak {n} satırı başka bir satırın hücresine katmış; atlanan sayısına bunlar da girdi. Dosyada o satırın tırnağını düzeltip yeniden yükleyin.	A misplaced quotation mark put {n} rows inside a cell of another row; the skipped count includes them. Correct the quotation mark in that row and load the file again.
 {n} anahtar yalnız I/i harf farkıyla eşleşti (örn. {s}).	{n} keys matched only by ignoring the I/i difference (e.g. {s}).
 Bu akış baştaki sıfırları atarak okuyor.	This flow drops leading zeros when it reads.
+Bu akış 10E5 gibi kodları sayıya çevirerek okuyor.	This flow turns codes such as 10E5 into numbers when it reads.
 Bu akış sonda ya da uzun çizgiyle yazılmış eksileri okumuyor.	This flow does not read minus signs written at the end or as a long dash.
 Yeni okumaya geçir	Switch to the new reading
 Yeni okumada baştaki sıfırlar korunur, kodda büyük I ile küçük i de eşleşir, sonda ya da uzun çizgiyle yazılmış eksiler okunur.	The new reading keeps leading zeros, matches capital I with small i in codes and reads minus signs written at the end or as a long dash.
@@ -2128,4 +2129,6 @@ Akışın beklediği sütunlar bu dosyada yok: {s}.	The columns the flow expects
 {q} sütununda {q} hiç geçmiyor; koşul her satırda tuttu.	{q2} does not occur in column {q1}; the condition matched every row.
 {q} sütununda {q} hiç geçmiyor; koşul hiçbir satırda tutmadı.	{q2} does not occur in column {q1}; the condition matched no rows.
 {q} sütununda listedeki {n} değer hiç geçmiyor (örn. {s}).	{n} listed values do not occur in column {q} (e.g. {s}).
+TARİH: {n} satırda yıl, ay ve günden tarih çıkmadı, sonuç boş. İlk örnek: yıl {n}, ay {n}, gün {n}.	TARİH: in {n1} rows the year, month and day do not form a date, so the result is empty. First example: year {n2}, month {n3}, day {n4}.
+TARİH: {n} satırda ayın o günü yok, Excel gibi sonraki aya taşındı. İlk örnek: {n} → {n}.	TARİH: in {n1} rows the month has no such day, so it moved into the next month as in Excel. First example: {n2} → {n3}.
 {n} satırda aynı numara başka yazılmış: {s}	The same number is written differently in {n} rows: {s}

@@ -103,7 +103,7 @@ Excel'deki gibi yazılır. Sütun adları köşeli parantez içine alınır, fon
 | Satırdaki değerler arasında | `MAK([A]; [B]; 0)`, `MİN`, `TOPLA`, `ORTALAMA` |
 | Metin | `SOLDAN([Lokasyon]; 3)`, `SAĞDAN`, `PARÇAAL([Kod]; 2; 3)`, `UZUNLUK`, `KIRP`, `BÜYÜKHARF`, `KÜÇÜKHARF`, `YAZIMDÜZENİ`, `YERİNEKOY`, `BİRLEŞTİR`, `[A] & "-" & [B]` |
 | Sayıya çevirme | `SAYIYAÇEVİR([Miktar])` |
-| Tarih/saat | `SAAT([İşlem Zamanı])`, `YIL`, `AY`, `GÜN`, `DAKİKA`, `HAFTANINGÜNÜ([Tarih]; 2)`, `HAFTASAY` (ISO haftası; Excel’in HAFTASAY’ı için tür yazın: `HAFTASAY([Tarih]; 1)`), `BUGÜN()`, `ŞİMDİ()`, `TARİH(2026; 11; 10)` |
+| Tarih/saat | `SAAT([İşlem Zamanı])`, `YIL`, `AY`, `GÜN`, `DAKİKA`, `HAFTANINGÜNÜ([Tarih]; 2)`, `HAFTASAY` (ISO haftası; Excel’in HAFTASAY’ı için tür yazın: `HAFTASAY([Tarih]; 1)`), `BUGÜN()`, `ŞİMDİ()`, `TARİH(2026; 11; 10)`; ayın son günü `TARİH([Yıl]; [Ay]+1; 0)` |
 | Süre (dakika) | `([Bitiş] - [Başlangıç]) * 24 * 60` (iki tarihin farkı gün cinsindendir, Excel'deki gibi) |
 
 | Başka tablodan getir | `DÜŞEYARA([Personel No]; "Personel"; 3; 0)` — tablonun ilk sütununda arar, 3. sütunu (veya sütun adını) getirir |

@@ -705,6 +705,20 @@ def _has_zero_code(txt: pd.Series) -> bool:
     return any(v[:1] in ("0", "+") and ZERO_CODE.fullmatch(v) for v in txt.tolist())
 
 
+_EXP_CODE = re.compile(r"\d+[eE]\d+")
+
+
+def _has_exp_code(txt: pd.Series) -> bool:
+    """10E5, 2E3 gibi raf ya da ürün kodları: 10E4 ile 1E5 sayıya dönünce aynı koda iniyordu. Sütun yalnız rakam ve rakam+E+rakamsa koddur;
+    ondalıklı ya da işaretli tek değer ("1.5E5", "1E+05", "-3") ölçüm sütunudur, sayı okunur (programlar üslü sayıyı böyle yazar)."""
+    vals = txt.tolist()
+    return any("E" in v or "e" in v for v in vals) and all(v.isdigit() or _EXP_CODE.fullmatch(v) for v in vals)
+
+
+def exp_codes(series: pd.Series) -> bool:
+    return _has_exp_code(series.dropna().astype(str).str.strip().loc[lambda t: t != ""])
+
+
 def was_number(series: pd.Series) -> bool:
     """Metin okunan sütun eskiden sayı mı okunuyordu: bütün dolu değerleri sayı yazımında, içlerinde boşluklu ya da "+"lı kod var."""
     if pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series):
@@ -835,10 +849,11 @@ def space_note(left: pd.Series, right: pd.Series) -> str | None:
 
 
 def text_codes(series) -> bool:
-    """Metin sütununda baştan sıfırlı ya da "+"lı kod var mı: "0322 408 16 23" ile "322 408 16 23" sayı gibi karşılaştırılmaz."""
+    """Metin sütununda baştan sıfırlı, "+"lı ya da 10E5 gibi kod var mı: "0322 408 16 23" ile "322 408 16 23" sayı gibi karşılaştırılmaz."""
     if _reading.get() < 2 or pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series):
         return False
-    return _has_zero_code(pd.Series([v.strip() for v in series.dropna().unique() if isinstance(v, str)], dtype=object))
+    vals = pd.Series([v.strip() for v in series.dropna().unique() if isinstance(v, str) and v.strip()], dtype=object)
+    return _has_zero_code(vals) or _has_exp_code(vals)
 
 
 MOSTLY_DATES = 0.8  # dolu hücrelerin en az bu kadarı tarihse sütun tarih kalır, kalanlar bildirilir
@@ -935,6 +950,9 @@ def infer_types(df: pd.DataFrame, min_ratio: float = 1.0, mostly_dates: bool = F
         if bad_sample and not sample.astype(str).str.strip().str.match(r"^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}").all():
             continue  # açıkça metin sütunu; tamamını taramaya gerek yok
         txt = filled.astype(str).str.strip()
+        if keep_zero and _has_exp_code(txt):
+            zero[pos] = (str(col), num_hint)
+            continue
         if _has_zero_code(txt) if keep_zero else txt.str.match(r"^0\d+$").any():
             zero[pos] = (str(col), num_hint)
             continue
